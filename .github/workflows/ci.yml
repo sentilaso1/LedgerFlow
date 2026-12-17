@@ -1,0 +1,67 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - name: Data dictionary in sync with contracts
+        run: python -m ledgerflow.contracts --check
+
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: python -m pytest -m "not integration"
+
+  dbt-parse:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install -r dbt/requirements-dbt.txt
+      - run: dbt parse --project-dir dbt --profiles-dir dbt
+
+  lakehouse-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: cp .env.example .env
+      - name: Start core stack
+        run: docker compose --env-file .env -f infra/docker-compose.yml --profile core up -d --wait
+      - name: Smoke test
+        run: python scripts/smoke_lakehouse.py
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose --env-file .env -f infra/docker-compose.yml --profile core logs --tail=200
+      - name: Tear down
+        if: always()
+        run: docker compose --env-file .env -f infra/docker-compose.yml --profile core down -v

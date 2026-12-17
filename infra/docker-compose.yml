@@ -1,0 +1,125 @@
+# Lakehouse stack. Profile `core`: object store + Iceberg REST catalog + Trino + Postgres.
+# Run: docker compose --env-file .env -f infra/docker-compose.yml --profile core up -d --wait
+name: ledgerflow
+
+x-s3-env: &s3-env
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+  S3_SECRET_KEY: ${S3_SECRET_KEY}
+  S3_REGION: ${S3_REGION:-us-east-1}
+
+services:
+  # S3-compatible object store (SeaweedFS: master + volume + filer + S3 gateway in one process).
+  objectstore:
+    image: chrislusf/seaweedfs:3.97
+    profiles: [core]
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-master.volumeSizeLimitMB=256"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+    ports:
+      - "${S3_PORT:-8333}:8333"
+      - "${S3_UI_PORT:-9333}:9333" # master UI / cluster status
+    volumes:
+      - objectstore-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 10s
+    mem_limit: 768m
+
+  # One-shot: create the `lakehouse` bucket (idempotent).
+  objectstore-init:
+    image: amazon/aws-cli:2.27.50
+    profiles: [core]
+    depends_on:
+      objectstore:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-lakehouse}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        EP=http://objectstore:8333
+        aws --endpoint-url $$EP s3api head-bucket --bucket $$S3_BUCKET 2>/dev/null \
+          || aws --endpoint-url $$EP s3api create-bucket --bucket $$S3_BUCKET
+        aws --endpoint-url $$EP s3api head-bucket --bucket $$S3_BUCKET
+        echo "bucket $$S3_BUCKET ready"
+    restart: "no"
+    mem_limit: 256m
+
+  iceberg-rest:
+    image: apache/iceberg-rest-fixture:1.9.2
+    profiles: [core]
+    depends_on:
+      objectstore-init:
+        condition: service_completed_successfully
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_REGION: ${S3_REGION:-us-east-1}
+      CATALOG_WAREHOUSE: s3://${S3_BUCKET:-lakehouse}/warehouse
+      CATALOG_IO__IMPL: org.apache.iceberg.aws.s3.S3FileIO
+      CATALOG_S3_ENDPOINT: http://objectstore:8333
+      CATALOG_S3_PATH__STYLE__ACCESS: "true"
+      JAVA_TOOL_OPTIONS: -Xmx512m
+    ports:
+      - "${ICEBERG_REST_PORT:-8181}:8181"
+    volumes:
+      - iceberg-catalog:/tmp
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8181/v1/config || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    mem_limit: 1g
+
+  trino:
+    image: trinodb/trino:476
+    profiles: [core]
+    depends_on:
+      iceberg-rest:
+        condition: service_healthy
+    environment:
+      <<: *s3-env
+      CATALOG_MANAGEMENT: static
+    ports:
+      - "${TRINO_PORT:-8080}:8080"
+    volumes:
+      - ./trino/catalog:/etc/trino/catalog:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/v1/info | grep -q '\"starting\":false'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    mem_limit: 3g
+
+  postgres:
+    image: postgres:16.10-alpine
+    profiles: [core]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 512m
+
+volumes:
+  objectstore-data:
+  iceberg-catalog:
+  postgres-data:

@@ -5,3 +5,11 @@ data/
 *.tfvars
 .terraform/
 __pycache__/
+.env
+.venv*/
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/

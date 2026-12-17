@@ -1,0 +1,8 @@
+# Architecture decision records
+
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-lakehouse-iceberg-trino-dbt.md) | Lakehouse on Iceberg, Trino and dbt | Accepted |
+| [0002](0002-real-public-data-only.md) | Real public data only | Accepted |
+
+New records start from [0000-template.md](0000-template.md) and take the next number.

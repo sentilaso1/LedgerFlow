@@ -1,0 +1,17 @@
+name: ledgerflow
+version: "0.1.0"
+config-version: 2
+profile: ledgerflow
+
+model-paths: ["models"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  ledgerflow:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+    ds:
+      +materialized: table
