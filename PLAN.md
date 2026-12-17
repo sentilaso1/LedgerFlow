@@ -1,94 +1,125 @@
 # LedgerFlow — Kế hoạch dự án
 
-Pipeline dữ liệu tài chính: sổ cái kép (double-entry) và báo cáo tài chính, có đối soát tuyệt đối,
-chạy local bằng Docker là chính (miễn phí), AWS chỉ ở giai đoạn cuối và hỏi chi phí trước.
+Nền tảng dữ liệu tài chính chạy **hoàn toàn trên dữ liệu thật, công khai, miễn phí**: hệ thống ngân hàng Mỹ (FDIC),
+báo cáo tài chính công ty niêm yết (SEC EDGAR), sổ tiền mặt và nợ của Kho bạc Mỹ (Fiscal Data), lãi suất và tỷ giá,
+và giao dịch thị trường crypto theo thời gian thực (Coinbase).
 
-## 1. Mục tiêu
+Đầu ra không dừng ở pipeline: là **data product** mà data scientist và BI analyst dùng được ngay.
+Chạy local bằng Docker là chính ($0). AWS chỉ ở giai đoạn cuối, tùy chọn, hỏi chi phí trước.
 
-Chứng minh những gì ngân hàng / fintech cần ở một data engineer:
+---
 
-| Năng lực | LedgerFlow chứng minh bằng |
-|---|---|
-| Đúng từng đồng | Mọi bút toán: tổng Nợ = tổng Có theo từng loại tiền; bảng cân đối thử (trial balance) = 0 mỗi ngày |
-| Không mất, không trùng | CDC từ OLTP → lakehouse: số dòng khớp tuyệt đối theo ngày; trùng theo idempotency key = 0 |
-| Dữ liệu đến trễ / sai thứ tự | Sự kiện trễ được ghi đúng ngày hiệu lực, đóng sổ có thể mở lại có kiểm soát |
-| Lịch sử và sửa sai | Mô hình **bitemporal** (ngày hiệu lực vs ngày ghi nhận) cho restatement báo cáo tài chính |
-| Bảo mật | Tokenize PII, row-level security, phân quyền theo vai trò |
-| Vận hành | Orchestration, data quality report, lineage, alert, IaC, CI |
+## 1. Nguyên tắc (góc nhìn senior)
 
-## 2. Dữ liệu sẽ xử lý
+1. **Bắt đầu từ người dùng, không từ công nghệ.** Mỗi bảng ở tầng gold phải trả lời được: ai dùng, để làm gì, cập nhật khi nào.
+2. **Lát cắt dọc trước, mở rộng sau.** Giai đoạn 1 đi hết một domain (FDIC) từ nguồn tới dashboard + dataset cho DS, rồi mới thêm domain khác.
+3. **Đúng trước, nhanh sau.** Mỗi domain có bất biến đối soát chạy tự động; dữ liệu sai bị cách ly kèm lý do, không bị lọc âm thầm.
+4. **Point-in-time là mặc định cho DS.** Mọi feature đều "như đã biết tại ngày X", không rò rỉ tương lai (look-ahead bias). Đây là lỗi phổ biến nhất khi làm model tài chính.
+5. **Số đo thật, không tô vẽ.** README chỉ ghi số đã đo.
+6. **Chỉ dữ liệu thật.** Không sinh dữ liệu giả.
 
-| # | Nguồn | Nội dung | Quy mô dự kiến | Trạng thái truy cập |
+## 2. Người dùng và câu hỏi họ cần trả lời
+
+| Người dùng | Câu hỏi / việc cần làm | Data product phục vụ |
+|---|---|---|
+| **Data scientist** | Dự báo ngân hàng đổ vỡ trong 12 tháng tới | `ds.bank_failure_features` (point-in-time, có nhãn, chia train/test theo thời gian) |
+| Data scientist | Feature cơ bản của doanh nghiệp không rò rỉ tương lai (định giá, chất lượng lợi nhuận) | `ds.company_fundamentals_pit` (bitemporal) |
+| Data scientist | Feature vĩ mô (độ dốc đường cong lợi suất, thanh khoản Kho bạc) để join as-of vào mọi model | `ds.macro_daily` |
+| Data scientist | Feature thị trường: OHLCV, VWAP, biến động thực hiện | `ds.crypto_bars_1m`, `ds.crypto_realized_vol` |
+| **BI analyst** | Sức khỏe ngành ngân hàng theo bang/quy mô: ROA, NIM, nợ xấu, tỷ lệ vốn, tiền gửi | Dashboard *Banking System Health* + dataset chuẩn hóa |
+| BI analyst | Lịch sử sáp nhập/đổi tên ngân hàng, thị phần tiền gửi | `marts.dim_institution` (SCD2), `marts.fct_bank_quarter` |
+| BI analyst | So sánh BCTC các công ty cùng ngành | Dashboard *Company Financials Explorer* |
+| BI analyst | Thanh khoản Kho bạc, nợ công, lãi suất theo ngày | Dashboard *Treasury & Rates* |
+
+Mỗi data product có: định nghĩa cột (data dictionary), chủ sở hữu, tần suất cập nhật, SLA độ tươi, kiểm tra chất lượng, ví dụ truy vấn.
+
+## 3. Dữ liệu sẽ xử lý (tất cả là dữ liệu thật, đã kiểm tra truy cập từ máy này)
+
+| Domain | Nguồn | Nội dung | Quy mô đã đo | Truy cập |
 |---|---|---|---|---|
-| A | **Giao dịch tổng hợp** do dự án tự sinh (ghi rõ là synthetic) | Khách hàng, tài khoản đa tiền tệ, chuyển khoản, thanh toán thẻ, phí, đổi ngoại tệ, hoàn tiền/chargeback; cố ý có sự kiện trễ, sai thứ tự, gửi trùng | Mặc định 10 triệu giao dịch / 1 năm (~25 triệu dòng bút toán), chỉnh được | Tự sinh, không cần mạng |
-| B | **Tỷ giá tham chiếu ECB** (eurofxref-hist) | Tỷ giá hằng ngày ~30 loại tiền so với EUR từ 1999 | Khoảng 7.000 ngày × ~30 loại tiền | Đã kiểm tra: tải được (HTTP 200) |
-| C | **SEC EDGAR Financial Statement Data Sets** | Số liệu BCTC (XBRL) của mọi công ty niêm yết Mỹ theo quý: `sub` (hồ sơ), `num` (con số), `tag`, `pre` | Vài triệu dòng `num` mỗi quý; dự kiến 2020–2024 (20 quý), đo thật khi tải | SEC yêu cầu User-Agent có email liên hệ (đang 403) — **hỏi bạn trước khi dùng email** |
+| **Ngân hàng** | FDIC BankFind API | Báo cáo tài chính quý (call report) mọi ngân hàng được FDIC bảo hiểm | **1,687,023** bản ghi ngân hàng-quý từ 1984, 161 trường mặc định (có thể lấy nhiều hơn) | ✅ HTTP 200 |
+| | | Danh mục tổ chức | **27,839** tổ chức | ✅ |
+| | | Sự kiện thay đổi cấu trúc (sáp nhập, đổi tên, đóng cửa) | **586,184** sự kiện | ✅ |
+| | | Danh sách ngân hàng đổ vỡ | **4,120** vụ | ✅ |
+| **Kho bạc & vĩ mô** | US Treasury Fiscal Data API | Daily Treasury Statement: số dư và thu/chi tiền mặt hằng ngày | **493,989** dòng thu/chi | ✅ |
+| | | Debt to the Penny: nợ công hằng ngày | **8,455** ngày | ✅ |
+| | Treasury (CSV) | Đường cong lợi suất trái phiếu hằng ngày | theo năm | ✅ |
+| | ECB | Tỷ giá tham chiếu hằng ngày ~30 loại tiền từ 1999 | ~7,000 ngày | ✅ |
+| **Doanh nghiệp** | SEC EDGAR (`data.sec.gov`, bulk companyfacts) | Số liệu XBRL trong BCTC của mọi công ty niêm yết Mỹ, có ngày nộp và kỳ báo cáo | Hàng chục triệu fact (đo khi tải) | ✅ HTTP 200, nhưng **SEC yêu cầu User-Agent có email liên hệ** — hỏi bạn trước khi dùng |
+| **Thị trường (streaming)** | Coinbase Exchange public API + WebSocket | Giao dịch thật BTC-USD, ETH-USD theo thời gian thực, có `trade_id` tăng dần | Liên tục; đo tốc độ khi chạy | ✅ REST HTTP 200 (WebSocket kiểm tra ở GĐ 5) |
 
-Lưu ý dữ liệu:
-- Số tiền luôn là `DECIMAL(38, 4)` (hoặc minor units kiểu `BIGINT`), không bao giờ float.
-- Mã tiền theo ISO 4217. ECB không có VND, nên tài khoản dùng EUR/USD/GBP/JPY/SGD…
-- Ngày cuối tuần/ngày lễ không có tỷ giá: dùng tỷ giá ngày làm việc gần nhất trước đó, ghi rõ trong contract.
+Đã loại: giá cổ phiếu Stooq (chặn bot bằng JavaScript), khiếu nại CFPB (Access Denied từ Việt Nam).
 
-## 3. Kiến trúc
+## 4. Bất biến đối soát trên dữ liệu thật
 
-```
-Generator ──> Postgres (OLTP: accounts, transfers, journal)
-                  │  Debezium (CDC, logical replication)
-                  v
-              Redpanda (Kafka API) ── schema registry
-                  │  Spark Structured Streaming (exactly-once, checkpoint)
-                  v
-   MinIO (S3 local) + Apache Iceberg: bronze (raw CDC) → silver (journal sạch) → quarantine
-                  │                                  ^
-   ECB FX (batch) ┘    SEC EDGAR (batch, bitemporal) ┘
-                  v
-   Trino (query Iceberg) ── dbt-trino: sổ cái, số dư, trial balance, đóng sổ, đa tiền tệ, BCTC
-                  v
-   Airflow (điều phối + đối soát) · Grafana/Prometheus · OpenLineage
-```
-
-Giữ máy nhẹ (RAM 16 GB): tắt stack TrustFlow khi chạy LedgerFlow; Redpanda thay Kafka (ít RAM);
-Spark local mode; Trino 1 node; profile docker compose tách `core` (≤ 8 GB) và `full`.
-
-AWS (giai đoạn cuối, tùy chọn): MinIO → S3, Iceberg catalog → Glue Data Catalog, truy vấn bằng Athena.
-
-## 4. Các bất biến đối soát (reconciliation invariants)
-
-1. Mỗi bút toán: Σ Nợ = Σ Có theo từng loại tiền. Sai → quarantine kèm lý do.
-2. Trial balance toàn hệ thống = 0 mỗi ngày đóng sổ.
-3. Số dư cuối ngày (snapshot) = số dư đầu ngày + Σ bút toán trong ngày (tính lại độc lập).
-4. CDC đầy đủ: số dòng OLTP = bronze = silver + quarantine theo từng ngày.
-5. Idempotency: số giao dịch trùng `idempotency_key` sau xử lý = 0.
-6. Quy đổi tiền: dùng đúng tỷ giá theo ngày hiệu lực; mọi quy đổi truy được về dòng tỷ giá gốc.
-7. EDGAR: Tổng tài sản = Nợ phải trả + Vốn chủ (trong ngưỡng làm tròn); restatement giữ cả bản cũ lẫn mới.
-
-## 5. Lộ trình theo giai đoạn
-
-| GĐ | Nội dung | Kết quả kiểm chứng | Chi phí |
+| # | Domain | Bất biến | Kiểm tra thử đã chạy |
 |---|---|---|---|
-| 0 | Khung dự án: repo, CI (lint, test), ADR template, docker compose profile | CI xanh | $0 |
-| 1 | Data contract tài chính (DECIMAL, ISO 4217, ngày làm việc, phân loại PII) + generator sổ cái kép | Test: mọi bút toán sinh ra cân Nợ/Có | $0 |
-| 2 | Postgres OLTP + generator ghi liên tục, có sự kiện trễ / trùng / đảo ngược | Đếm được loại sự kiện đã sinh | $0 |
-| 3 | CDC: Debezium → Redpanda + schema registry | Số sự kiện CDC = số thay đổi OLTP | $0 |
-| 4 | Spark Structured Streaming → Iceberg bronze/silver/quarantine, exactly-once | Restart giữa chừng không mất/không trùng | $0 |
-| 5 | dbt sổ cái: journal, số dư, trial balance, đóng sổ ngày, FX từ ECB | Bất biến 1, 2, 3, 6 pass | $0 |
-| 6 | SEC EDGAR batch + mô hình bitemporal + kiểm tra cân đối BCTC | Bất biến 7; truy vấn "BCTC như đã biết tại ngày X" | $0 |
-| 7 | Airflow điều phối + bộ đối soát + data quality report | Bất biến 4, 5; báo cáo mỗi lần chạy | $0 |
-| 8 | Bảo mật & governance: tokenize PII, row-level security trên Trino, lineage | Vai trò khác nhau thấy dữ liệu khác nhau | $0 |
-| 9 | Observability (Grafana), README có số đo thật, ADR, dbt docs trên GitHub Pages | Ảnh dashboard + số liệu thật | $0 |
-| 10 | (Tùy chọn) Chạy trên AWS: S3 + Glue Catalog + Athena, Terraform + OIDC | Số đo trên AWS | Hỏi trước, dự kiến < $2 |
+| 1 | Ngân hàng | Mỗi ngân hàng-quý: Tổng tài sản = Tổng nợ + Vốn chủ (ASSET = LIAB + EQ) | CERT 3511, Q1/1984: 24,312,111 = 23,428,142 + 883,969 ✓ |
+| 2 | Ngân hàng | Tổng toàn ngành mỗi quý khớp số tổng hợp FDIC công bố | — |
+| 3 | Ngân hàng | Ngân hàng đã đổ vỡ không còn nộp báo cáo sau ngày đổ vỡ; mỗi sự kiện sáp nhập nối đúng 2 tổ chức | — |
+| 4 | Kho bạc | Sổ tiền mặt: số dư đầu ngày + thu − chi = số dư cuối ngày; ngày hôm sau mở bằng số dư hôm trước | — |
+| 5 | Kho bạc | Tổng DTS cuối tháng khớp Monthly Treasury Statement | — |
+| 6 | Doanh nghiệp | Tài sản = Nợ + Vốn chủ (`LiabilitiesAndStockholdersEquity`); Q4 = Cả năm − 9 tháng | — |
+| 7 | Doanh nghiệp | Restatement: bản cũ và bản sửa đều được giữ; truy vấn "như đã biết tại ngày X" trả đúng bản tại X | — |
+| 8 | Thị trường | Không hụt và không trùng `trade_id`; chỗ hụt được bù từ REST rồi đối soát lại | — |
+| 9 | Mọi domain | Số dòng: nguồn = bronze = silver + quarantine cho mỗi lần chạy | — |
 
-## 6. Rủi ro
+## 5. Kiến trúc
+
+```
+ FDIC API ─┐  Fiscal Data API ─┐  SEC bulk ─┐  ECB/Treasury CSV ─┐       Coinbase WebSocket
+           v                   v            v                    v              │
+      Batch ingest (Python, phân trang, idempotent, ghi manifest + số dòng)     v
+           │                                                         Redpanda (Kafka API)
+           v                                                                    │
+   MinIO (S3 local) + Apache Iceberg ◄───── Spark Structured Streaming (exactly-once)
+     bronze (nguyên bản) → silver (đã kiểm tra contract) → quarantine (kèm lý do)
+           │
+   Trino ── dbt-trino: marts (star schema, SCD2, bitemporal) + ds (point-in-time features)
+           │
+   ├── BI: Apache Superset (dataset + metric đã chứng nhận, dashboard)
+   ├── DS: PyIceberg / DuckDB / Trino từ Jupyter; notebook mẫu; dbt docs làm catalog
+   └── Airflow (điều phối, backfill, SLA độ tươi) · Prometheus + Grafana · data quality report
+```
+
+Giới hạn máy (RAM 16 GB, 20 nhân): profile docker compose `core` (MinIO, Iceberg REST catalog, Trino, Postgres) và
+`stream` (thêm Redpanda + Spark) và `bi` (Superset); tắt stack TrustFlow khi chạy.
+
+## 6. Lộ trình theo giai đoạn (mỗi giai đoạn có tiêu chí hoàn thành)
+
+| GĐ | Nội dung | Tiêu chí hoàn thành | Chi phí |
+|---|---|---|---|
+| 0 | Nền móng: repo, CI (lint/test/dbt), compose `core`, data contract framework, ADR, `.gitattributes` LF | CI xanh; Trino đọc được bảng Iceberg mẫu | $0 |
+| 1 | **Lát cắt FDIC**: ingest 1.69 triệu bản ghi + tổ chức + sự kiện + đổ vỡ → bronze/silver/quarantine → `fct_bank_quarter`, `dim_institution` (SCD2 từ sự kiện thật) | Bất biến 1, 2, 3, 9 pass; đo thời gian và số dòng | $0 |
+| 2 | **Data product DS #1**: `ds.bank_failure_features` point-in-time + notebook mô hình cơ sở (chia theo thời gian, AUC, kiểm tra rò rỉ) | Notebook chạy lại được; ghi số đo AUC thật | $0 |
+| 3 | **BI #1**: Superset + dashboard *Banking System Health* trên dataset chứng nhận | Ảnh dashboard với dữ liệu thật | $0 |
+| 4 | Kho bạc & vĩ mô: DTS, nợ công, lợi suất, tỷ giá → `ds.macro_daily`; as-of join vào feature ngân hàng | Bất biến 4, 5 pass | $0 |
+| 5 | SEC EDGAR: bulk companyfacts → mô hình bitemporal → `ds.company_fundamentals_pit` + dashboard so sánh doanh nghiệp | Bất biến 6, 7 pass (cần email cho User-Agent) | $0 |
+| 6 | Streaming: Coinbase WebSocket → Redpanda → Spark → Iceberg; bù chỗ hụt từ REST; bar 1 phút, VWAP, biến động | Bất biến 8 pass; restart giữa chừng không mất/không trùng | $0 |
+| 7 | Airflow cho mọi domain: lịch, backfill, SLA độ tươi, data quality report, cảnh báo | Mỗi lần chạy ghi báo cáo; SLA đo được | $0 |
+| 8 | Phân quyền trên Trino (vai trò analyst / DS / engineer), data dictionary, dbt docs trên GitHub Pages | Vai trò khác nhau thấy đúng phạm vi dữ liệu | $0 |
+| 9 | README có số đo thật, ADR, ảnh dashboard, notebook mẫu, hướng dẫn dùng cho DS/BI | Người mới chạy được theo README | $0 |
+| 10 | (Tùy chọn) AWS: S3 + Glue Catalog cho Iceberg + Athena, Terraform + OIDC | Số đo trên AWS | Hỏi trước, dự kiến < $2 |
+
+Thứ tự ưu tiên nếu thiếu thời gian: 0 → 1 → 2 → 3 là bản tối thiểu đã có giá trị (một domain hoàn chỉnh, có DS + BI).
+
+## 7. Rủi ro
 
 | Rủi ro | Cách xử lý |
 |---|---|
-| RAM 16 GB không đủ cho cả stack | Profile `core`, Redpanda, Spark local, tắt TrustFlow khi chạy |
-| SEC chặn request thiếu email liên hệ | Hỏi bạn trước khi dùng email; nếu không, dùng một số quý đã tải tay |
-| Dữ liệu tổng hợp bị coi là "không thật" | Ghi rõ synthetic; phần thật là tỷ giá ECB và BCTC SEC |
-| Exactly-once khó với streaming | Idempotency key + Iceberg MERGE + test restart có chủ đích |
+| API giới hạn tốc độ / thay đổi | Phân trang có checkpoint, retry có backoff, lưu nguyên bản ở bronze để không phải tải lại |
+| SEC yêu cầu email trong User-Agent | Hỏi bạn trước khi dùng email; nếu không, bỏ domain doanh nghiệp hoặc làm sau |
+| Rò rỉ tương lai trong feature DS | Mọi feature có `as_of_date`; test tự động: không dùng dữ liệu có ngày công bố > `as_of_date` |
+| Trường FDIC thay đổi định nghĩa theo thời kỳ | Data contract ghi rõ phạm vi thời gian hợp lệ của từng trường; quarantine khi vi phạm |
+| RAM 16 GB | Profile compose tách nhỏ; Spark local; Trino 1 node |
 
-## 7. Tiến độ
+## 8. Quyết định cần bạn
+
+1. Tạo repo public `sentilaso1/LedgerFlow` trên GitHub.
+2. Cho phép dùng email của bạn trong User-Agent khi gọi SEC (chỉ cần ở GĐ 5).
+
+## 9. Tiến độ
 
 | GĐ | Trạng thái |
 |---|---|
-| 0 — Kế hoạch | Đã viết kế hoạch này |
+| Kế hoạch | Xong: đã kiểm tra truy cập và đo quy mô các nguồn dữ liệu thật |
