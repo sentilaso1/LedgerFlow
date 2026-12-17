@@ -72,7 +72,7 @@ Mỗi data product có: định nghĩa cột (data dictionary), chủ sở hữu
       Batch ingest (Python, phân trang, idempotent, ghi manifest + số dòng)     v
            │                                                         Redpanda (Kafka API)
            v                                                                    │
-   MinIO (S3 local) + Apache Iceberg ◄───── Spark Structured Streaming (exactly-once)
+   SeaweedFS (S3 local; MinIO images were removed from Docker Hub) + Apache Iceberg ◄───── Spark Structured Streaming (exactly-once)
      bronze (nguyên bản) → silver (đã kiểm tra contract) → quarantine (kèm lý do)
            │
    Trino ── dbt-trino: marts (star schema, SCD2, bitemporal) + ds (point-in-time features)
@@ -82,7 +82,7 @@ Mỗi data product có: định nghĩa cột (data dictionary), chủ sở hữu
    └── Airflow (điều phối, backfill, SLA độ tươi) · Prometheus + Grafana · data quality report
 ```
 
-Giới hạn máy (RAM 16 GB, 20 nhân): profile docker compose `core` (MinIO, Iceberg REST catalog, Trino, Postgres) và
+Giới hạn máy (RAM 16 GB, 20 nhân): profile docker compose `core` (SeaweedFS, Iceberg REST catalog, Trino, Postgres) và
 `stream` (thêm Redpanda + Spark) và `bi` (Superset); tắt stack TrustFlow khi chạy.
 
 ## 6. Lộ trình theo giai đoạn (mỗi giai đoạn có tiêu chí hoàn thành)
@@ -123,3 +123,4 @@ Thứ tự ưu tiên nếu thiếu thời gian: 0 → 1 → 2 → 3 là bản t�
 | GĐ | Trạng thái |
 |---|---|
 | Kế hoạch | Xong: đã kiểm tra truy cập và đo quy mô các nguồn dữ liệu thật |
+| 0 — Nền móng | Xong 2026-12-17: data contract framework + contract FDIC đầu tiên + data dictionary có kiểm tra lệch trong CI (21 test); lakehouse local SeaweedFS + Iceberg REST 1.9.2 + Trino 476 + Postgres 16 (khởi động lạnh 45 s, ~1.5 GB RAM khi chạy); smoke test ghi/đọc bảng Iceberg DECIMAL(38,4) chính xác; dbt-trino 1.10; CI 4 job xanh (kể cả dựng stack thật trên GitHub) + gitleaks |
