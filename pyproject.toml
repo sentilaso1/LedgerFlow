@@ -20,6 +20,14 @@ ingest = [
     "pyarrow==26.0.1",
     "boto3==1.45.5",
 ]
+ds = [
+    "pandas==3.1.2",
+    "scikit-learn==1.10.0",
+    "matplotlib==3.11.2",
+    "nbformat==5.11.1",
+    "nbconvert==7.18.0",
+    "ipykernel==7.4.0",
+]
 
 [tool.setuptools.packages.find]
 include = ["ledgerflow*"]

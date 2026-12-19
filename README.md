@@ -4,7 +4,7 @@ A data platform built entirely on real, public financial data: US banks (FDIC), 
 (SEC EDGAR), Treasury cash and debt, interest and exchange rates, and live crypto trades (Coinbase).
 The output is not just a pipeline but data products that data scientists and BI analysts can use directly.
 
-Status: Phase 1 done (FDIC banking slice, all real data). See [PLAN.md](PLAN.md) for the roadmap.
+Status: Phases 1 and 2 done (FDIC banking slice and the first data science product, all real data). See [PLAN.md](PLAN.md) for the roadmap.
 
 ## Data sources
 
@@ -64,6 +64,46 @@ Timing:
 
 Sanity check against public history: 140 bank failures in 2009, 157 in 2010 and 5 in 2023. Industry assets were $3.38T on 1984-03-31 and $26.95T on 2026-09-30.
 
+## Phase 2 results: `ds.bank_failure_features` (measured 2026-12-19)
+
+This is a point-in-time dataset for predicting whether a bank fails within 12 months. It is built for data
+scientists.
+
+**Dataset**
+- 1,683,293 rows covering 24,042 banks.
+- `as_of_date` = report date + 90 days. Features come only from that filing and the filing exactly one year earlier.
+- 3,729 rows are excluded because the bank had already failed by `as_of_date`.
+
+**Splits** (by time, with a one-year embargo so train labels never overlap the test period)
+
+| split | `as_of_date` | rows | positives |
+| --- | --- | --- | --- |
+| train | before 2006 | 1,147,479 | 8,910 |
+| test | 2007 to 2013 | 221,996 | 2,009 |
+| out-of-time | 2014 on | 256,447 | 184 |
+
+**Leakage tests (dbt)**
+- No feature dated after `as_of_date`.
+- Labels fall strictly inside (`as_of_date`, +365 days].
+- No bank that had already exited appears.
+- The embargo holds.
+
+Baseline from [notebooks/01_bank_failure_baseline.ipynb](notebooks/01_bank_failure_baseline.ipynb), fit on train
+only:
+
+| model | split | ROC AUC | PR AUC | recall in riskiest 5% |
+| --- | --- | --- | --- | --- |
+| logistic regression | test | 0.966 | 0.431 | 85.2% |
+| gradient boosting | test | 0.967 | 0.418 | 86.0% |
+| logistic regression | out-of-time | 0.912 | 0.209 | 78.3% |
+| gradient boosting | out-of-time | 0.926 | 0.194 | 81.5% |
+
+Leakage checks in the notebook:
+- With shuffled train labels, test AUC averages 0.468 over 8 shuffles.
+- A random split overstates AUC by 0.014 compared with the time split.
+
+Limits and the full method are in the datasheet: [docs/ds/bank_failure_features.md](docs/ds/bank_failure_features.md).
+
 ## Run phase 1
 
 ```bash
@@ -71,6 +111,8 @@ pip install -e ".[dev,ingest]"
 docker compose --env-file .env -f infra/docker-compose.yml --profile core up -d --wait
 python -m ledgerflow.ingest fdic            # all FDIC datasets; reruns skip unchanged partitions
 cd dbt && dbt build --profiles-dir .
+cd ..   # phase 2 notebook (needs the ds extra)
+pip install -e ".[ds]" && jupyter nbconvert --to notebook --execute --inplace notebooks/01_bank_failure_baseline.ipynb
 ```
 
 ## Develop

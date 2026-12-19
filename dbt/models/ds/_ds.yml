@@ -1,0 +1,103 @@
+version: 2
+
+models:
+  - name: bank_failure_features
+    description: >
+      Point-in-time, labelled, time-split dataset for "will this bank fail within the next 12 months?".
+      One row per bank (cert) per as_of_date, where as_of_date = report date + report_availability_lag_days
+      (default 90): the day the filing can safely be assumed public. Features come only from that filing and
+      from the filing exactly one year earlier; nothing from the current dim_institution version. Label
+      failed_within_12m is true when the FDIC lists a FAILURE (not ASSISTANCE) for the cert with
+      as_of_date < faildate <= as_of_date + failure_label_horizon_days (default 365).
+      Banks that failed on or before as_of_date are filtered out because they no longer exist when the
+      prediction would be made: measured 3,729 of the 1,687,022 fct_bank_quarter rows (2026-12-19 snapshot).
+      Ratios are doubles (model inputs); money inputs are USD thousands. Money is not stored here.
+    meta:
+      owner: data-platform
+      consumer: data scientists building bank failure early-warning models; read directly with PyIceberg or Trino
+      freshness: rebuilt after each ingestion run; a new quarter appears about 90 days after quarter end, and the newest 12 months stay 'unlabelled' until their label window has closed
+    columns:
+      - name: cert
+        description: FDIC certificate number of the bank.
+        data_tests: [not_null]
+      - name: as_of_date
+        description: Date the prediction is made. report date + report_availability_lag_days.
+        data_tests: [not_null]
+      - name: feature_report_date
+        description: Quarter-end date of the call report the features come from (REPDTE).
+        data_tests: [not_null]
+      - name: prior_year_report_date
+        description: Report date of the report used for the 1-year comparisons; exactly one year before feature_report_date, NULL when that quarter is missing.
+      - name: institution_sk
+        description: dim_institution version valid on the report date (not the current version). NULL when no version covers it.
+      - name: log10_asset
+        description: log10(asset) with asset in USD thousands (log10 of 1,000,000 = 6 means one billion dollars). NULL when asset <= 0.
+      - name: asset_growth_1y_pct
+        description: 100 * (asset / asset one year earlier - 1), percent. NULL without the exact one-year-earlier report.
+      - name: equity_to_assets_pct
+        description: 100 * eqtot / asset, percent (total equity including minority interests over total assets).
+      - name: rbc1aaj
+        description: Tier 1 (core capital) leverage ratio as reported by FDIC, percent.
+      - name: rbcrwaj
+        description: Total risk-based capital ratio as reported by FDIC, percent.
+      - name: noncurrent_assets_to_assets_pct
+        description: 100 * naasset / asset, percent. naasset is FDIC noncurrent assets and other real estate owned.
+      - name: noncurrent_loans_to_loans_pct
+        description: 100 * naasset / lnlsnet, percent. naasset also includes other real estate owned, so this overstates a pure noncurrent-loan ratio; it is a relative risk signal. NULL when lnlsnet is 0 or NULL.
+      - name: ntlnlsr
+        description: Net charge-offs to loans as reported by FDIC, percent, year-to-date.
+      - name: ore_to_assets_pct
+        description: 100 * ore / asset, percent (other real estate owned over total assets).
+      - name: p3asset_to_assets_pct
+        description: 100 * p3asset / asset, percent. p3asset is assets 30-89 days past due.
+      - name: roa
+        description: Return on assets as reported by FDIC, percent, year-to-date annualised.
+      - name: roe
+        description: Return on equity as reported by FDIC, percent, year-to-date annualised.
+      - name: nimy
+        description: Net interest margin as reported by FDIC, percent.
+      - name: efficiency_ratio_pct
+        description: 100 * nonix / (intinc - eintexp + nonii), percent, year-to-date items.
+      - name: roa_change_1y
+        description: roa minus roa one year earlier, percentage points. NULL without the exact one-year-earlier report.
+      - name: net_loans_to_deposits_pct
+        description: 100 * lnlsnet / dep, percent.
+      - name: coredep_to_assets_pct
+        description: 100 * coredep / asset, percent (core deposits over total assets).
+      - name: uninsured_deposits_pct
+        description: 100 * depuninsured / dep, percent.
+      - name: securities_to_assets_pct
+        description: 100 * sc / asset, percent (securities over total assets).
+      - name: cash_to_assets_pct
+        description: 100 * chbal / asset, percent (cash and balances due from banks over total assets).
+      - name: stalp
+        description: State code as reported in this filing (not the current directory value).
+      - name: bkclass
+        description: FDIC bank class as reported in this filing.
+      - name: has_balance_gap
+        description: True when abs(asset - liab - eqtot) exceeds 10 (USD thousands), i.e. the filing's balance sheet identity is off beyond rounding (ADR 0003).
+        data_tests: [not_null]
+      - name: failed_within_12m
+        description: Label. True when a FAILURE with as_of_date < faildate <= as_of_date + 365 days exists for the cert. Only trustworthy when label_complete.
+        data_tests: [not_null]
+      - name: label_faildate
+        description: First failure date inside the label window, else NULL.
+      - name: days_to_failure
+        description: label_faildate - as_of_date in days, NULL when the label is false.
+      - name: assisted_within_12m
+        description: True when an ASSISTANCE transaction falls in the label window. Not part of the label; assistance is not a failure.
+      - name: label_cutoff_date
+        description: Date of the latest successful failures snapshot (bronze.ingest_manifest started_at).
+        data_tests: [not_null]
+      - name: label_complete
+        description: True when as_of_date + failure_label_horizon_days <= label_cutoff_date, i.e. the whole label window has been observed.
+        data_tests: [not_null]
+      - name: split
+        description: >
+          train (as_of_date < 2006-01-01), embargo (2006), test (2007-01-01 to before 2014-01-01, the crisis wave),
+          oot (2014-01-01 onward, label complete), unlabelled (label window not yet closed). Boundaries are dbt vars.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['train', 'embargo', 'test', 'oot', 'unlabelled']

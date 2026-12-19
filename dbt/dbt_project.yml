@@ -13,6 +13,15 @@ vars:
   # Schema holding the bronze tables written by ingestion. Overridable so the project can be
   # verified against a copy of bronze without touching the real tables.
   bronze_schema: bronze
+  # ds.bank_failure_features: a call report is treated as public this many days after its quarter end
+  # (due 30-35 days after quarter end; FDIC publishes later; 90 is a conservative "surely public by").
+  report_availability_lag_days: 90
+  failure_label_horizon_days: 365
+  # Time split boundaries on as_of_date. Train labels look horizon days ahead, so the one-year embargo
+  # between train and test keeps train labels from overlapping the test period.
+  split_train_end: "2006-01-01"
+  split_test_start: "2007-01-01"
+  split_test_end: "2014-01-01"
 
 models:
   ledgerflow:
@@ -28,3 +37,6 @@ models:
     marts:
       +materialized: table
       +schema: marts
+    ds:
+      +materialized: table
+      +schema: ds

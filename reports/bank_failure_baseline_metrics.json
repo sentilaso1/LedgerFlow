@@ -1,0 +1,244 @@
+{
+  "dataset": {
+    "label_cutoff_date": "2026-12-19",
+    "rows": 1683293,
+    "splits": {
+      "embargo": {
+        "banks": 9088,
+        "positive_rate_pct": 0.02,
+        "positives": 7,
+        "rows": 35562
+      },
+      "oot": {
+        "banks": 6978,
+        "positive_rate_pct": 0.072,
+        "positives": 184,
+        "rows": 256447
+      },
+      "test": {
+        "banks": 9124,
+        "positive_rate_pct": 0.905,
+        "positives": 2009,
+        "rows": 221996
+      },
+      "train": {
+        "banks": 23340,
+        "positive_rate_pct": 0.776,
+        "positives": 8910,
+        "rows": 1147479
+      },
+      "unlabelled": {
+        "banks": 4467,
+        "positive_rate_pct": 0.087,
+        "positives": 19,
+        "rows": 21809
+      }
+    }
+  },
+  "feature_importance": {
+    "hgb_permutation_auc_drop_top10": {
+      "coredep_to_assets_pct": 0.002557733684021938,
+      "efficiency_ratio_pct": 0.0016457275173814196,
+      "equity_to_assets_pct": 0.0069888626818558714,
+      "nimy": 0.001462610372253222,
+      "noncurrent_assets_to_assets_pct": 0.005835925645662969,
+      "noncurrent_loans_to_loans_pct": 0.0017238254094790924,
+      "rbc1aaj": 0.0021819373101122177,
+      "rbcrwaj": 0.006612896606982351,
+      "roe": 0.0026683492977328527,
+      "securities_to_assets_pct": 0.004340366888461104
+    },
+    "logistic_regression_coef_numeric_top10": {
+      "num__cash_to_assets_pct": -0.34864893351792664,
+      "num__coredep_to_assets_pct": -0.9517828017921975,
+      "num__equity_to_assets_pct": -2.278993852943503,
+      "num__log10_asset": -0.3681248204607391,
+      "num__net_loans_to_deposits_pct": -0.7666131337607184,
+      "num__noncurrent_assets_to_assets_pct": 0.6492577320634921,
+      "num__rbc1aaj": -1.0523664140245996,
+      "num__rbcrwaj": -0.6551156612966756,
+      "num__securities_to_assets_pct": -0.9685213124344397,
+      "num__uninsured_deposits_pct": -0.3383940074450359
+    },
+    "logistic_regression_coef_top10": {
+      "cat__bkclass_N": 3.670363138238045,
+      "cat__bkclass_NC": -31.553473080062926,
+      "cat__bkclass_NM": 3.823095120915932,
+      "cat__bkclass_SB": 4.206358181743815,
+      "cat__bkclass_SI": 3.3901668653150114,
+      "cat__bkclass_SL": 4.161402711101263,
+      "cat__bkclass_SM": 4.164476207784407,
+      "num__missingindicator_efficiency_ratio_pct": -13.783037227169652,
+      "num__missingindicator_equity_to_assets_pct": -4.8306241707389335,
+      "num__missingindicator_ore_to_assets_pct": -4.8306241707389335
+    }
+  },
+  "label_horizon_days": 365,
+  "leakage_checks": {
+    "assertions_passed": true,
+    "label_permutation_runs": 8,
+    "label_permutation_test_auc_max": 0.6739925713018342,
+    "label_permutation_test_auc_mean": 0.4683875487920535,
+    "label_permutation_test_auc_min": 0.30573307351165413,
+    "random_split_auc": 0.9809285442027577,
+    "test_min_as_of": "2007-03-31",
+    "time_split_test_auc": 0.9670988432066792,
+    "train_max_as_of": "2005-12-29"
+  },
+  "missing_pct_train": {
+    "asset_growth_1y_pct": 8.0,
+    "bkclass": 0.0,
+    "cash_to_assets_pct": 0.0,
+    "coredep_to_assets_pct": 0.0,
+    "efficiency_ratio_pct": 0.5,
+    "equity_to_assets_pct": 0.2,
+    "has_balance_gap": 0.0,
+    "log10_asset": 0.0,
+    "net_loans_to_deposits_pct": 0.6,
+    "nimy": 0.0,
+    "noncurrent_assets_to_assets_pct": 6.7,
+    "noncurrent_loans_to_loans_pct": 7.5,
+    "ntlnlsr": 0.0,
+    "ore_to_assets_pct": 0.2,
+    "p3asset_to_assets_pct": 84.4,
+    "rbc1aaj": 0.0,
+    "rbcrwaj": 0.0,
+    "roa": 0.0,
+    "roa_change_1y": 8.0,
+    "roe": 1.3,
+    "securities_to_assets_pct": 0.0,
+    "uninsured_deposits_pct": 2.2
+  },
+  "models": {
+    "hist_gradient_boosting": {
+      "oot": {
+        "base_rate": 0.0007174971826537257,
+        "brier": 0.0006326943675429009,
+        "positives": 184,
+        "pr_auc": 0.19444477395211446,
+        "precision_top1pct": 0.052652106084243366,
+        "precision_top5pct": 0.01169864295741694,
+        "recall_top1pct": 0.7336956521739131,
+        "recall_top5pct": 0.8152173913043478,
+        "roc_auc": 0.9262133933735536,
+        "rows": 256447
+      },
+      "test": {
+        "base_rate": 0.009049712607434368,
+        "brier": 0.007104968586613847,
+        "positives": 2009,
+        "pr_auc": 0.41842603492933234,
+        "precision_top1pct": 0.42882882882882883,
+        "precision_top5pct": 0.15567567567567567,
+        "recall_top1pct": 0.4738675958188153,
+        "recall_top5pct": 0.8601294176207068,
+        "roc_auc": 0.9670988432066792,
+        "rows": 221996
+      }
+    },
+    "logistic_regression": {
+      "oot": {
+        "base_rate": 0.0007174971826537257,
+        "brier": 0.003372221330833663,
+        "positives": 184,
+        "pr_auc": 0.2087750902077313,
+        "precision_top1pct": 0.0514820592823713,
+        "precision_top5pct": 0.011230697239120261,
+        "recall_top1pct": 0.717391304347826,
+        "recall_top5pct": 0.782608695652174,
+        "roc_auc": 0.9115570637434469,
+        "rows": 256447
+      },
+      "test": {
+        "base_rate": 0.009049712607434368,
+        "brier": 0.02483884064832499,
+        "positives": 2009,
+        "pr_auc": 0.4311976561890128,
+        "precision_top1pct": 0.4635135135135135,
+        "precision_top5pct": 0.15414414414414415,
+        "recall_top1pct": 0.5121951219512195,
+        "recall_top5pct": 0.8516674962667994,
+        "roc_auc": 0.9657859845073473,
+        "rows": 221996
+      }
+    }
+  },
+  "per_year_test_auc": {
+    "hist_gradient_boosting": {
+      "2007": {
+        "auc": 0.8587231197275789,
+        "positives": 49,
+        "rows": 34905
+      },
+      "2008": {
+        "auc": 0.9361321703942963,
+        "positives": 357,
+        "rows": 34215
+      },
+      "2009": {
+        "auc": 0.9672968992501612,
+        "positives": 670,
+        "rows": 33069
+      },
+      "2010": {
+        "auc": 0.9825480286147483,
+        "positives": 456,
+        "rows": 31744
+      },
+      "2011": {
+        "auc": 0.9912647906085225,
+        "positives": 269,
+        "rows": 30443
+      },
+      "2012": {
+        "auc": 0.9940963483162444,
+        "positives": 129,
+        "rows": 29383
+      },
+      "2013": {
+        "auc": 0.9788719351291671,
+        "positives": 79,
+        "rows": 28237
+      }
+    },
+    "logistic_regression": {
+      "2007": {
+        "auc": 0.7941741649609121,
+        "positives": 49,
+        "rows": 34905
+      },
+      "2008": {
+        "auc": 0.9154481569342252,
+        "positives": 357,
+        "rows": 34215
+      },
+      "2009": {
+        "auc": 0.966553924411708,
+        "positives": 670,
+        "rows": 33069
+      },
+      "2010": {
+        "auc": 0.9832354032934548,
+        "positives": 456,
+        "rows": 31744
+      },
+      "2011": {
+        "auc": 0.991428278561789,
+        "positives": 269,
+        "rows": 30443
+      },
+      "2012": {
+        "auc": 0.9945685556550142,
+        "positives": 129,
+        "rows": 29383
+      },
+      "2013": {
+        "auc": 0.9846409186498251,
+        "positives": 79,
+        "rows": 28237
+      }
+    }
+  },
+  "report_availability_lag_days": 90,
+  "seed": 0
+}
