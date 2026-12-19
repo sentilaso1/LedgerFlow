@@ -4,5 +4,6 @@
 | --- | --- | --- |
 | [0001](0001-lakehouse-iceberg-trino-dbt.md) | Lakehouse on Iceberg, Trino and dbt | Accepted |
 | [0002](0002-real-public-data-only.md) | Real public data only | Accepted |
+| [0003](0003-fdic-ingest-and-balance-sheet-identity.md) | FDIC ingest design and the balance sheet identity | Accepted |
 
 New records start from [0000-template.md](0000-template.md) and take the next number.

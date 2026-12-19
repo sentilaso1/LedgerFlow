@@ -9,7 +9,9 @@ from typing import Any
 
 SIMPLE_TYPES = frozenset({"string", "boolean", "int", "bigint", "double", "date", "timestamp"})
 SENSITIVITIES = frozenset({"public", "internal", "confidential"})
-RULE_KINDS = frozenset({"not_null", "range", "in_set", "regex", "date_format"})
+RULE_KINDS = frozenset({"not_null", "range", "in_set", "regex", "date_format", "castable", "expression"})
+# Source date layouts a date_format rule may declare (strftime notation). Day and month may be unpadded.
+DATE_FORMATS = frozenset({"%Y%m%d", "%m/%d/%Y", "%Y-%m-%d", "%Y-%m-%dT%H:%M:%S"})
 SEVERITIES = frozenset({"reject", "warn"})
 
 _DECIMAL_RE = re.compile(r"^decimal\((\d+),\s*(\d+)\)$")
@@ -41,6 +43,31 @@ def _check_iso_date(value: str | None, label: str) -> None:
         raise ValueError(f"{label} must be an ISO date (YYYY-MM-DD), got {value!r}") from exc
 
 
+def _check_rule_params(rule: Rule, col: Column) -> list[str]:
+    params = rule.params or {}
+    label = f"rule {rule.rule_id}"
+    if rule.kind == "date_format":
+        if col.logical_type != "date":
+            return [f"{label}: date_format needs a date column, {col.name} is {col.logical_type}"]
+        if params.get("format") not in DATE_FORMATS:
+            return [f"{label}: format must be one of {sorted(DATE_FORMATS)}, got {params.get('format')!r}"]
+    elif rule.kind == "castable":
+        if col.logical_type == "string":
+            return [f"{label}: castable is pointless on string column {col.name}"]
+    elif rule.kind == "expression":
+        if not isinstance(params.get("sql"), str) or not params["sql"].strip():
+            return [f"{label}: expression needs params.sql"]
+    elif rule.kind == "range":
+        if "min" not in params and "max" not in params:
+            return [f"{label}: range needs params.min and/or params.max"]
+    elif rule.kind == "in_set":
+        if not params.get("values"):
+            return [f"{label}: in_set needs a non-empty params.values"]
+    elif rule.kind == "regex" and not isinstance(params.get("pattern"), str):
+        return [f"{label}: regex needs params.pattern"]
+    return []
+
+
 @dataclass(frozen=True)
 class Source:
     publisher: str
@@ -59,6 +86,8 @@ class Column:
     unit: str | None = None
     valid_from: str | None = None
     valid_to: str | None = None
+    source: str | None = None  # source field name; defaults to the upper-cased column name
+    derived: str | None = None  # Trino expression over typed columns; the column then has no source field
 
     def __post_init__(self) -> None:
         _check_logical_type(self.logical_type)
@@ -66,6 +95,15 @@ class Column:
             raise ValueError(f"sensitivity must be one of {sorted(SENSITIVITIES)}, got {self.sensitivity!r}")
         _check_iso_date(self.valid_from, "valid_from")
         _check_iso_date(self.valid_to, "valid_to")
+
+    @property
+    def source_field(self) -> str:
+        return self.source or self.name.upper()
+
+    @property
+    def bronze_column(self) -> str:
+        """Bronze stores every source field as a string column named in lower case."""
+        return self.source_field.lower()
 
     @property
     def is_money(self) -> bool:
@@ -132,10 +170,18 @@ class Contract:
             if rule.rule_id in seen_rules:
                 problems.append(f"duplicate rule id: {rule.rule_id}")
             seen_rules.add(rule.rule_id)
-            if rule.column not in by_name:
+            col = by_name.get(rule.column)
+            if col is None:
                 problems.append(f"rule {rule.rule_id} references unknown column: {rule.column}")
+            else:
+                problems.extend(_check_rule_params(rule, col))
+        sources = [c.source_field for c in self.columns if c.derived is None]
+        problems.extend(f"duplicate source field: {s}" for s in sorted({s for s in sources if sources.count(s) > 1}))
 
+        dated = {r.column for r in self.rules if r.kind == "date_format"}
         for col in self.columns:
+            if col.logical_type == "date" and col.name not in dated:
+                problems.append(f"date column {col.name} needs a date_format rule to declare its source layout")
             if col.is_money and col.logical_type == "double":
                 problems.append(f"money column {col.name} must not be floating point (use decimal or bigint)")
             elif col.is_money and not (col.logical_type.startswith("decimal(") or col.logical_type == "bigint"):

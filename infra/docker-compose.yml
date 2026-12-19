@@ -27,7 +27,8 @@ services:
       timeout: 5s
       retries: 60
       start_period: 10s
-    mem_limit: 768m
+    # 768m was OOM-killed while Trino wrote ~40 partitions in parallel (many concurrent PUT buffers).
+    mem_limit: 1536m
 
   # One-shot: create the `lakehouse` bucket (idempotent).
   objectstore-init:
@@ -63,6 +64,12 @@ services:
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
       AWS_REGION: ${S3_REGION:-us-east-1}
+      # Persist catalog metadata in a SQLite file on the volume. The image default (jdbc:sqlite::memory:)
+      # lives per pooled JDBC connection, so tables vanish when the pool recycles a connection.
+      # One pooled connection + WAL + busy timeout: concurrent commits queue instead of failing
+      # with SQLITE_BUSY (the image bundles only the SQLite JDBC driver).
+      CATALOG_URI: jdbc:sqlite:/tmp/iceberg_catalog.db?journal_mode=WAL&busy_timeout=30000
+      CATALOG_CLIENTS: "1"
       CATALOG_WAREHOUSE: s3://${S3_BUCKET:-lakehouse}/warehouse
       CATALOG_IO__IMPL: org.apache.iceberg.aws.s3.S3FileIO
       CATALOG_S3_ENDPOINT: http://objectstore:8333
@@ -93,6 +100,7 @@ services:
       - "${TRINO_PORT:-8080}:8080"
     volumes:
       - ./trino/catalog:/etc/trino/catalog:ro
+      - ./trino/config.properties:/etc/trino/config.properties:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8080/v1/info | grep -q '\"starting\":false'"]
       interval: 10s

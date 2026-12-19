@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: >
+      Raw FDIC API data as written by ingestion. Every source field is a string holding the exact
+      lexical value from the API; lineage columns (_run_id, _ingested_at, _source_index, _page,
+      _row_in_page) are added by ingestion.
+    schema: "{{ var('bronze_schema') }}"
+    tables:
+      - name: fdic_financials
+        description: Call report rows, one partition per report date (REPDTE).
+      - name: fdic_financials_agg
+        description: FDIC's own server-side aggregates per report date, the reference for industry totals.
+      - name: fdic_institutions
+      - name: fdic_history
+      - name: fdic_failures
+      - name: ingest_manifest
+        description: One row per ingested (run, dataset, partition) with source and landed row counts.

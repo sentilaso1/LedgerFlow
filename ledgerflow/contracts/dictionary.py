@@ -36,17 +36,19 @@ def _render_contract(c: Contract) -> str:
         f"- License: {c.source.license_notes}",
         f"- Grain: {c.grain}",
         f"- Primary key: {', '.join(c.primary_key)}",
+        "- Duplicate primary key: the first row by `_ingested_at desc, _page, _row_in_page` is kept; "
+        "later copies are quarantined with reason `duplicate_key`.",
         f"- Owner: {c.owner}",
         f"- Freshness SLA: {c.freshness_sla_hours} hours",
         "",
         "### Columns",
         "",
-        "| Name | Type | Nullable | Unit | Sensitivity | Valid range | Description |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| Name | Source field | Type | Nullable | Unit | Sensitivity | Valid range | Description |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for col in c.columns:
         lines.append(
-            f"| {_cell(col.name)} | {_cell(col.logical_type)} | {'yes' if col.nullable else 'no'} "
+            f"| {_cell(col.name)} | {_cell(col.source_field)} | {_cell(col.logical_type)} | {'yes' if col.nullable else 'no'} "
             f"| {_cell(col.unit or '')} | {col.sensitivity} | {_cell(_valid_range(col))} "
             f"| {_cell(col.description)} |"
         )

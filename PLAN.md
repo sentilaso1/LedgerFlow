@@ -37,9 +37,9 @@ Mỗi data product có: định nghĩa cột (data dictionary), chủ sở hữu
 
 | Domain | Nguồn | Nội dung | Quy mô đã đo | Truy cập |
 |---|---|---|---|---|
-| **Ngân hàng** | FDIC BankFind API | Báo cáo tài chính quý (call report) mọi ngân hàng được FDIC bảo hiểm | **1,687,023** bản ghi ngân hàng-quý từ 1984, 161 trường mặc định (có thể lấy nhiều hơn) | ✅ HTTP 200 |
+| **Ngân hàng** | FDIC BankFind API (`api.fdic.gov/banks`) | Báo cáo tài chính quý (call report) mọi ngân hàng được FDIC bảo hiểm | **1,687,023** bản ghi ngân hàng-quý từ 1984, 161 trường mặc định (có thể lấy nhiều hơn) | ✅ HTTP 200 |
 | | | Danh mục tổ chức | **27,839** tổ chức | ✅ |
-| | | Sự kiện thay đổi cấu trúc (sáp nhập, đổi tên, đóng cửa) | **586,184** sự kiện | ✅ |
+| | | Sự kiện thay đổi cấu trúc (sáp nhập, đổi tên, đóng cửa) | **586,289** sự kiện; GĐ 1 lấy 185,731 sự kiện cấp tổ chức (400,558 sự kiện cấp chi nhánh để sau) | ✅ |
 | | | Danh sách ngân hàng đổ vỡ | **4,120** vụ | ✅ |
 | **Kho bạc & vĩ mô** | US Treasury Fiscal Data API | Daily Treasury Statement: số dư và thu/chi tiền mặt hằng ngày | **493,989** dòng thu/chi | ✅ |
 | | | Debt to the Penny: nợ công hằng ngày | **8,455** ngày | ✅ |
@@ -54,15 +54,15 @@ Mỗi data product có: định nghĩa cột (data dictionary), chủ sở hữu
 
 | # | Domain | Bất biến | Kiểm tra thử đã chạy |
 |---|---|---|---|
-| 1 | Ngân hàng | Mỗi ngân hàng-quý: Tổng tài sản = Tổng nợ + Vốn chủ (ASSET = LIAB + EQ) | CERT 3511, Q1/1984: 24,312,111 = 23,428,142 + 883,969 ✓ |
-| 2 | Ngân hàng | Tổng toàn ngành mỗi quý khớp số tổng hợp FDIC công bố | — |
-| 3 | Ngân hàng | Ngân hàng đã đổ vỡ không còn nộp báo cáo sau ngày đổ vỡ; mỗi sự kiện sáp nhập nối đúng 2 tổ chức | — |
+| 1 | Ngân hàng | Mỗi ngân hàng-quý: Tổng tài sản = Tổng nợ + Tổng vốn chủ kể cả cổ đông thiểu số (ASSET = LIAB + EQTOT) | ✅ GĐ 1: 98.26% khớp tuyệt đối, 28,233 dòng lệch ≤ 10 nghìn USD do làm tròn, 1,141 dòng (0.068%, gần hết là quỹ tiết kiệm 1984–1990) gắn cờ cảnh báo (ADR 0003) |
+| 2 | Ngân hàng | Tổng toàn ngành mỗi quý khớp số tổng hợp FDIC công bố | ✅ GĐ 1: số dòng, tổng tài sản và tổng tiền gửi khớp chính xác cả 171 quý |
+| 3 | Ngân hàng | Ngân hàng đã đổ vỡ không còn nộp báo cáo sau ngày đổ vỡ; mỗi sự kiện sáp nhập nối đúng 2 tổ chức | ✅ GĐ 1: 0 báo cáo sau ngày đổ vỡ (đổ vỡ từ 1993; 18 trường hợp 1990–91 dưới quản lý tạm thời được loại trừ có ghi chú); 52 sự kiện sáp nhập thiếu dữ liệu nguồn, báo cảnh báo |
 | 4 | Kho bạc | Sổ tiền mặt: số dư đầu ngày + thu − chi = số dư cuối ngày; ngày hôm sau mở bằng số dư hôm trước | — |
 | 5 | Kho bạc | Tổng DTS cuối tháng khớp Monthly Treasury Statement | — |
 | 6 | Doanh nghiệp | Tài sản = Nợ + Vốn chủ (`LiabilitiesAndStockholdersEquity`); Q4 = Cả năm − 9 tháng | — |
 | 7 | Doanh nghiệp | Restatement: bản cũ và bản sửa đều được giữ; truy vấn "như đã biết tại ngày X" trả đúng bản tại X | — |
 | 8 | Thị trường | Không hụt và không trùng `trade_id`; chỗ hụt được bù từ REST rồi đối soát lại | — |
-| 9 | Mọi domain | Số dòng: nguồn = bronze = silver + quarantine cho mỗi lần chạy | — |
+| 9 | Mọi domain | Số dòng: nguồn = bronze = silver + quarantine cho mỗi lần chạy | ✅ GĐ 1 (FDIC): khớp mọi phân vùng |
 
 ## 5. Kiến trúc
 
@@ -83,7 +83,7 @@ Mỗi data product có: định nghĩa cột (data dictionary), chủ sở hữu
 ```
 
 Giới hạn máy (RAM 16 GB, 20 nhân): profile docker compose `core` (SeaweedFS, Iceberg REST catalog, Trino, Postgres) và
-`stream` (thêm Redpanda + Spark) và `bi` (Superset); tắt stack TrustFlow khi chạy.
+`stream` (thêm Redpanda + Spark) và `bi` (Superset); tắt các stack Docker khác khi chạy.
 
 ## 6. Lộ trình theo giai đoạn (mỗi giai đoạn có tiêu chí hoàn thành)
 
@@ -124,3 +124,4 @@ Thứ tự ưu tiên nếu thiếu thời gian: 0 → 1 → 2 → 3 là bản t�
 |---|---|
 | Kế hoạch | Xong: đã kiểm tra truy cập và đo quy mô các nguồn dữ liệu thật |
 | 0 — Nền móng | Xong 2026-12-17: data contract framework + contract FDIC đầu tiên + data dictionary có kiểm tra lệch trong CI (21 test); lakehouse local SeaweedFS + Iceberg REST 1.9.2 + Trino 476 + Postgres 16 (khởi động lạnh 45 s, ~1.5 GB RAM khi chạy); smoke test ghi/đọc bảng Iceberg DECIMAL(38,4) chính xác; dbt-trino 1.10; CI 4 job xanh (kể cả dựng stack thật trên GitHub) + gitleaks |
+| 1 — Lát cắt FDIC | Xong 2026-12-19: 1,687,023 báo cáo quý (171 quý), 27,839 tổ chức, 185,731 sự kiện, 4,120 vụ đổ vỡ → bronze/silver/quarantine → `fct_bank_quarter`, `dim_institution` (SCD2, 71,338 phiên bản), `fct_bank_failure`; bất biến 1, 2, 3, 9 pass; ingest đầy đủ 14.3 phút (1.41 GB), `dbt build` 71 s (40 node); sửa catalog Iceberg (SQLite in-memory → file WAL) và giới hạn bộ nhớ Trino/SeaweedFS |

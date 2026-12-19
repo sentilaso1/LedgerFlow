@@ -4,14 +4,27 @@ config-version: 2
 profile: ledgerflow
 
 model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
 target-path: "target"
 clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Schema holding the bronze tables written by ingestion. Overridable so the project can be
+  # verified against a copy of bronze without touching the real tables.
+  bronze_schema: bronze
 
 models:
   ledgerflow:
     staging:
       +materialized: view
+      +schema: staging
+    silver:
+      +materialized: table
+      +schema: silver
+    quarantine:
+      +materialized: table
+      +schema: quarantine
     marts:
       +materialized: table
-    ds:
-      +materialized: table
+      +schema: marts

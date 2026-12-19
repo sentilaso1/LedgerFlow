@@ -1,0 +1,149 @@
+from dataclasses import replace
+
+import pytest
+
+from ledgerflow.contracts import CONTRACTS, Column, Rule, get_contract
+from ledgerflow.contracts.__main__ import check, write
+from ledgerflow.contracts.dbt_gen import render_macros
+
+FIN = get_contract("fdic_financials")
+
+
+def minimal(columns, rules, pk=("a",)):
+    return replace(FIN, columns=tuple(columns), rules=tuple(rules), primary_key=pk, invariants=())
+
+
+def test_every_contract_is_valid():
+    for name, contract in CONTRACTS.items():
+        assert contract.validate() == [], name
+
+
+def test_generator_is_deterministic_and_marked():
+    for contract in CONTRACTS.values():
+        text = render_macros(contract)
+        assert text == render_macros(contract)
+        assert text.startswith("{# GENERATED")
+        for macro in ("typed_columns", "dq_reason", "columns", "dedup_key", "row_key"):
+            assert f"macro contract_{contract.name}_{macro}(" in text
+
+
+def test_dq_reason_follows_declared_rule_order():
+    text = render_macros(FIN)
+    ids = [r.rule_id for r in FIN.rules if r.severity == "reject"]
+    positions = [text.index(f"then '{rid}'") for rid in ids]
+    assert positions == sorted(positions)
+
+
+def test_source_mapping_and_casts():
+    text = render_macros(FIN)
+    assert 'trim("depunins")' in text
+    assert "as decimal(20,0)" in text and "as decimal(24,10)" in text
+    assert "date_parse(" in text and "'%Y%m%d'" in text
+
+
+def test_money_is_never_double_in_generated_sql():
+    assert "as double" not in render_macros(FIN)
+
+
+def test_decimal_scale_zero_rejects_fractions():
+    text = render_macros(FIN)
+    assert r"^[+-]?\d+(\.0+)?$" in text
+
+
+def test_history_timestamp_format_maps_to_trino():
+    assert "'%Y-%m-%dT%H:%i:%s'" in render_macros(get_contract("fdic_history"))
+
+
+def test_unpadded_date_format_has_shape_guard():
+    text = render_macros(get_contract("fdic_failures"))
+    assert r"^\d{1,2}/\d{1,2}/\d{4}$" in text
+
+
+def test_warn_rule_goes_to_warnings_not_rejects():
+    text = render_macros(FIN)
+    reason = text.split("macro contract_fdic_financials_dq_reason")[1].split("endmacro")[0]
+    warnings = text.split("macro contract_fdic_financials_dq_warnings")[1].split("endmacro")[0]
+    assert "balance_sheet_gap" not in reason
+    assert "abs(asset - liab - coalesce(eqtot, 0)) <= 10" in warnings and "'balance_sheet_gap'" in warnings
+
+
+def test_no_warn_rules_means_null_warnings():
+    text = render_macros(get_contract("fdic_failures"))
+    assert "cast(null as varchar)" in text
+
+
+def test_derived_column_has_no_source_and_no_cast_rule():
+    gap = next(c for c in FIN.columns if c.name == "balance_gap")
+    assert gap.derived and gap.logical_type == "decimal(20,0)"
+    assert "balance_gap_castable" not in {r.rule_id for r in FIN.rules}
+    text = render_macros(FIN)
+    assert 'trim("balance_gap")' not in text
+    assert 'as decimal(20,0)) as "balance_gap"' in text
+
+
+def test_string_literals_are_escaped():
+    c = minimal(
+        [Column("a", "string", False, "a")],
+        [Rule("a_set", "d", "a", "in_set", {"values": ["O'Brien"]})],
+    )
+    assert "'O''Brien'" in render_macros(c)
+
+
+def test_range_min_and_max():
+    c = minimal(
+        [Column("a", "int", False, "a")],
+        [Rule("a_range", "d", "a", "range", {"min": 1, "max": 9})],
+    )
+    assert '"a" < 1 or "a" > 9' in render_macros(c)
+
+
+def test_regex_rule():
+    c = minimal([Column("a", "string", False, "a")], [Rule("a_re", "d", "a", "regex", {"pattern": "^x$"})])
+    assert "not regexp_like(\"a\", '^x$')" in render_macros(c)
+
+
+@pytest.mark.parametrize(
+    "column,rule,message",
+    [
+        (Column("a", "int", False, "a"), Rule("r", "d", "a", "date_format", {"format": "%Y%m%d"}), "date column"),
+        (Column("a", "date", False, "a"), Rule("r", "d", "a", "date_format", {"format": "%d.%m"}), "format must"),
+        (Column("a", "string", False, "a"), Rule("r", "d", "a", "castable"), "pointless"),
+        (Column("a", "int", False, "a"), Rule("r", "d", "a", "expression"), "params.sql"),
+        (Column("a", "int", False, "a"), Rule("r", "d", "a", "range", {}), "params.min"),
+        (Column("a", "string", False, "a"), Rule("r", "d", "a", "in_set", {"values": []}), "non-empty"),
+        (Column("a", "string", False, "a"), Rule("r", "d", "a", "regex"), "params.pattern"),
+    ],
+)
+def test_rule_param_validation(column, rule, message):
+    assert any(message in p for p in minimal([column], [rule]).validate())
+
+
+def test_date_column_requires_format_rule():
+    problems = minimal([Column("a", "date", False, "a")], []).validate()
+    assert any("needs a date_format rule" in p for p in problems)
+
+
+def test_duplicate_source_field():
+    c = minimal([Column("a", "int", False, "a"), Column("b", "int", True, "b", source="A")], [])
+    assert any("duplicate source field" in p for p in c.validate())
+
+
+def test_column_source_defaults():
+    assert Column("eq", "int", True, "x").bronze_column == "eq"
+    assert Column("depuninsured", "int", True, "x", source="DEPUNINS").bronze_column == "depunins"
+
+
+def test_check_detects_macro_drift(tmp_path):
+    doc, macros = tmp_path / "D.md", tmp_path / "macros"
+    assert any("does not exist" in r for r in check(doc, macros))
+    write(doc, macros)
+    assert check(doc, macros) == []
+    target = macros / "contract_fdic_failures.sql"
+    target.write_text(target.read_text(encoding="utf-8") + "-- drift\n", encoding="utf-8")
+    assert any("out of date" in r for r in check(doc, macros))
+    (macros / "contract_gone.sql").write_text("x", encoding="utf-8")
+    assert any("has no contract" in r for r in check(doc, macros))
+
+
+def test_checked_in_generated_files_in_sync():
+    assert check() == []

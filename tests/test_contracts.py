@@ -5,7 +5,7 @@ import pytest
 from ledgerflow.contracts import CONTRACTS, Column, Rule, get_contract, render_data_dictionary
 from ledgerflow.contracts.__main__ import check, write
 
-BASE = get_contract("fdic_financials_core")
+BASE = get_contract("fdic_financials")
 
 
 def with_columns(*cols):
@@ -17,7 +17,7 @@ def test_registry_contract_is_valid():
 
 
 def test_get_contract_unknown_lists_available():
-    with pytest.raises(KeyError, match="fdic_financials_core"):
+    with pytest.raises(KeyError, match="fdic_financials"):
         get_contract("nope")
 
 
@@ -27,12 +27,12 @@ def test_duplicate_column():
 
 
 def test_missing_pk_column():
-    c = replace(BASE, primary_key=("CERT", "MISSING"))
+    c = replace(BASE, primary_key=("cert", "MISSING"))
     assert any("does not exist" in p for p in c.validate())
 
 
 def test_nullable_pk():
-    cols = tuple(replace(col, nullable=True) if col.name == "CERT" else col for col in BASE.columns)
+    cols = tuple(replace(col, nullable=True) if col.name == "cert" else col for col in BASE.columns)
     assert any("must not be nullable" in p for p in with_columns(*cols).validate())
 
 
@@ -84,9 +84,9 @@ def test_bad_sensitivity():
 
 def test_bad_rule_kind_and_severity():
     with pytest.raises(ValueError):
-        Rule("r", "d", "CERT", "unknown")
+        Rule("r", "d", "cert", "unknown")
     with pytest.raises(ValueError):
-        Rule("r", "d", "CERT", "not_null", severity="fatal")
+        Rule("r", "d", "cert", "not_null", severity="fatal")
 
 
 def test_dictionary_deterministic_and_complete():

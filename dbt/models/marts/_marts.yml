@@ -1,0 +1,71 @@
+version: 2
+
+models:
+  - name: dim_institution
+    description: >
+      Slowly changing dimension (type 2) of FDIC-insured institutions. One row per version of an
+      institution's class, primary regulator, insurance fund and state, built from institution-level
+      structure events. valid_to is exclusive; the open version ends at 9999-12-31.
+      Name, city and active flag come from the current directory and repeat on every version.
+    meta:
+      owner: data-platform
+      consumer: fct_bank_quarter and fct_bank_failure as-of joins; analysts slicing banks by class or regulator at a point in time
+      freshness: rebuilt after every ingestion run; source refreshed by FDIC quarterly (SLA 100 days)
+    columns:
+      - name: institution_sk
+        description: Surrogate key, md5 of cert and valid_from.
+        data_tests: [unique, not_null]
+      - name: cert
+        data_tests: [not_null]
+      - name: valid_from
+        description: First day the version applies (inclusive).
+        data_tests: [not_null]
+      - name: valid_to
+        description: Day the next version starts (exclusive), or 9999-12-31.
+        data_tests: [not_null]
+      - name: is_current
+        description: True for the latest version of the institution.
+
+  - name: fct_bank_quarter
+    description: >
+      One row per institution per quarterly call report. Money columns are USD thousands. FDIC-reported
+      ratios (roa, roe, nimy, rbc1aaj, rbcrwaj, ntlnlsr, lnlsdepr, nclnlsr) are percent. Derived percent
+      columns are computed exactly in decimal: equity_to_assets_pct = eqtot / asset;
+      net_loans_to_deposits_pct = lnlsnet / dep; uninsured_deposits_pct = depuninsured / dep;
+      noncurrent_assets_to_assets_pct = naasset / asset;
+      efficiency_ratio_pct = nonix / (intinc - eintexp + nonii), all year-to-date items.
+    meta:
+      owner: data-platform
+      consumer: banking analysts and the BI layer for trends in capital, liquidity and profitability; feature source for failure-risk modelling
+      freshness: new quarter published by FDIC about 60 to 90 days after quarter end; rebuilt after each ingestion run
+    columns:
+      - name: cert
+        data_tests: [not_null]
+      - name: repdte
+        data_tests: [not_null]
+      - name: institution_sk
+        description: dim_institution version valid on repdte; NULL only when no version covers the date.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_institution')
+                field: institution_sk
+
+  - name: fct_bank_failure
+    description: >
+      One row per bank failure or FDIC assistance transaction since 1934. Money is USD thousands.
+    meta:
+      owner: data-platform
+      consumer: risk analysts studying failure history and cost to the insurance fund; label source for failure-risk modelling
+      freshness: updated by FDIC as failures occur; rebuilt after each ingestion run
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+      - name: faildate
+        data_tests: [not_null]
+      - name: institution_sk
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_institution')
+                field: institution_sk
