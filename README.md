@@ -104,6 +104,32 @@ Leakage checks in the notebook:
 
 Limits and the full method are in the datasheet: [docs/ds/bank_failure_features.md](docs/ds/bank_failure_features.md).
 
+## Phase 3 results: Superset dashboard "Banking System Health" (measured 2026-12-20)
+
+![Banking System Health](docs/img/banking-system-health.png)
+
+- Certified datasets (Superset `extra.certification`) on `marts.agg_banking_quarter`, `agg_banking_state_quarter`,
+  `agg_banking_size_quarter` and `fct_bank_failure`. Ratios (ROA, equity/assets, noncurrent/assets) are saved
+  metrics computed from sums, so they stay correct at any filter. Income is year to date in call reports and is
+  annualized as `netinc * 4 / quarter number` before ROA.
+- 14 charts: 5 latest-quarter KPIs, institutions and assets over time, failures per year with failed assets, ROA and
+  noncurrent assets over time, ROA map and table by state, size-class share of assets and institutions, size table.
+  Native filters: quarter range, state, size class.
+- Latest quarter 2026-09-30, Superset and a direct Trino query agree: 4,284 institutions, USD 26,952.6 bn assets,
+  ROA 1.27%, equity/assets 9.58%, noncurrent/assets 0.36%.
+- Spot checks from the data itself: 140 failures in 2009 and 157 in 2010 (FDIC's published counts); the two failures
+  in 2023 Q1 carry USD 319.4 bn of assets.
+- dbt tests reconcile state rows and size rows to the industry row, the industry row to `fct_bank_quarter`, and the
+  failures total to `fct_bank_failure`.
+- Superset provisioning is code (`infra/superset/provision.py`, idempotent: rerunning leaves 1 database, 4 datasets,
+  14 charts, 1 dashboard). Superset 6.1.0 uses about 300 MiB of RAM.
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile bi up -d --wait
+# http://localhost:8088  (SUPERSET_ADMIN_USER / SUPERSET_ADMIN_PASSWORD from .env)
+docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile bi exec superset python /provision/verify.py
+```
+
 ## Run phase 1
 
 ```bash

@@ -1,0 +1,170 @@
+version: 2
+
+models:
+  - name: agg_banking_quarter
+    description: >
+      Industry totals per quarterly report date, 1984 onwards. Ratios are computed from sums over all institutions
+      (never averages of bank ratios). Income is annualized because FDIC income items are year to date.
+      Failures are attributed to the quarter containing the failure date. Money is USD thousands, ratios are percent.
+    meta:
+      owner: data-platform
+      consumer: "Superset dataset (certified) behind the Banking System Health dashboard; analysts tracking consolidation, profitability and asset quality of the banking system"
+      freshness: "rebuilt after every ingestion run; a new quarter appears about 60 to 90 days after quarter end"
+    columns:
+      - name: repdte
+        description: "Quarter-end report date (grain)."
+        data_tests: [unique, not_null]
+      - name: is_latest_quarter
+        description: "True on the rows of the newest report date in the table; lets dashboards show the latest quarter without a subquery."
+      - name: institutions
+        description: "Number of institutions that filed a call report for the report date."
+        data_tests: [not_null]
+      - name: total_assets
+        description: "Sum of ASSET, USD thousands."
+        data_tests: [not_null]
+      - name: total_deposits
+        description: "Sum of DEP (total deposits), USD thousands."
+      - name: total_equity
+        description: "Sum of EQTOT (total equity capital including noncontrolling interests), USD thousands."
+      - name: total_loans
+        description: "Sum of LNLSNET (loans and leases net of unearned income and allowance), USD thousands."
+      - name: net_income_ytd
+        description: "Sum of NETINC, USD thousands. Year to date as filed: Q1 = 3 months, Q2 = 6, Q3 = 9, Q4 = 12."
+      - name: net_income_annualized
+        description: "net_income_ytd * 4 / quarter number of repdte, USD thousands. Puts all four quarters on a 12-month basis."
+      - name: noncurrent_assets
+        description: "Sum of NAASSET (assets 90+ days past due or nonaccrual, plus other real estate owned), USD thousands. NULL values are skipped."
+      - name: assets_reporting_noncurrent
+        description: "Sum of ASSET over institutions that reported NAASSET; the denominator of noncurrent_assets_to_assets_pct, USD thousands."
+      - name: uninsured_deposits
+        description: "Sum of DEPUNINSURED, USD thousands. NULL values are skipped; coverage is partial in the early years."
+      - name: deposits_reporting_uninsured
+        description: "Sum of DEP over institutions that reported DEPUNINSURED; the denominator of uninsured_deposits_pct, USD thousands."
+      - name: roa_pct
+        description: "Return on assets, percent: net_income_annualized / total_assets * 100, from industry sums (not an average of bank ROAs)."
+      - name: equity_to_assets_pct
+        description: "Percent: total_equity / total_assets * 100."
+      - name: noncurrent_assets_to_assets_pct
+        description: "Percent: noncurrent_assets / assets_reporting_noncurrent * 100."
+      - name: net_loans_to_deposits_pct
+        description: "Percent: total_loans / total_deposits * 100."
+      - name: uninsured_deposits_pct
+        description: "Percent: uninsured_deposits / deposits_reporting_uninsured * 100."
+      - name: failures_in_quarter
+        description: "FAILURE records (not assistance) whose FAILDATE falls in the calendar quarter ending on repdte."
+      - name: failed_assets_in_quarter
+        description: "Sum of QBFASSET (total assets of the failed banks at the last report before failure), USD thousands."
+      - name: banks_with_balance_gap
+        description: "Institutions whose ASSET differs from LIAB + EQTOT by more than 10 (USD thousands); the filing stays in the data with a warning."
+
+  - name: agg_banking_state_quarter
+    description: >
+      Same measures as agg_banking_quarter per home state (STALP) and report date. Institutions with no state are kept under UNK
+      so state rows add up to the industry total. Money is USD thousands, ratios are percent.
+    meta:
+      owner: data-platform
+      consumer: "Superset dataset (certified) for state comparisons and the US map on the Banking System Health dashboard"
+      freshness: "rebuilt after every ingestion run; a new quarter appears about 60 to 90 days after quarter end"
+    columns:
+      - name: stalp
+        description: "Two-letter postal code of the institution's home state or territory; UNK when FDIC reports none."
+        data_tests: [not_null]
+      - name: state_name
+        description: "Full state or territory name; Unknown for UNK."
+      - name: iso_code
+        description: "ISO 3166-2 code (US-XX) for map charts; NULL for FM, MH, PW and UNK."
+      - name: repdte
+        description: "Quarter-end report date."
+        data_tests: [not_null]
+      - name: is_latest_quarter
+        description: "True on the rows of the newest report date in the table; lets dashboards show the latest quarter without a subquery."
+      - name: institutions
+        description: "Number of institutions that filed a call report for the report date."
+        data_tests: [not_null]
+      - name: total_assets
+        description: "Sum of ASSET, USD thousands."
+      - name: total_deposits
+        description: "Sum of DEP (total deposits), USD thousands."
+      - name: total_equity
+        description: "Sum of EQTOT (total equity capital including noncontrolling interests), USD thousands."
+      - name: total_loans
+        description: "Sum of LNLSNET (loans and leases net of unearned income and allowance), USD thousands."
+      - name: net_income_ytd
+        description: "Sum of NETINC, USD thousands. Year to date as filed: Q1 = 3 months, Q2 = 6, Q3 = 9, Q4 = 12."
+      - name: net_income_annualized
+        description: "net_income_ytd * 4 / quarter number of repdte, USD thousands. Puts all four quarters on a 12-month basis."
+      - name: noncurrent_assets
+        description: "Sum of NAASSET (assets 90+ days past due or nonaccrual, plus other real estate owned), USD thousands. NULL values are skipped."
+      - name: assets_reporting_noncurrent
+        description: "Sum of ASSET over institutions that reported NAASSET; the denominator of noncurrent_assets_to_assets_pct, USD thousands."
+      - name: uninsured_deposits
+        description: "Sum of DEPUNINSURED, USD thousands. NULL values are skipped; coverage is partial in the early years."
+      - name: deposits_reporting_uninsured
+        description: "Sum of DEP over institutions that reported DEPUNINSURED; the denominator of uninsured_deposits_pct, USD thousands."
+      - name: roa_pct
+        description: "Return on assets, percent: net_income_annualized / total_assets * 100, from industry sums (not an average of bank ROAs)."
+      - name: equity_to_assets_pct
+        description: "Percent: total_equity / total_assets * 100."
+      - name: noncurrent_assets_to_assets_pct
+        description: "Percent: noncurrent_assets / assets_reporting_noncurrent * 100."
+      - name: net_loans_to_deposits_pct
+        description: "Percent: total_loans / total_deposits * 100."
+      - name: uninsured_deposits_pct
+        description: "Percent: uninsured_deposits / deposits_reporting_uninsured * 100."
+      - name: banks_with_balance_gap
+        description: "Institutions whose ASSET differs from LIAB + EQTOT by more than 10 (USD thousands); the filing stays in the data with a warning."
+
+  - name: agg_banking_size_quarter
+    description: >
+      Same measures as agg_banking_quarter per asset size class and report date. Buckets are on nominal assets
+      (ASSET is USD thousands). Institutions without reported assets are in Unknown. Money is USD thousands, ratios are percent.
+    meta:
+      owner: data-platform
+      consumer: "Superset dataset (certified) for size-class mix over time on the Banking System Health dashboard"
+      freshness: "rebuilt after every ingestion run; a new quarter appears about 60 to 90 days after quarter end"
+    columns:
+      - name: asset_size_class
+        description: "Bucket: < $100M, $100M-$1B, $1B-$10B, $10B-$250B, > $250B, or Unknown."
+        data_tests: [not_null]
+      - name: size_class_order
+        description: "Sort key for asset_size_class, 1 (smallest) to 5, 6 for Unknown."
+      - name: repdte
+        description: "Quarter-end report date."
+        data_tests: [not_null]
+      - name: is_latest_quarter
+        description: "True on the rows of the newest report date in the table; lets dashboards show the latest quarter without a subquery."
+      - name: institutions
+        description: "Number of institutions that filed a call report for the report date."
+        data_tests: [not_null]
+      - name: total_assets
+        description: "Sum of ASSET, USD thousands."
+      - name: total_deposits
+        description: "Sum of DEP (total deposits), USD thousands."
+      - name: total_equity
+        description: "Sum of EQTOT (total equity capital including noncontrolling interests), USD thousands."
+      - name: total_loans
+        description: "Sum of LNLSNET (loans and leases net of unearned income and allowance), USD thousands."
+      - name: net_income_ytd
+        description: "Sum of NETINC, USD thousands. Year to date as filed: Q1 = 3 months, Q2 = 6, Q3 = 9, Q4 = 12."
+      - name: net_income_annualized
+        description: "net_income_ytd * 4 / quarter number of repdte, USD thousands. Puts all four quarters on a 12-month basis."
+      - name: noncurrent_assets
+        description: "Sum of NAASSET (assets 90+ days past due or nonaccrual, plus other real estate owned), USD thousands. NULL values are skipped."
+      - name: assets_reporting_noncurrent
+        description: "Sum of ASSET over institutions that reported NAASSET; the denominator of noncurrent_assets_to_assets_pct, USD thousands."
+      - name: uninsured_deposits
+        description: "Sum of DEPUNINSURED, USD thousands. NULL values are skipped; coverage is partial in the early years."
+      - name: deposits_reporting_uninsured
+        description: "Sum of DEP over institutions that reported DEPUNINSURED; the denominator of uninsured_deposits_pct, USD thousands."
+      - name: roa_pct
+        description: "Return on assets, percent: net_income_annualized / total_assets * 100, from industry sums (not an average of bank ROAs)."
+      - name: equity_to_assets_pct
+        description: "Percent: total_equity / total_assets * 100."
+      - name: noncurrent_assets_to_assets_pct
+        description: "Percent: noncurrent_assets / assets_reporting_noncurrent * 100."
+      - name: net_loans_to_deposits_pct
+        description: "Percent: total_loans / total_deposits * 100."
+      - name: uninsured_deposits_pct
+        description: "Percent: uninsured_deposits / deposits_reporting_uninsured * 100."
+      - name: banks_with_balance_gap
+        description: "Institutions whose ASSET differs from LIAB + EQTOT by more than 10 (USD thousands); the filing stays in the data with a warning."
