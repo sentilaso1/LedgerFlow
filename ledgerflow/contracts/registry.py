@@ -598,6 +598,151 @@ ECB_FX_DAILY = Contract(
     freshness_sla_hours=_DTS_FRESH,
 )
 
+# ---------------------------------------------------------------- SEC EDGAR
+
+_SEC_ACCESS = (
+    "Public bulk archives (companyfacts.zip, submissions.zip) rebuilt daily; the SEC fair-access policy "
+    "requires a declared User-Agent and at most 10 requests per second."
+)
+_SEC_LICENSE = "US government work, public domain."
+_SEC_FRESH = 24 * 2  # archives are rebuilt daily
+_SEC_UNIT = "USD, USD/shares or shares, stated per row in the unit column"
+_ACCN_PATTERN = r"^\d{10}-\d{2}-\d{6}$"
+
+_SEC_FACT_COLUMNS = (
+    Column("cik", "string", False, "SEC Central Index Key of the filer, zero padded to 10 digits."),
+    Column("concept", "string", False, "XBRL element name, for example Assets or NetIncomeLoss."),
+    Column("taxonomy", "string", False, "XBRL taxonomy of the concept (us-gaap or dei)."),
+    Column("unit", "string", False, "Unit of measure as reported: USD, USD/shares, shares."),
+    Column("period_start", "date", True, "First day of the reporting period; NULL for instant (balance sheet) facts.",
+           source="start"),
+    Column("period_end", "date", False, "Last day of the period, or the instant the fact is measured at.",
+           source="end"),
+    Column("value", "decimal(38,6)", False,
+           "Reported value in the stated unit; money is USD (not thousands), exact decimal.",
+           unit=_SEC_UNIT, source="val"),
+    Column("accn", "string", False, "Accession number of the filing that reported the fact (0001234567-23-000001)."),
+    Column("form", "string", True, "Form type of the filing (10-K, 10-Q, 10-K/A, 8-K, ...)."),
+    Column("filed", "date", False, "Date the filing was accepted by the SEC; the transaction time of the fact."),
+    Column("fy", "int", True, "Fiscal year the filing says it covers (not necessarily the year of the period)."),
+    Column("fp", "string", True, "Fiscal period of the filing: FY, Q1, Q2, Q3 (Q4 is reported as FY)."),
+    Column("frame", "string", True, "SEC calendar frame label (for example CY2019 or CY2019Q4I) when the fact is the "
+           "canonical one for its frame."),
+    Column("duration_days", "int", True, "Days from period_start to period_end; NULL for instants.",
+           derived="date_diff('day', period_start, period_end)"),
+)
+
+SEC_FACTS = Contract(
+    name="sec_facts",
+    domain="sec",
+    description=(
+        "SEC EDGAR company fundamentals (XBRL companyfacts): one reported value of a curated concept for a "
+        "company, period and filing. A value is repeated in every later filing that shows it as a comparative, "
+        "so the same period appears many times with different accn and filed. Only the curated concepts of the "
+        "seed sec_core_concepts are curated into silver; bronze keeps every fact."
+    ),
+    source=Source(
+        "US Securities and Exchange Commission",
+        "https://www.sec.gov/Archives/edgar/daily-index/xbrl/companyfacts.zip",
+        _SEC_ACCESS,
+        _SEC_LICENSE,
+    ),
+    grain="One value per company (CIK), concept, unit, period (start, end) and filing (ACCN).",
+    primary_key=("cik", "concept", "unit", "period_start", "period_end", "accn"),
+    nullable_key=("period_start",),
+    columns=_SEC_FACT_COLUMNS,
+    rules=_casts(_SEC_FACT_COLUMNS)
+    + (
+        Rule("period_start_format", "Period start must be YYYY-MM-DD and a real date when present.", "period_start",
+             "date_format", {"format": "%Y-%m-%d"}),
+        Rule("period_end_format", "Period end must be YYYY-MM-DD and a real date.", "period_end", "date_format",
+             {"format": "%Y-%m-%d"}),
+        Rule("filed_format", "Filing date must be YYYY-MM-DD and a real date.", "filed", "date_format",
+             {"format": "%Y-%m-%d"}),
+        Rule("cik_not_null", "CIK must be present.", "cik", "not_null"),
+        Rule("concept_not_null", "Concept must be present.", "concept", "not_null"),
+        Rule("taxonomy_not_null", "Taxonomy must be present.", "taxonomy", "not_null"),
+        Rule("unit_not_null", "Unit must be present.", "unit", "not_null"),
+        Rule("period_end_not_null", "Period end must be present.", "period_end", "not_null"),
+        Rule("value_not_null", "Value must be present.", "value", "not_null"),
+        Rule("accn_not_null", "Accession number must be present.", "accn", "not_null"),
+        Rule("filed_not_null", "Filing date must be present.", "filed", "not_null"),
+        Rule("cik_format", "CIK must be exactly 10 digits.", "cik", "regex", {"pattern": r"^\d{10}$"}),
+        Rule("accn_format", "Accession number must look like 0001234567-23-000001.", "accn", "regex",
+             {"pattern": _ACCN_PATTERN}),
+        Rule("period_order", "Period start must not be after period end.", "period_end", "expression",
+             {"sql": "period_start is null or period_start <= period_end"}),
+        Rule("fp_known", "Fiscal period is expected to be FY, Q1, Q2 or Q3.", "fp", "in_set",
+             {"values": ["FY", "Q1", "Q2", "Q3", "Q4"]}, severity="warn"),
+    ),
+    invariants=(
+        Invariant(
+            "row_count_reconciliation",
+            "For every ingested cik_bucket of the latest successful run, facts parsed from the archive equal "
+            "bronze rows; bronze rows of curated (taxonomy, concept, unit) combinations equal silver plus "
+            "quarantine rows.",
+            "SELECT * FROM bronze.ingest_manifest WHERE dataset = 'companyfacts' AND expected_rows <> bronze_rows",
+        ),
+        Invariant(
+            "balance_sheet_tie",
+            "Assets equals LiabilitiesAndStockholdersEquity for every filing and balance sheet date where both "
+            "are reported.",
+            "see dbt/tests/assert_sec_balance_sheet_tie.sql",
+        ),
+    ),
+    owner="data-platform",
+    freshness_sla_hours=_SEC_FRESH,
+)
+
+_SEC_COMPANY_COLUMNS = (
+    Column("cik", "string", False, "SEC Central Index Key, zero padded to 10 digits."),
+    Column("name", "string", True, "Current registrant name."),
+    Column("entity_type", "string", True, "SEC entity type (operating, shell company, ...)."),
+    Column("sic", "string", True, "Standard Industrial Classification code (4 digits)."),
+    Column("sic_description", "string", True, "Text of the SIC code."),
+    Column("tickers", "string", True, "Comma-joined exchange tickers of the registrant."),
+    Column("exchanges", "string", True, "Comma-joined exchanges, aligned with tickers."),
+    Column("fiscal_year_end", "string", True, "Fiscal year end as MMDD."),
+    Column("state_of_incorporation", "string", True, "State or country code of incorporation."),
+    Column("category", "string", True, "SEC filer category (Large accelerated filer, ...)."),
+    Column("former_names", "string", True, "JSON text of former names with the dates they were in use."),
+)
+
+SEC_SUBMISSIONS = Contract(
+    name="sec_submissions",
+    domain="sec",
+    description=(
+        "SEC EDGAR company reference data (submissions archive): one row per registrant with its industry "
+        "(SIC), tickers, fiscal year end and state of incorporation. Filing lists are not loaded."
+    ),
+    source=Source(
+        "US Securities and Exchange Commission",
+        "https://www.sec.gov/Archives/edgar/daily-index/bulkdata/submissions.zip",
+        _SEC_ACCESS,
+        _SEC_LICENSE,
+    ),
+    grain="One row per registrant (CIK).",
+    primary_key=("cik",),
+    columns=_SEC_COMPANY_COLUMNS,
+    rules=(
+        Rule("cik_not_null", "CIK must be present.", "cik", "not_null"),
+        Rule("cik_format", "CIK must be exactly 10 digits.", "cik", "regex", {"pattern": r"^\d{10}$"}),
+        Rule("sic_format", "SIC code must be 4 digits when present.", "sic", "regex", {"pattern": r"^\d{4}$"},
+             severity="warn"),
+        Rule("fiscal_year_end_format", "Fiscal year end must be MMDD when present.", "fiscal_year_end", "regex",
+             {"pattern": r"^(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$"}, severity="warn"),
+    ),
+    invariants=(
+        Invariant(
+            "row_count_reconciliation",
+            "Rows parsed from the submissions archive equal bronze rows equal silver plus quarantine rows.",
+            "SELECT * FROM bronze.ingest_manifest WHERE dataset = 'submissions' AND expected_rows <> bronze_rows",
+        ),
+    ),
+    owner="data-platform",
+    freshness_sla_hours=_SEC_FRESH,
+)
+
 CONTRACTS: dict[str, Contract] = {
     c.name: c
     for c in (
@@ -611,6 +756,8 @@ CONTRACTS: dict[str, Contract] = {
         TREASURY_DEBT_TO_PENNY,
         TREASURY_YIELD_CURVE,
         ECB_FX_DAILY,
+        SEC_FACTS,
+        SEC_SUBMISSIONS,
     )
 }
 

@@ -15,6 +15,8 @@ import trino
 sys.path.insert(0, os.path.dirname(__file__))
 from provision import BASE, TRINO_URI, Api  # noqa: E402
 
+DASHBOARD_SLUGS = ("banking-system-health", "company-financials-explorer")
+
 
 def count(api: Api, resource: str) -> int:
     return api.call("GET", resource + "/", params={"q": "(page_size:1)"})["count"]
@@ -24,24 +26,35 @@ def main() -> int:
     api = Api()
     api.login()
     print("counts:", {r: count(api, r) for r in ("database", "dataset", "chart", "dashboard")})
-    dash = api.find("dashboard", "slug", "banking-system-health")
-    charts = api.call("GET", f"dashboard/{dash['id']}/charts")["result"]
     failed = 0
     kpis: dict[str, float] = {}
-    for c in sorted(charts, key=lambda c: c["id"]):
-        try:
-            res = api.call("GET", f"chart/{c['id']}/data/")["result"]
-            rows = sum(len(q["data"]) for q in res)
-            err = next((q.get("error") for q in res if q.get("error")), None)
-            status = "OK" if rows and not err else f"FAIL {err}"
-            if status != "OK":
-                failed += 1
-            print(f"chart {c['id']:>3} {c['slice_name'][:55]:<55} rows={rows:<5} {status}")
-            if c["slice_name"].endswith("latest quarter") and rows == 1:
-                kpis[c["slice_name"]] = list(res[0]["data"][0].values())[0]
-        except Exception as exc:  # noqa: BLE001 - report every chart, then fail
+    company_kpis: dict[str, float] = {}
+    total_charts = 0
+    for slug in DASHBOARD_SLUGS:
+        dash = api.find("dashboard", "slug", slug)
+        if dash is None:
             failed += 1
-            print(f"chart {c['id']:>3} {c['slice_name'][:55]:<55} ERROR {exc}")
+            print(f"dashboard {slug}: MISSING")
+            continue
+        charts = api.call("GET", f"dashboard/{dash['id']}/charts")["result"]
+        total_charts += len(charts)
+        print(f"dashboard {slug}: {len(charts)} charts")
+        for c in sorted(charts, key=lambda c: c["id"]):
+            try:
+                res = api.call("GET", f"chart/{c['id']}/data/")["result"]
+                rows = sum(len(q["data"]) for q in res)
+                err = next((q.get("error") for q in res if q.get("error")), None)
+                status = "OK" if rows and not err else f"FAIL {err}"
+                if status != "OK":
+                    failed += 1
+                print(f"chart {c['id']:>3} {c['slice_name'][:55]:<55} rows={rows:<5} {status}")
+                if slug == DASHBOARD_SLUGS[0] and c["slice_name"].endswith("latest quarter") and rows == 1:
+                    kpis[c["slice_name"]] = list(res[0]["data"][0].values())[0]
+                if slug == DASHBOARD_SLUGS[1] and c["slice_name"] == "Companies, latest fiscal year" and rows == 1:
+                    company_kpis[c["slice_name"]] = list(res[0]["data"][0].values())[0]
+            except Exception as exc:  # noqa: BLE001 - report every chart, then fail
+                failed += 1
+                print(f"chart {c['id']:>3} {c['slice_name'][:55]:<55} ERROR {exc}")
 
     u = urlparse(TRINO_URI)
     cur = trino.dbapi.connect(host=u.hostname, port=u.port, user=u.username, catalog="iceberg",
@@ -59,7 +72,15 @@ def main() -> int:
         ok = abs(float(got) - float(want)) < 1e-6 * max(1.0, abs(float(want)))
         failed += 0 if ok else 1
         print(f"  {name:<30} superset={got!s:<22} trino={want!s:<22} {'MATCH' if ok else 'DIFF'}")
-    print(f"dashboard: {BASE}/superset/dashboard/banking-system-health/ (charts={len(charts)})")
+    cur.execute("SELECT COUNT(DISTINCT cik) FROM agg_company_annual WHERE is_latest_fiscal_year AND is_plausible")
+    want = cur.fetchone()[0]
+    got = company_kpis.get("Companies, latest fiscal year")
+    ok = got is not None and float(got) == float(want)
+    failed += 0 if ok else 1
+    print(f"  {'Companies, latest fiscal year':<30} superset={got!s:<22} trino={want!s:<22} {'MATCH' if ok else 'DIFF'}")
+    for slug in DASHBOARD_SLUGS:
+        print(f"dashboard: {BASE}/superset/dashboard/{slug}/")
+    print(f"charts checked: {total_charts}")
     return 1 if failed else 0
 
 

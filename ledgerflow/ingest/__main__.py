@@ -1,23 +1,28 @@
-"""CLI: python -m ledgerflow.ingest {fdic,treasury,ecb} ..."""
+"""CLI: python -m ledgerflow.ingest {fdic,treasury,ecb,sec} ..."""
 
 import argparse
 import logging
 import sys
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from ledgerflow.ingest import Settings, load_settings
 from ledgerflow.ingest import ecb as ecb_src
 from ledgerflow.ingest import fdic as fd
+from ledgerflow.ingest import sec as sec_src
 from ledgerflow.ingest import treasury as tr
 from ledgerflow.ingest.bronze import (
     Bronze,
+    columns_to_arrow,
     connect,
     latest_ok_manifests,
     should_skip,
+    should_skip_snapshot,
     should_skip_year,
     to_arrow,
     utcnow,
@@ -25,6 +30,7 @@ from ledgerflow.ingest.bronze import (
 from ledgerflow.ingest.http import JsonClient
 from ledgerflow.ingest.landing import (
     Landing,
+    cik_bucket_partition_name,
     make_s3_client,
     manifest_key,
     partition_name,
@@ -396,6 +402,290 @@ def run_ecb(args: argparse.Namespace) -> int:
     return _finish_run(runner, run_id, t0, exit_code)
 
 
+@dataclass
+class SecDatasetStats:
+    source_index: str = ""
+    archive_companies: int = 0
+    companies: int = 0
+    empty_companies: int = 0
+    paging_members_skipped: int = 0
+    expected: int = 0
+    landed: int = 0
+    bronze: int = 0
+    facts_by_taxonomy: dict[str, int] = field(default_factory=dict)
+    buckets_ok: int = 0
+    buckets_skipped: int = 0
+    buckets_failed: int = 0
+    bytes: int = 0
+    zip_bytes: int = 0
+    download_skipped: bool = False
+    failures: list[str] = field(default_factory=list)
+
+
+class SecRunner:
+    def __init__(
+        self,
+        settings: Settings,
+        run_id: str,
+        *,
+        user_agent: str,
+        landing: Landing | None = None,
+        bronze: Any = None,
+        landing_dir: Path | None = None,
+        opener: Any = None,
+        sleep: Any = time.sleep,
+    ):
+        self.run_id = run_id
+        self.source = "sec"
+        self._user_agent = user_agent
+        self.landing_dir = landing_dir if landing_dir is not None else settings.sec_landing_dir
+        self._opener = opener
+        self._sleep = sleep
+        self.landing = landing or Landing(make_s3_client(settings), settings.s3_bucket, source="sec")
+        self.bronze = bronze if bronze is not None else Bronze(connect(settings))
+        self.stats: dict[str, SecDatasetStats] = {}
+
+    def _stats(self, dataset: str) -> SecDatasetStats:
+        return self.stats.setdefault(dataset, SecDatasetStats())
+
+    def _record_manifest(self, dataset: str, partition: str, **values: Any) -> None:
+        row = {"run_id": self.run_id, "dataset": dataset, "partition": partition, **values}
+        self.bronze.append_manifest(row)
+        self.landing.put_json(manifest_key(self.run_id, dataset, partition, source="sec"), row)
+
+    def run_companyfacts(self, buckets: list[str], *, force: bool) -> None:
+        stats = self._stats(sec_src.COMPANYFACTS_DATASET)
+        archive = sec_src.download_sec_zip(
+            sec_src.COMPANYFACTS_DATASET,
+            user_agent=self._user_agent,
+            landing_dir=self.landing_dir,
+            opener=self._opener,
+            sleep=self._sleep,
+        )
+        stats.source_index = archive.source_index
+        stats.bytes += archive.wire_bytes
+        stats.zip_bytes = archive.size_bytes
+        stats.download_skipped = archive.skipped
+
+        latest = latest_ok_manifests(self.bronze.manifest_rows())
+        with zipfile.ZipFile(archive.path) as zf:
+            by_bucket, total_companies = sec_src.index_companyfacts_zip(zf)
+            stats.archive_companies = total_companies
+            for bucket in buckets:
+                partition = cik_bucket_partition_name(bucket)
+                prev = latest.get((sec_src.COMPANYFACTS_DATASET, partition))
+                if should_skip_snapshot(prev, archive.source_index, force=force):
+                    stats.buckets_skipped += 1
+                    prev_rows = prev["expected_rows"] if prev else 0
+                    print(
+                        f"[companyfacts {partition}] skipped "
+                        f"(unchanged: {prev_rows:,} facts, {archive.source_index})"
+                    )
+                    continue
+                started, t0 = utcnow(), time.time()
+                members = by_bucket[bucket]
+                status, expected_rows, bronze_rows = "failed", 0, 0
+                try:
+                    bf = sec_src.parse_companyfacts_bucket(zf, members, bucket=bucket)
+                    expected_rows = bf.fact_count
+                    arrow = columns_to_arrow(
+                        bf.columns,
+                        bf.pages,
+                        bf.rows_in_page,
+                        self.run_id,
+                        archive.source_index,
+                        utcnow(),
+                        partition=partition,
+                    )
+                    bronze_rows = self.bronze.replace_partition(
+                        sec_src.COMPANYFACTS_TABLE, arrow, "_partition", partition
+                    )
+                    if bronze_rows != expected_rows:
+                        raise fd.SourceError(
+                            f"companyfacts {partition}: bronze {bronze_rows} != parsed {expected_rows}"
+                        )
+                    status = "ok"
+                    stats.buckets_ok += 1
+                    stats.companies += bf.companies
+                    stats.empty_companies += bf.empty_companies
+                    stats.expected += expected_rows
+                    stats.landed += expected_rows
+                    stats.bronze += bronze_rows
+                    for tax, cnt in bf.facts_by_taxonomy.items():
+                        stats.facts_by_taxonomy[tax] = stats.facts_by_taxonomy.get(tax, 0) + cnt
+                    print(
+                        f"[companyfacts {partition}] {bf.companies:,} companies "
+                        f"({bf.empty_companies:,} empty), {bronze_rows:,} facts, "
+                        f"{time.time() - t0:.1f}s"
+                    )
+                except Exception as exc:  # keep other buckets going; reported at the end
+                    stats.buckets_failed += 1
+                    stats.failures.append(f"{partition}: {exc}")
+                    print(f"[companyfacts {partition}] FAILED: {exc}", file=sys.stderr)
+                finally:
+                    self._record_manifest(
+                        sec_src.COMPANYFACTS_DATASET,
+                        partition,
+                        source_index=archive.source_index,
+                        expected_rows=expected_rows,
+                        landed_rows=expected_rows,
+                        bronze_rows=bronze_rows,
+                        pages=len(members),
+                        started_at=started,
+                        finished_at=utcnow(),
+                        status=status,
+                    )
+
+    def run_submissions(self, *, force: bool) -> None:
+        stats = self._stats(sec_src.SUBMISSIONS_DATASET)
+        archive = sec_src.download_sec_zip(
+            sec_src.SUBMISSIONS_DATASET,
+            user_agent=self._user_agent,
+            landing_dir=self.landing_dir,
+            opener=self._opener,
+            sleep=self._sleep,
+        )
+        stats.source_index = archive.source_index
+        stats.bytes += archive.wire_bytes
+        stats.zip_bytes = archive.size_bytes
+        stats.download_skipped = archive.skipped
+
+        latest = latest_ok_manifests(self.bronze.manifest_rows())
+        prev = latest.get((sec_src.SUBMISSIONS_DATASET, "all"))
+        if should_skip_snapshot(prev, archive.source_index, force=force):
+            stats.buckets_skipped += 1
+            prev_rows = prev["expected_rows"] if prev else 0
+            print(f"[submissions] skipped (unchanged: {prev_rows:,} rows, {archive.source_index})")
+            return
+
+        started, t0 = utcnow(), time.time()
+        status, expected_rows, bronze_rows = "failed", 0, 0
+        try:
+            sub = sec_src.parse_submissions_zip(archive.path)
+            expected_rows = sub.companies
+            stats.archive_companies = sub.companies
+            stats.paging_members_skipped = sub.paging_members_skipped
+            arrow = columns_to_arrow(
+                sub.columns,
+                sub.pages,
+                sub.rows_in_page,
+                self.run_id,
+                archive.source_index,
+                utcnow(),
+            )
+            bronze_rows = self.bronze.replace_all(sec_src.SUBMISSIONS_TABLE, arrow)
+            if bronze_rows != expected_rows:
+                raise fd.SourceError(
+                    f"submissions all: bronze {bronze_rows} != parsed {expected_rows}"
+                )
+            status = "ok"
+            stats.buckets_ok += 1
+            stats.companies = sub.companies
+            stats.expected = expected_rows
+            stats.landed = expected_rows
+            stats.bronze = bronze_rows
+            print(
+                f"[submissions] {bronze_rows:,} companies "
+                f"({sub.paging_members_skipped:,} paging skipped), {time.time() - t0:.1f}s"
+            )
+        finally:
+            self._record_manifest(
+                sec_src.SUBMISSIONS_DATASET,
+                "all",
+                source_index=archive.source_index,
+                expected_rows=expected_rows,
+                landed_rows=expected_rows,
+                bronze_rows=bronze_rows,
+                pages=expected_rows,
+                started_at=started,
+                finished_at=utcnow(),
+                status=status,
+            )
+
+
+def summarize_sec(stats: dict[str, SecDatasetStats], wall: float) -> dict[str, Any]:
+    datasets_doc: dict[str, Any] = {}
+    total_wire = 0
+    total_zip = 0
+    for name, s in stats.items():
+        total_wire += s.bytes
+        total_zip += s.zip_bytes
+        entry = dict(vars(s))
+        entry["facts_by_taxonomy"] = dict(sorted(s.facts_by_taxonomy.items()))
+        datasets_doc[name] = entry
+    return {
+        "wall_seconds": round(wall, 1),
+        "bytes": total_wire,
+        "zip_bytes": total_zip,
+        "datasets": datasets_doc,
+    }
+
+
+def _finish_sec_run(runner: SecRunner, run_id: str, t0: float, exit_code: int) -> int:
+    if any(s.buckets_failed for s in runner.stats.values()):
+        exit_code = 1
+    summary = summarize_sec(runner.stats, time.time() - t0)
+    runner.landing.put_json(summary_key(run_id, source="sec"), {"run_id": run_id, **summary})
+    width = max(16, max((len(k) for k in runner.stats), default=14) + 2)
+    print(f"\nrun {run_id} finished in {summary['wall_seconds']}s (exit {exit_code})")
+    print(
+        f"{'dataset':<{width}}{'companies':>11}{'empty':>8}{'bronze':>13}"
+        f"{'ok':>6}{'skipped':>9}{'failed':>8}{'wire_MB':>10}{'zip_MB':>10}"
+    )
+    for name, s in runner.stats.items():
+        print(
+            f"{name:<{width}}{s.companies:>11,}{s.empty_companies:>8,}{s.bronze:>13,}"
+            f"{s.buckets_ok:>6}{s.buckets_skipped:>9}{s.buckets_failed:>8}"
+            f"{s.bytes / 1e6:>10.1f}{s.zip_bytes / 1e6:>10.1f}"
+        )
+        if s.facts_by_taxonomy:
+            parts = ", ".join(
+                f"{tax}={cnt:,}" for tax, cnt in sorted(s.facts_by_taxonomy.items())
+            )
+            print(f"  {name} facts by taxonomy: {parts}")
+        if s.paging_members_skipped:
+            print(f"  {name} paging members skipped: {s.paging_members_skipped:,}")
+    return exit_code
+
+
+def run_sec(args: argparse.Namespace) -> int:
+    datasets = [d.strip() for d in args.datasets.split(",") if d.strip()]
+    unknown = set(datasets) - set(sec_src.ALL_DATASETS)
+    if not datasets or unknown:
+        print(f"unknown datasets: {sorted(unknown)}", file=sys.stderr)
+        return 2
+    try:
+        buckets = sec_src.parse_buckets(args.buckets)
+    except ValueError as exc:
+        print(f"invalid --buckets: {exc}", file=sys.stderr)
+        return 2
+    settings = load_settings()
+    try:
+        user_agent = sec_src.sec_user_agent(settings)
+    except fd.SourceError as exc:
+        print(f"FAILED: {exc}", file=sys.stderr)
+        return 1
+    run_id = args.run_id or utcnow().strftime("%Y%m%dT%H%M%SZ")
+    runner = SecRunner(settings, run_id, user_agent=user_agent)
+    t0 = time.time()
+    exit_code = 0
+    for name in sec_src.ALL_DATASETS:
+        if name not in datasets:
+            continue
+        try:
+            if name == sec_src.COMPANYFACTS_DATASET:
+                runner.run_companyfacts(buckets, force=args.force)
+            else:
+                runner.run_submissions(force=args.force)
+        except Exception as exc:
+            stats = runner._stats(name)
+            stats.buckets_failed += 1
+            stats.failures.append(str(exc))
+            print(f"[{name}] FAILED: {exc}", file=sys.stderr)
+            exit_code = 1
+    return _finish_sec_run(runner, run_id, t0, exit_code)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m ledgerflow.ingest")
     sub = parser.add_subparsers(dest="source", required=True)
@@ -419,12 +709,20 @@ def main(argv: list[str] | None = None) -> int:
     pe.add_argument("--force", action="store_true", help="reload even if unchanged")
     pe.add_argument("--run-id", default=None)
 
+    ps = sub.add_parser("sec", help="ingest SEC EDGAR bulk companyfacts and submissions")
+    ps.add_argument("--datasets", default=",".join(sec_src.ALL_DATASETS))
+    ps.add_argument("--buckets", default="00-99", help="CIK bucket range or comma list (default: 00-99)")
+    ps.add_argument("--force", action="store_true", help="reload partitions even if unchanged")
+    ps.add_argument("--run-id", default=None)
+
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     if args.source == "treasury":
         return run_treasury(args)
     if args.source == "ecb":
         return run_ecb(args)
+    if args.source == "sec":
+        return run_sec(args)
     return run(args)
 
 

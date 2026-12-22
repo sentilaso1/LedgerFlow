@@ -100,6 +100,42 @@ def to_arrow(
     return pa.Table.from_arrays(arrays, schema=schema)
 
 
+def columns_to_arrow(
+    columns: dict[str, list[str | None]],
+    pages: list[int],
+    rows_in_page: list[int],
+    run_id: str,
+    source_index: str,
+    ingested_at: datetime,
+    *,
+    partition: str | None = None,
+) -> pa.Table:
+    """Build a bronze arrow table directly from pre-extracted string columns (bounded-memory path)."""
+    num_rows = len(pages)
+    if len(rows_in_page) != num_rows or any(len(vals) != num_rows for vals in columns.values()):
+        raise ValueError("all columns, pages, and rows_in_page must have the same length")
+    schema = bronze_schema(list(columns), partitioned=partition is not None)
+    by_lower = {k.lower(): vals for k, vals in columns.items()}
+    arrays: list[pa.Array] = []
+    for column_field in schema:
+        name = column_field.name
+        if name in by_lower:
+            arrays.append(pa.array(by_lower[name], type=pa.string()))
+        elif name == "_partition":
+            arrays.append(pa.array([partition] * num_rows, type=pa.string()))
+        elif name == "_run_id":
+            arrays.append(pa.array([run_id] * num_rows, type=pa.string()))
+        elif name == "_ingested_at":
+            arrays.append(pa.array([ingested_at] * num_rows, type=column_field.type))
+        elif name == "_source_index":
+            arrays.append(pa.array([source_index] * num_rows, type=pa.string()))
+        elif name == "_page":
+            arrays.append(pa.array(pages, type=pa.int32()))
+        else:  # _row_in_page
+            arrays.append(pa.array(rows_in_page, type=pa.int32()))
+    return pa.Table.from_arrays(arrays, schema=schema)
+
+
 def connect(settings: Settings) -> Catalog:
     return load_catalog(
         "rest",
@@ -236,6 +272,15 @@ def should_skip(
     if force or latest_ok is None:
         return False
     return latest_ok["source_index"] == source_index and latest_ok["expected_rows"] == expected_rows
+
+
+def should_skip_snapshot(
+    latest_ok: dict[str, Any] | None, source_index: str, *, force: bool = False
+) -> bool:
+    """Content-addressed resume rule: skip when the last good load came from the same sha256 snapshot."""
+    if force or latest_ok is None:
+        return False
+    return latest_ok["source_index"] == source_index
 
 
 def should_skip_year(

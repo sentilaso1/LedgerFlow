@@ -3,7 +3,7 @@
    Materialised as a narrow table: the duplicate-key window over the full wide rows (and a join of wide
    rows against a view that contains the window) exceeds a single small Trino node's memory on the
    1.7M-row financials table. The cast and rule SQL comes from the generated macros. #}
-{% macro contract_verdict(contract_name, bronze_table, relation=none) %}
+{% macro contract_verdict(contract_name, bronze_table, relation=none, chunk=none) %}
 {%- set src_rel = relation if relation is not none else source('bronze', bronze_table) -%}
 {%- set typed_columns = context['contract_' ~ contract_name ~ '_typed_columns'] -%}
 {%- set dq_reason = context['contract_' ~ contract_name ~ '_dq_reason'] -%}
@@ -17,8 +17,10 @@ with typed as (
         src._ingested_at,
         src._page,
         src._row_in_page,
+        {% if chunk %}src._partition,{% endif %}
         {{ row_key('src') }} as _row_key
     from {{ src_rel }} as src
+    {% if chunk %}where src._partition in ({{ chunk }}){% endif %}
 ),
 
 checked as (
@@ -32,6 +34,7 @@ checked as (
 ranked as (
     select
         _row_key,
+        {% if chunk %}_partition,{% endif %}
         contract_reason,
         {{ dq_warnings() }} as dq_warnings,
         row_number() over (
@@ -43,6 +46,7 @@ ranked as (
 
 select
     _row_key,
+    {% if chunk %}_partition,{% endif %}
     dq_warnings,
     case
         when contract_reason is not null then contract_reason
@@ -51,8 +55,11 @@ select
 from ranked
 {% endmacro %}
 
-{# Typed view of a bronze table: every row is kept, with the verdict from contract_verdict attached. #}
-{% macro stage_contract(contract_name, bronze_table, verdict_model, relation=none) %}
+{# Typed view of a bronze table: every row is kept, with the verdict from contract_verdict attached.
+   `chunk` (a SQL list of _partition literals) restricts both sides to some partitions so a very large table
+   can be built in several inserts that each fit in Trino memory; the verdict must have been built with the
+   same chunking (it then carries _partition). #}
+{% macro stage_contract(contract_name, bronze_table, verdict_model, relation=none, chunk=none) %}
 {%- set src_rel = relation if relation is not none else source('bronze', bronze_table) -%}
 {%- set typed_columns = context['contract_' ~ contract_name ~ '_typed_columns'] -%}
 {%- set derived = context['contract_' ~ contract_name ~ '_derived_columns']() | trim -%}
@@ -65,6 +72,7 @@ with typed as (
         src._ingested_at,
         {{ row_key('src') }} as _row_key
     from {{ src_rel }} as src
+    {% if chunk %}where src._partition in ({{ chunk }}){% endif %}
 ),
 
 checked as (
@@ -84,6 +92,7 @@ select
 from checked as c
 join {{ ref(verdict_model) }} as v
     on v._row_key = c._row_key
+{% if chunk %}where v._partition in ({{ chunk }}){% endif %}
 {% endmacro %}
 
 {# `relation` overrides the bronze source (used for the long form built from the wide yield curve). #}

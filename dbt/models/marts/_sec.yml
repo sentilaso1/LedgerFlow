@@ -1,0 +1,120 @@
+version: 2
+
+models:
+  - name: dim_company
+    description: >
+      One row per SEC registrant with its current industry, tickers, fiscal year end and state of
+      incorporation (type 1: the SEC publishes only the present state). sic_division is the standard SIC
+      division derived from the 4 digit code; registrants without a valid SIC code are Unclassified.
+      Registrants that have no curated financial facts (funds, individuals filing Form 4) are included.
+    meta:
+      owner: data-platform
+      consumer: fct_financial_fact joins, the BI company filters and sector splits, data scientists attaching sector to fundamentals
+      freshness: SEC rebuilds the archive daily; rebuilt after each ingestion run
+    columns:
+      - name: cik
+        description: SEC Central Index Key, 10 digits zero padded.
+        data_tests: [unique, not_null]
+      - name: has_financial_facts
+        description: True when the registrant has at least one curated financial fact (about 17 thousand of the 998 thousand registrants; the rest are individuals, funds and filers without XBRL financials).
+      - name: sic_division
+        description: SIC division name from the code ranges (Manufacturing, Finance, Insurance, Real Estate, ...).
+        data_tests: [not_null]
+
+  - name: fct_financial_fact
+    description: >
+      Bitemporal fact table of curated SEC company fundamentals. Valid time is the reporting period
+      (period_start, period_end; instants have NULL period_start). Transaction time is [known_from, known_to)
+      in filing dates: known_from is the first filing date reporting this value for the key (cik, concept,
+      unit, period), known_to the filing date of the next filing reporting a different value (exclusive, NULL
+      while current). A later filing that repeats the same value is not a new version. Money is USD (not
+      thousands), per-share USD/shares, counts shares (see unit). Use the macro sec_facts_as_of(date) for the
+      view of the facts as known on a day. Datasheet docs/ds/company_fundamentals_pit.md.
+    meta:
+      owner: data-platform
+      consumer: analysts and data scientists reconstructing what was known about a company on a date; source of agg_company_annual and ds.company_fundamentals_pit
+      freshness: SEC rebuilds the archive daily; rebuilt after each ingestion run
+    columns:
+      - name: fact_version_sk
+        description: Surrogate key, md5 of the key and version_no.
+        data_tests: [unique, not_null]
+      - name: cik
+        data_tests: [not_null]
+      - name: concept
+        data_tests: [not_null]
+      - name: value
+        description: Reported value in the unit of the row (exact decimal, 6 places).
+        data_tests: [not_null]
+      - name: unit
+        description: USD, USD/shares or shares.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['USD', 'USD/shares', 'shares']
+      - name: period_end
+        data_tests: [not_null]
+      - name: version_no
+        description: 1 for the first value filed for the key, 2 for the first restatement, ...
+        data_tests: [not_null]
+      - name: known_from
+        description: Filing date the version was first reported (inclusive).
+        data_tests: [not_null]
+      - name: known_to
+        description: Filing date of the next version (exclusive); NULL while current.
+      - name: is_restated
+        description: True when version_no is greater than 1.
+      - name: first_accn
+        description: Accession number of the filing that first reported this version.
+        data_tests: [not_null]
+      - name: metric
+        description: Normalised metric name from the seed sec_core_concepts.
+        data_tests: [not_null]
+
+  - name: agg_company_annual
+    description: >
+      One row per company and fiscal year with the latest known version of each annual figure (restated values
+      replace the first filed ones). Fiscal year is the calendar year of the period end minus 45 days. Money is
+      USD, eps USD per share, percents exact decimal. restated_fact_count is how many of the five annual
+      figures of that year currently differ from the value first filed.
+    meta:
+      owner: data-platform
+      consumer: BI company financials explorer (Superset), analysts comparing companies over years
+      freshness: SEC rebuilds the archive daily; rebuilt after each ingestion run
+    columns:
+      - name: cik
+        data_tests: [not_null]
+      - name: fiscal_year
+        data_tests: [not_null]
+      - name: fy_period_end
+        data_tests: [not_null]
+      - name: company_name
+        data_tests: [not_null]
+      - name: sic_division
+        data_tests: [not_null]
+      - name: is_latest_fiscal_year
+        description: True for a company's most recent fiscal year when it reported a year within one year of the newest year in the data (active filers).
+      - name: is_plausible
+        description: >
+          False when a figure is an evident filer tagging error: |net income| over 1e9 and over twice the larger of |revenue| and |total assets|,
+          total assets over 1e13, or revenue over 2e12. Values are not changed; BI filters on this flag.
+        data_tests: [not_null]
+      - name: dq_flags
+        description: Comma-joined reasons (net_income_exceeds_twice_scale, total_assets_over_1e13, revenue_over_2e12); NULL when plausible.
+      - name: restated_fact_count
+        data_tests: [not_null]
+
+  - name: agg_sec_restatement_year
+    description: >
+      Restatement rate by the year a fact was first filed, split by statement and period kind: how many facts
+      first reported that year later changed value. Recent years are right-censored.
+    meta:
+      owner: data-platform
+      consumer: BI company financials explorer (share of facts later restated), data quality reporting
+      freshness: SEC rebuilds the archive daily; rebuilt after each ingestion run
+    columns:
+      - name: first_filed_year
+        data_tests: [not_null]
+      - name: fact_count
+        data_tests: [not_null]
+      - name: restated_fact_count
+        data_tests: [not_null]

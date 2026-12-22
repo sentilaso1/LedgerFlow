@@ -1,0 +1,64 @@
+version: 2
+
+models:
+  - name: company_fundamentals_pit
+    description: >
+      Point-in-time company fundamentals, one row per company (cik) and month-end as_of_date from 2009-06-30
+      to the latest complete month end. Every value is the version known on as_of_date (filing date plus one
+      day), so restatements never leak backwards. The FY block (revenue_fy ... eps_diluted_fy) describes the
+      latest fiscal year (10-K, about 365 days) and the balance sheet block the latest balance sheet date;
+      values whose period ended more than sec_max_staleness_days (730) before as_of_date are not carried.
+      Ratios are exact percent and NULL unless all inputs are for the same date. Datasheet
+      docs/ds/company_fundamentals_pit.md.
+    meta:
+      owner: data-platform
+      consumer: data scientists building fundamentals-based models (joined as of the prediction month end); read directly with PyIceberg or Trino
+      freshness: rebuilt after each ingestion run; new filings appear in the next month-end row after the daily SEC rebuild
+    columns:
+      - name: cik
+        description: SEC Central Index Key, 10 digits.
+        data_tests: [not_null]
+      - name: as_of_date
+        description: Month end the features are valid on (grain with cik).
+        data_tests: [not_null]
+      - name: fy_period_end
+        description: Period end of the latest known fiscal year.
+      - name: revenue_fy
+        description: Revenue of the latest known fiscal year, USD.
+      - name: net_income_fy
+        description: Net income of that fiscal year, USD.
+      - name: operating_income_fy
+        description: Operating income of that fiscal year, USD.
+      - name: operating_cash_flow_fy
+        description: Net cash from operating activities of that fiscal year, USD.
+      - name: eps_diluted_fy
+        description: Diluted earnings per share of that fiscal year, USD per share.
+      - name: balance_sheet_date
+        description: Date of the latest known balance sheet (10-K or 10-Q).
+      - name: total_assets
+        description: Total assets at balance_sheet_date, USD.
+      - name: total_liabilities
+        description: Total liabilities at balance_sheet_date, USD. NULL when the filer reports no total.
+      - name: total_equity
+        description: Stockholders equity at balance_sheet_date, USD.
+      - name: cash
+        description: Cash and cash equivalents at balance_sheet_date, USD.
+      - name: net_margin_pct
+        description: 100 * net_income_fy / revenue_fy, percent.
+      - name: roa_pct
+        description: 100 * net_income_fy / total assets at fy_period_end, percent.
+      - name: liabilities_to_assets_pct
+        description: 100 * total_liabilities / total_assets, percent.
+      - name: revenue_growth_yoy_pct
+        description: Revenue growth against the prior fiscal year as known on as_of_date, percent.
+      - name: latest_filed
+        description: Latest filing date among the values used.
+      - name: days_since_latest_filing
+        description: as_of_date minus latest_filed, days.
+      - name: has_implausible_value
+        description: >
+          True when the fiscal-year or balance sheet values are an evident filer tagging error (|net_income_fy| over 1e9 and over twice
+          the larger of |revenue_fy| and |total_assets|, total_assets over 1e13, or revenue_fy over 2e12). Values are not changed; filter on this before modelling.
+      - name: sic_division
+        description: SIC division of the company (current classification, not point in time).
+        data_tests: [not_null]

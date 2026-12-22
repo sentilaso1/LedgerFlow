@@ -1,0 +1,27 @@
+{
+  "cik": "0000001750",
+  "entityType": "operating",
+  "sic": "3720",
+  "sicDescription": "Aircraft & Parts",
+  "name": "AAR CORP",
+  "tickers": ["AIR"],
+  "exchanges": ["NYSE"],
+  "category": "Large accelerated filer",
+  "fiscalYearEnd": "0531",
+  "stateOfIncorporation": "DE",
+  "formerNames": [
+    {
+      "name": "ALLEN AIRCRAFT RADIO INC",
+      "from": "1968-01-01T00:00:00.000Z",
+      "to": "1970-01-08T00:00:00.000Z"
+    }
+  ],
+  "filings": {
+    "recent": {
+      "accessionNumber": ["0001104659-24-080890"],
+      "filingDate": ["2024-07-19"],
+      "form": ["10-K"]
+    },
+    "files": []
+  }
+}

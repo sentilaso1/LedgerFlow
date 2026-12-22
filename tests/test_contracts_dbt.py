@@ -178,3 +178,50 @@ def test_dictionary_documents_null_tokens_only_where_declared():
 
     text = render_data_dictionary([get_contract("treasury_dts_flows"), FIN])
     assert text.count("Null tokens:") == 1
+
+
+SEC = get_contract("sec_facts")
+
+
+def test_sec_facts_maps_source_fields_and_types():
+    sql = render_macros(SEC)
+    # the JSON fields start / end / val are SQL-hostile names; silver names differ from bronze
+    assert 'trim("start")' in sql and 'as "period_start"' in sql
+    assert 'trim("end")' in sql and 'as "period_end"' in sql
+    assert 'try_cast(nullif(trim("val"), \'\') as decimal(38,6)) as "value"' in sql
+    value = next(c for c in SEC.columns if c.name == "value")
+    assert value.is_money and value.logical_type == "decimal(38,6)"
+
+
+def test_sec_facts_instant_period_start_may_be_null_but_dedup_key_keeps_it():
+    assert "period_start" in SEC.primary_key and "period_start" in SEC.nullable_key
+    assert SEC.validate() == []
+    assert '"period_start"' in render_macros(SEC).split("contract_sec_facts_dedup_key")[1]
+
+
+def test_sec_facts_reject_reasons_cover_the_declared_quarantine_reasons():
+    reasons = {r.rule_id for r in SEC.rules if r.severity == "reject"}
+    assert {"filed_format", "period_end_format", "value_castable", "accn_format"} <= reasons
+    sql = render_macros(SEC)
+    assert "'accn_format'" in sql and r"^\d{10}-\d{2}-\d{6}$" in sql
+
+
+def test_sec_facts_derived_duration_has_no_source():
+    duration = next(c for c in SEC.columns if c.name == "duration_days")
+    assert duration.derived and "date_diff('day', period_start, period_end)" in render_macros(SEC)
+
+
+def test_nullable_key_must_be_part_of_the_primary_key():
+    bad = replace(SEC, nullable_key=("fy",))
+    assert any("not in the primary key" in p for p in bad.validate())
+
+
+def test_nullable_primary_key_still_rejected_without_the_declaration():
+    bad = replace(SEC, nullable_key=())
+    assert any("period_start" in p and "must not be nullable" in p for p in bad.validate())
+
+
+def test_sec_submissions_contract():
+    sub = get_contract("sec_submissions")
+    assert sub.primary_key == ("cik",) and sub.validate() == []
+    assert {r.rule_id for r in sub.rules if r.severity == "warn"} == {"sic_format", "fiscal_year_end_format"}

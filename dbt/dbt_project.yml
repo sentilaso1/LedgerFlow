@@ -17,6 +17,14 @@ vars:
   # (due 30-35 days after quarter end; FDIC publishes later; 90 is a conservative "surely public by").
   report_availability_lag_days: 90
   failure_label_horizon_days: 365
+  # ds.company_fundamentals_pit: a filing is treated as public the day after its filing date; a value whose
+  # period ended more than this many days before the as_of_date is considered stale and not carried forward.
+  sec_availability_lag_days: 1
+  sec_max_staleness_days: 730
+  # invariant 6b: minimum share of (FY, 9M, Q4) triples where FY - 9M equals the reported Q4 within rounding
+  sec_q4_min_match_rate: 0.85
+  # invariant 6a: share of Assets = LiabilitiesAndStockholdersEquity pairs allowed to differ by more than 1000 USD
+  sec_balance_tie_max_mismatch_rate: 0.0015
   # ds.macro_daily: a macro value observed on date d is treated as public from d + this many days.
   macro_availability_lag_days: 1
   # Time split boundaries on as_of_date. Train labels look horizon days ahead, so the one-year embargo
@@ -42,3 +50,16 @@ models:
     ds:
       +materialized: table
       +schema: ds
+
+seeds:
+  ledgerflow:
+    +schema: staging
+    sec_core_concepts:
+      +column_types:
+        concept: varchar
+        taxonomy: varchar
+        statement: varchar
+        period_type: varchar
+        metric: varchar
+        priority: integer
+        unit: varchar

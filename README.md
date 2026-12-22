@@ -4,7 +4,7 @@ A data platform built entirely on real, public financial data: US banks (FDIC), 
 (SEC EDGAR), Treasury cash and debt, interest and exchange rates, and live crypto trades (Coinbase).
 The output is not just a pipeline but data products that data scientists and BI analysts can use directly.
 
-Status: Phases 1 to 4 done: FDIC banking slice, a data science product, a BI dashboard, and Treasury and macro data. All of it is real data. See [PLAN.md](PLAN.md) for the roadmap.
+Status: Phases 1 to 5 done: FDIC banking, a bank-failure dataset for data scientists, a BI dashboard, Treasury and macro data, and bitemporal SEC company fundamentals. All of it is real data. See [PLAN.md](PLAN.md) for the roadmap.
 
 ## Data sources
 
@@ -173,6 +173,60 @@ Macro features did not help here. They are the same for every bank on a given da
 ```bash
 python -m ledgerflow.ingest treasury    # DTS, Debt to the Penny, yield curve (reruns skip unchanged years)
 python -m ledgerflow.ingest ecb
+```
+
+## Phase 5 results: SEC EDGAR company fundamentals, bitemporal (measured 2026-12-22)
+
+![Company Financials Explorer](docs/img/company-financials-explorer.png)
+
+**Ingest.** The SEC bulk files `companyfacts.zip` (1.43 GB) and `submissions.zip` (1.59 GB) are downloaded once, with size and sha256 checks, to a gitignored host folder.
+
+| Table | Rows |
+| --- | --- |
+| `bronze.sec_companyfacts` | 127,821,103 XBRL facts, 18,401 companies, 0.90 GB of Parquet, 100 CIK buckets each reconciled to its manifest |
+| `bronze.sec_submissions` | 998,128 filer records |
+| `silver.sec_facts` | 28,004,599 facts for 53 curated concepts, plus 1,621 quarantined duplicates |
+
+Download and load took 23 min.
+
+**Bitemporal model.** `marts.fct_financial_fact` keeps every version of every figure: 14,848,510 versions of 13,904,084 keys. Each version has two time axes:
+- the reporting period;
+- `known_from` / `known_to`, from the filing date of the version to the filing date of the next different value.
+
+839,367 keys (6.04%) were later restated, 8.76% of annual figures.
+
+**Example: General Electric, FY2017 net income**
+
+| Filed | Value |
+| --- | --- |
+| 2018-02-23 | −5,786 M USD |
+| 2019-02-26 (restated) | −8,484 M USD |
+
+`ds.company_fundamentals_pit` returns the original −5,786 M USD as of 2018-03-31, because the restatement was not public yet.
+
+**Point-in-time data product.** `ds.company_fundamentals_pit` has 1,438,475 rows (16,313 companies, month ends from 2009-06 to 2026-11).
+- Each row holds the latest annual and balance sheet values known on that date, and only values filed at least a day before it.
+- Ties between parallel series for the same period resolve deterministically: duration closest to a year, then earliest start. A dbt test makes sure no ties remain.
+
+**Invariants, measured.**
+- Assets = liabilities + equity in the same filing: 0.083% of 834,606 pairs differ by more than 1,000 USD (tolerance 0.15%).
+- Derived Q4 (fiscal year minus nine months) equals reported Q4 within 2,000 USD or 0.5% in 87.8% of 133,801 cases (floor 85%).
+- Versions never overlap, and an as-of query replayed before each restatement returns the original value.
+- Row counts reconcile in every bucket.
+
+**Data quality.** Real filer tagging errors are flagged, not changed: 78 of 115,156 company-years in `agg_company_annual` (for example one filer's net income of 1,620 bn USD on 0.1 bn USD of revenue). The dashboard and `has_implausible_value` in the ds table let users exclude them.
+
+**Dashboard.** "Company Financials Explorer" in Superset:
+- 10 charts: revenue and net income over fiscal years, net margin by SIC division, assets vs ROA, restatement rates by filing year, top companies.
+- Filters: company, ticker, SIC division and fiscal year.
+
+`verify.py` checks all 24 charts of both dashboards and the KPIs against Trino.
+
+**Build time.** A full `dbt build` of 186 models and tests takes about 11 minutes on a 16 GB laptop. The SEC steps run as 20 CIK slices to stay inside Trino's memory.
+
+```bash
+# needs SEC_CONTACT_EMAIL in .env (SEC fair-access policy)
+python -m ledgerflow.ingest sec --datasets companyfacts,submissions
 ```
 
 ## Run phase 1

@@ -340,6 +340,114 @@ Directory of FDIC-insured institutions, active and closed, one row per certifica
 | --- | --- | --- |
 | row_count_reconciliation | For every ingested institutions partition in the latest successful run, rows reported by the source equal rows landed in bronze equal silver plus quarantine rows. | `SELECT * FROM bronze.ingest_manifest WHERE dataset = 'institutions' AND expected_rows <> bronze_rows` |
 
+## sec_facts
+
+SEC EDGAR company fundamentals (XBRL companyfacts): one reported value of a curated concept for a company, period and filing. A value is repeated in every later filing that shows it as a comparative, so the same period appears many times with different accn and filed. Only the curated concepts of the seed sec_core_concepts are curated into silver; bronze keeps every fact.
+
+- Domain: sec
+- Source: US Securities and Exchange Commission, <https://www.sec.gov/Archives/edgar/daily-index/xbrl/companyfacts.zip>
+- Access: Public bulk archives (companyfacts.zip, submissions.zip) rebuilt daily; the SEC fair-access policy requires a declared User-Agent and at most 10 requests per second.
+- License: US government work, public domain.
+- Grain: One value per company (CIK), concept, unit, period (start, end) and filing (ACCN).
+- Primary key: cik, concept, unit, period_start, period_end, accn
+- Nullable key columns (NULLs compare as equal for duplicates): period_start.
+- Duplicate primary key: the first row by `_ingested_at desc, _page, _row_in_page` is kept; later copies are quarantined with reason `duplicate_key`.
+- Owner: data-platform
+- Freshness SLA: 48 hours
+
+### Columns
+
+| Name | Source field | Type | Nullable | Unit | Sensitivity | Valid range | Description |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| cik | CIK | string | no |  | public | all | SEC Central Index Key of the filer, zero padded to 10 digits. |
+| concept | CONCEPT | string | no |  | public | all | XBRL element name, for example Assets or NetIncomeLoss. |
+| taxonomy | TAXONOMY | string | no |  | public | all | XBRL taxonomy of the concept (us-gaap or dei). |
+| unit | UNIT | string | no |  | public | all | Unit of measure as reported: USD, USD/shares, shares. |
+| period_start | start | date | yes |  | public | all | First day of the reporting period; NULL for instant (balance sheet) facts. |
+| period_end | end | date | no |  | public | all | Last day of the period, or the instant the fact is measured at. |
+| value | val | decimal(38,6) | no | USD, USD/shares or shares, stated per row in the unit column | public | all | Reported value in the stated unit; money is USD (not thousands), exact decimal. |
+| accn | ACCN | string | no |  | public | all | Accession number of the filing that reported the fact (0001234567-23-000001). |
+| form | FORM | string | yes |  | public | all | Form type of the filing (10-K, 10-Q, 10-K/A, 8-K, ...). |
+| filed | FILED | date | no |  | public | all | Date the filing was accepted by the SEC; the transaction time of the fact. |
+| fy | FY | int | yes |  | public | all | Fiscal year the filing says it covers (not necessarily the year of the period). |
+| fp | FP | string | yes |  | public | all | Fiscal period of the filing: FY, Q1, Q2, Q3 (Q4 is reported as FY). |
+| frame | FRAME | string | yes |  | public | all | SEC calendar frame label (for example CY2019 or CY2019Q4I) when the fact is the canonical one for its frame. |
+| duration_days | DURATION_DAYS | int | yes |  | public | all | Days from period_start to period_end; NULL for instants. |
+
+### Rules
+
+| Rule | Column | Kind | Params | Severity | Description |
+| --- | --- | --- | --- | --- | --- |
+| value_castable | value | castable |  | reject | value must be a valid decimal(38,6) when present. |
+| fy_castable | fy | castable |  | reject | fy must be a valid int when present. |
+| period_start_format | period_start | date_format | {"format": "%Y-%m-%d"} | reject | Period start must be YYYY-MM-DD and a real date when present. |
+| period_end_format | period_end | date_format | {"format": "%Y-%m-%d"} | reject | Period end must be YYYY-MM-DD and a real date. |
+| filed_format | filed | date_format | {"format": "%Y-%m-%d"} | reject | Filing date must be YYYY-MM-DD and a real date. |
+| cik_not_null | cik | not_null |  | reject | CIK must be present. |
+| concept_not_null | concept | not_null |  | reject | Concept must be present. |
+| taxonomy_not_null | taxonomy | not_null |  | reject | Taxonomy must be present. |
+| unit_not_null | unit | not_null |  | reject | Unit must be present. |
+| period_end_not_null | period_end | not_null |  | reject | Period end must be present. |
+| value_not_null | value | not_null |  | reject | Value must be present. |
+| accn_not_null | accn | not_null |  | reject | Accession number must be present. |
+| filed_not_null | filed | not_null |  | reject | Filing date must be present. |
+| cik_format | cik | regex | {"pattern": "^\\d{10}$"} | reject | CIK must be exactly 10 digits. |
+| accn_format | accn | regex | {"pattern": "^\\d{10}-\\d{2}-\\d{6}$"} | reject | Accession number must look like 0001234567-23-000001. |
+| period_order | period_end | expression | {"sql": "period_start is null or period_start <= period_end"} | reject | Period start must not be after period end. |
+| fp_known | fp | in_set | {"values": ["FY", "Q1", "Q2", "Q3", "Q4"]} | warn | Fiscal period is expected to be FY, Q1, Q2 or Q3. |
+
+### Invariants
+
+| Invariant | Description | SQL hint |
+| --- | --- | --- |
+| row_count_reconciliation | For every ingested cik_bucket of the latest successful run, facts parsed from the archive equal bronze rows; bronze rows of curated (taxonomy, concept, unit) combinations equal silver plus quarantine rows. | `SELECT * FROM bronze.ingest_manifest WHERE dataset = 'companyfacts' AND expected_rows <> bronze_rows` |
+| balance_sheet_tie | Assets equals LiabilitiesAndStockholdersEquity for every filing and balance sheet date where both are reported. | `see dbt/tests/assert_sec_balance_sheet_tie.sql` |
+
+## sec_submissions
+
+SEC EDGAR company reference data (submissions archive): one row per registrant with its industry (SIC), tickers, fiscal year end and state of incorporation. Filing lists are not loaded.
+
+- Domain: sec
+- Source: US Securities and Exchange Commission, <https://www.sec.gov/Archives/edgar/daily-index/bulkdata/submissions.zip>
+- Access: Public bulk archives (companyfacts.zip, submissions.zip) rebuilt daily; the SEC fair-access policy requires a declared User-Agent and at most 10 requests per second.
+- License: US government work, public domain.
+- Grain: One row per registrant (CIK).
+- Primary key: cik
+- Duplicate primary key: the first row by `_ingested_at desc, _page, _row_in_page` is kept; later copies are quarantined with reason `duplicate_key`.
+- Owner: data-platform
+- Freshness SLA: 48 hours
+
+### Columns
+
+| Name | Source field | Type | Nullable | Unit | Sensitivity | Valid range | Description |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| cik | CIK | string | no |  | public | all | SEC Central Index Key, zero padded to 10 digits. |
+| name | NAME | string | yes |  | public | all | Current registrant name. |
+| entity_type | ENTITY_TYPE | string | yes |  | public | all | SEC entity type (operating, shell company, ...). |
+| sic | SIC | string | yes |  | public | all | Standard Industrial Classification code (4 digits). |
+| sic_description | SIC_DESCRIPTION | string | yes |  | public | all | Text of the SIC code. |
+| tickers | TICKERS | string | yes |  | public | all | Comma-joined exchange tickers of the registrant. |
+| exchanges | EXCHANGES | string | yes |  | public | all | Comma-joined exchanges, aligned with tickers. |
+| fiscal_year_end | FISCAL_YEAR_END | string | yes |  | public | all | Fiscal year end as MMDD. |
+| state_of_incorporation | STATE_OF_INCORPORATION | string | yes |  | public | all | State or country code of incorporation. |
+| category | CATEGORY | string | yes |  | public | all | SEC filer category (Large accelerated filer, ...). |
+| former_names | FORMER_NAMES | string | yes |  | public | all | JSON text of former names with the dates they were in use. |
+
+### Rules
+
+| Rule | Column | Kind | Params | Severity | Description |
+| --- | --- | --- | --- | --- | --- |
+| cik_not_null | cik | not_null |  | reject | CIK must be present. |
+| cik_format | cik | regex | {"pattern": "^\\d{10}$"} | reject | CIK must be exactly 10 digits. |
+| sic_format | sic | regex | {"pattern": "^\\d{4}$"} | warn | SIC code must be 4 digits when present. |
+| fiscal_year_end_format | fiscal_year_end | regex | {"pattern": "^(0[1-9]\|1[0-2])(0[1-9]\|[12]\\d\|3[01])$"} | warn | Fiscal year end must be MMDD when present. |
+
+### Invariants
+
+| Invariant | Description | SQL hint |
+| --- | --- | --- |
+| row_count_reconciliation | Rows parsed from the submissions archive equal bronze rows equal silver plus quarantine rows. | `SELECT * FROM bronze.ingest_manifest WHERE dataset = 'submissions' AND expected_rows <> bronze_rows` |
+
 ## treasury_debt_to_penny
 
 Debt to the Penny: total US public debt outstanding, one row per day since 1993-04-01. Amounts are USD with cents.

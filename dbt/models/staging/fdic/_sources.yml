@@ -27,5 +27,9 @@ sources:
         description: Treasury par yield curve CSV, wide (one t_<n>_<unit> column per maturity), one row per trading day.
       - name: ecb_fx_daily
         description: ECB euro reference rates, one row per currency per day.
+      - name: sec_companyfacts
+        description: SEC XBRL company facts, one row per reported fact (every field a string), partitioned by cik_bucket (last two CIK digits).
+      - name: sec_submissions
+        description: SEC company reference data, one row per registrant.
       - name: ingest_manifest
         description: One row per ingested (run, dataset, partition) with source and landed row counts.

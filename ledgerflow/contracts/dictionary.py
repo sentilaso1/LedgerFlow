@@ -30,6 +30,11 @@ def _render_contract(c: Contract) -> str:
         if c.null_tokens
         else []
     )
+    nullable_note = (
+        [f"- Nullable key columns (NULLs compare as equal for duplicates): {', '.join(c.nullable_key)}."]
+        if c.nullable_key
+        else []
+    )
     lines = [
         f"## {c.name}",
         "",
@@ -41,6 +46,7 @@ def _render_contract(c: Contract) -> str:
         f"- License: {c.source.license_notes}",
         f"- Grain: {c.grain}",
         f"- Primary key: {', '.join(c.primary_key)}",
+        *nullable_note,
         "- Duplicate primary key: the first row by `_ingested_at desc, _page, _row_in_page` is kept; "
         "later copies are quarantined with reason `duplicate_key`.",
         f"- Owner: {c.owner}",

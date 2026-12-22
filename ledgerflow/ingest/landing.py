@@ -30,6 +30,13 @@ def year_partition_name(year: int | None) -> str:
     return f"year={year:04d}" if year is not None else "all"
 
 
+def cik_bucket_partition_name(bucket: str | int | None) -> str:
+    if bucket is None:
+        return "all"
+    code = f"{int(bucket):02d}" if isinstance(bucket, int) else bucket
+    return f"cik_bucket={code}"
+
+
 def page_key(
     dataset: str, partition: str, page: int, *, source: str = "fdic", ext: str = "json"
 ) -> str:

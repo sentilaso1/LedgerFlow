@@ -139,6 +139,260 @@ DATASETS = {
 }
 
 
+# ---------------------------------------------------------------------------------------------- company financials
+
+SEC_CERTIFICATION = {
+    "certified_by": "LedgerFlow data platform",
+    "details": "SEC XBRL facts, latest known version; bitemporal model and invariants in dbt tests",
+}
+COMPANY_DASHBOARD_TITLE = "Company Financials Explorer"
+COMPANY_DASHBOARD_SLUG = "company-financials-explorer"
+
+COMPANY_METRICS = [
+    ("companies", "Companies", "COUNT(DISTINCT cik)", ",d", "Companies with a value in the selection."),
+    ("revenue_bn", "Revenue ($bn)", "SUM(revenue) / 1e9", ",.1f", "Sum of annual revenue, USD billions."),
+    ("net_income_bn", "Net income ($bn)", "SUM(net_income) / 1e9", ",.1f", "Sum of annual net income, USD billions."),
+    ("total_assets_bn", "Total assets ($bn)", "SUM(total_assets) / 1e9", ",.1f",
+     "Sum of total assets at the fiscal year end, USD billions."),
+    ("net_margin_pct", "Net margin %",
+     "100e0 * CAST(SUM(CASE WHEN revenue > 0 THEN net_income END) AS DOUBLE) / "
+     "NULLIF(CAST(SUM(CASE WHEN revenue > 0 AND net_income IS NOT NULL THEN revenue END) AS DOUBLE), 0)", ".2f",
+     "Net income / revenue, from sums over companies that report both."),
+    ("roa_pct", "ROA %",
+     "100e0 * CAST(SUM(CASE WHEN total_assets > 0 THEN net_income END) AS DOUBLE) / "
+     "NULLIF(CAST(SUM(CASE WHEN total_assets > 0 AND net_income IS NOT NULL THEN total_assets END) AS DOUBLE), 0)",
+     ".2f", "Net income / total assets, from sums over companies that report both."),
+    ("restated_facts", "Restated figures", "SUM(restated_fact_count)", ",d",
+     "Annual figures whose current value differs from the first filed one."),
+]
+RESTATEMENT_METRICS = [
+    ("facts", "Facts first filed", "SUM(fact_count)", ",d", "Facts (company, concept, period) first reported."),
+    ("restated_facts", "Facts later restated", "SUM(restated_fact_count)", ",d", "Facts whose value later changed."),
+    ("restated_share_pct", "Share later restated %", _ratio("restated_fact_count", "fact_count"), ".2f",
+     "Facts later restated / facts first filed, from sums."),
+]
+
+COMPANY_DATASETS = {
+    "agg_company_annual": {"dttm": None, "metrics": COMPANY_METRICS, "certification": SEC_CERTIFICATION},
+    "agg_sec_restatement_year": {"dttm": None, "metrics": RESTATEMENT_METRICS, "certification": SEC_CERTIFICATION},
+}
+
+
+def plausible_filter() -> dict:
+    return {"expressionType": "SIMPLE", "clause": "WHERE", "subject": "is_plausible", "operator": "==",
+            "comparator": True}
+
+
+def company_filter() -> dict:
+    return {"expressionType": "SIMPLE", "clause": "WHERE", "subject": "is_latest_fiscal_year", "operator": "==",
+            "comparator": True}
+
+
+def _gquery(adhoc: list[dict], columns: list, metrics: list, orderby: list | None = None, row_limit: int = 10000,
+            series_limit: int = 0, series_metric: str | None = None) -> dict:
+    q = _query(adhoc, columns, metrics, orderby=orderby, row_limit=row_limit)
+    q["series_limit"] = series_limit
+    if series_metric:
+        q["series_limit_metric"] = series_metric
+    return q
+
+
+def chart_company_kpi(metric: str, sub: str, adhoc: list[dict], fmt: str = "SMART_NUMBER") -> tuple[dict, list[dict]]:
+    form = {"viz_type": "big_number_total", "metric": metric, "adhoc_filters": adhoc, "header_font_size": 0.4,
+            "subheader_font_size": 0.2, "subheader": sub, "y_axis_format": fmt, "time_format": "smart_date",
+            "force_timestamp_formatting": False}
+    return form, [_gquery(adhoc, [], [metric], row_limit=1)]
+
+
+def chart_company_line(metric: str, groupby: list[str], x: str, viz: str = "echarts_timeseries_line",
+                       adhoc: list[dict] | None = None, y_fmt: str = ",.1f", series_limit: int = 0,
+                       x_label: str | None = None) -> tuple[dict, list[dict]]:
+    adhoc = adhoc or []
+    form = {"viz_type": viz, "x_axis": x, "metrics": [metric], "groupby": groupby, "adhoc_filters": adhoc,
+            "row_limit": 10000, "show_legend": True, "legendType": "scroll", "legendOrientation": "top",
+            "y_axis_format": y_fmt, "rich_tooltip": True, "zoomable": False, "markerEnabled": True,
+            "truncateYAxis": False, "y_axis_bounds": [None, None], "seriesType": "line",
+            "orientation": "vertical", "sort_series_type": "sum", "sort_series_ascending": False,
+            "x_axis_sort_asc": True, "x_axis_sort_series": "name", "x_axis_sort_series_ascending": True}
+    if series_limit:
+        form.update({"limit": series_limit, "timeseries_limit_metric": metric, "order_desc": True})
+    x_col = {"columnType": "BASE_AXIS", "sqlExpression": x, "label": x_label or x, "expressionType": "SQL"}
+    q = _gquery(adhoc, [x_col] + groupby, [metric], series_limit=series_limit,
+                series_metric=metric if series_limit else None)
+    if series_limit:
+        q["series_columns"] = groupby
+    return form, [q]
+
+
+def chart_company_bar(metric: str, x: str, adhoc: list[dict], y_fmt: str = ".2f") -> tuple[dict, list[dict]]:
+    form = {"viz_type": "echarts_timeseries_bar", "x_axis": x, "metrics": [metric], "groupby": [],
+            "adhoc_filters": adhoc, "row_limit": 1000, "show_legend": False, "y_axis_format": y_fmt,
+            "rich_tooltip": True, "orientation": "horizontal", "x_axis_sort": metric, "x_axis_sort_asc": False,
+            "truncateYAxis": False, "y_axis_bounds": [None, None], "show_value": True}
+    x_col = {"columnType": "BASE_AXIS", "sqlExpression": x, "label": x, "expressionType": "SQL"}
+    return form, [_gquery(adhoc, [x_col], [metric], orderby=[[metric, False]], row_limit=1000)]
+
+
+def chart_company_scatter(adhoc: list[dict]) -> tuple[dict, list[dict]]:
+    form = {"viz_type": "bubble_v2", "entity": "company_name", "series": "sic_division", "x": "total_assets_bn",
+            "y": "roa_pct", "size": "revenue_bn", "adhoc_filters": adhoc, "row_limit": 500, "max_bubble_size": "40",
+            "limit": 500, "order_desc": True, "x_axis_title": "Total assets ($bn)", "y_axis_title": "ROA %",
+            "xAxisFormat": ",.0f", "yAxisFormat": ".1f", "logXAxis": True, "truncateXAxis": True,
+            "truncateYAxis": True, "opacity": 0.6, "show_legend": True, "legendType": "scroll",
+            "legendOrientation": "top"}
+    q = _gquery(adhoc, ["company_name", "sic_division"], ["total_assets_bn", "roa_pct", "revenue_bn"],
+                orderby=[["revenue_bn", False]], row_limit=500, series_limit=500)
+    return form, [q]
+
+
+def chart_company_table(adhoc: list[dict]) -> tuple[dict, list[dict]]:
+    groupby = ["company_name", "primary_ticker", "sic_division"]
+    metrics = ["revenue_bn", "net_income_bn", "net_margin_pct", "roa_pct", "restated_facts"]
+    form = {"viz_type": "table", "query_mode": "aggregate", "groupby": groupby, "metrics": metrics,
+            "all_columns": [], "adhoc_filters": adhoc, "row_limit": 100, "order_desc": True,
+            "table_timestamp_format": "smart_date", "include_search": True, "page_length": 0,
+            "show_cell_bars": True, "color_pn": False, "allow_render_html": False, "percent_metrics": [],
+            "server_pagination": False, "timeseries_limit_metric": "revenue_bn"}
+    return form, [_gquery(adhoc, groupby, metrics, orderby=[["revenue_bn", False]], row_limit=100)]
+
+
+COMPANY_DESCRIPTION_MD = """## Company Financials Explorer
+
+US-listed company fundamentals from SEC EDGAR XBRL filings (10-K annual figures), fiscal years from 2009. Figures
+are the **latest known version**: where a later filing restated a number, the restated value replaces the first
+filed one (the full history of versions is kept in `marts.fct_financial_fact`, queryable as of any date).
+
+**Units.** Money is USD billions; ratios are percent computed from sums over the selected companies
+(net margin = sum of net income / sum of revenue, not an average of company margins). **Fiscal year** is the
+calendar year of the period end minus 45 days, so a year ending 31 January belongs to the year before.
+
+**Coverage.** Only the curated concepts of the dbt seed `sec_core_concepts` are loaded (revenue, net income,
+operating income, operating cash flow, diluted EPS, assets, liabilities, equity). Companies that tag revenue
+with a concept outside the list show no revenue. Foreign private issuers filing on IFRS are not included.
+
+**Plausibility.** Filers sometimes tag figures with the wrong scale. Every chart on company data keeps only rows
+with `is_plausible` true; 78 of 115,156 company-years are excluded (net income over 1e9 and over twice the larger of
+revenue and assets, assets over 1e13, or revenue over 2e12). Values are never altered; `dq_flags` says why. The
+scatter additionally shows only companies with at least USD 1 bn of assets, on a log axis.
+
+**Controls.** The company filters (name, ticker), SIC division and fiscal-year range apply to every chart on
+company data. The scatter and the top-companies table show each company's latest fiscal year; the restatement
+charts are industry-wide: the share of facts first filed in a year that a later filing changed (recent years have
+had little time to be restated)."""
+
+
+def build_company_layout(chart_ids: dict[str, int], names: dict[str, str]) -> dict:
+    rows = [
+        [("md", 12, 26)],
+        [("kpi_companies", 4, 18), ("kpi_restated", 4, 18), ("kpi_revenue", 4, 18)],
+        [("revenue_ts", 6, 45), ("income_ts", 6, 45)],
+        [("margin_div", 6, 45), ("scatter", 6, 45)],
+        [("restated_ts", 6, 40), ("restated_stmt", 6, 40)],
+        [("top_table", 12, 50)],
+    ]
+    layout: dict = {
+        "DASHBOARD_VERSION_KEY": "v2",
+        "ROOT_ID": {"type": "ROOT", "id": "ROOT_ID", "children": ["GRID_ID"]},
+        "GRID_ID": {"type": "GRID", "id": "GRID_ID", "children": [], "parents": ["ROOT_ID"]},
+        "HEADER_ID": {"id": "HEADER_ID", "type": "HEADER", "meta": {"text": COMPANY_DASHBOARD_TITLE}},
+    }
+    for i, row in enumerate(rows, start=1):
+        row_id = f"ROW-{i}"
+        layout["GRID_ID"]["children"].append(row_id)
+        layout[row_id] = {"type": "ROW", "id": row_id, "children": [], "parents": ["ROOT_ID", "GRID_ID"],
+                          "meta": {"background": "BACKGROUND_TRANSPARENT"}}
+        for key, width, height in row:
+            if key == "md":
+                comp_id = "MARKDOWN-company-description"
+                layout[comp_id] = {"type": "MARKDOWN", "id": comp_id, "children": [],
+                                   "parents": ["ROOT_ID", "GRID_ID", row_id],
+                                   "meta": {"width": width, "height": height, "code": COMPANY_DESCRIPTION_MD}}
+            else:
+                comp_id = f"CHART-{key}"
+                layout[comp_id] = {"type": "CHART", "id": comp_id, "children": [],
+                                   "parents": ["ROOT_ID", "GRID_ID", row_id],
+                                   "meta": {"width": width, "height": height, "chartId": chart_ids[key],
+                                            "sliceName": names[key]}}
+            layout[row_id]["children"].append(comp_id)
+    return layout
+
+
+def company_native_filters(ds_id: int, chart_ids: dict[str, int]) -> list[dict]:
+    restatement = ["restated_ts", "restated_stmt", "kpi_restated"]
+    scope = {"rootPath": ["ROOT_ID"], "excluded": [chart_ids[k] for k in restatement]}
+    select_controls = {"multiSelect": True, "enableEmptyFilter": False, "defaultToFirstItem": False,
+                       "inverseSelection": False, "searchAllOptions": True, "sortAscending": True}
+    base = {"cascadeParentIds": [], "type": "NATIVE_FILTER", "description": "", "scope": scope,
+            "defaultDataMask": {"extraFormData": {}, "filterState": {}, "ownState": {}}}
+    target = lambda col: [{"datasetId": ds_id, "column": {"name": col}}]  # noqa: E731
+    return [
+        {**base, "id": "NATIVE_FILTER-company", "name": "Company", "filterType": "filter_select",
+         "targets": target("company_name"), "controlValues": select_controls},
+        {**base, "id": "NATIVE_FILTER-ticker", "name": "Ticker", "filterType": "filter_select",
+         "targets": target("primary_ticker"), "controlValues": select_controls},
+        {**base, "id": "NATIVE_FILTER-division", "name": "SIC division", "filterType": "filter_select",
+         "targets": target("sic_division"), "controlValues": select_controls},
+        {**base, "id": "NATIVE_FILTER-fiscal-year", "name": "Fiscal year", "filterType": "filter_range",
+         "targets": target("fiscal_year"), "controlValues": {"enableEmptyFilter": False, "inverseSelection": False}},
+    ]
+
+
+def provision_company_dashboard(api: Api, ds_ids: dict[str, int]) -> tuple[int, dict[str, int]]:
+    existing = api.find("dashboard", "slug", COMPANY_DASHBOARD_SLUG)
+    if existing:
+        dash_id = existing["id"]
+    else:
+        dash_id = api.call("POST", "dashboard/", json={"dashboard_title": COMPANY_DASHBOARD_TITLE,
+                                                       "slug": COMPANY_DASHBOARD_SLUG, "published": True})["id"]
+    co, rs = ds_ids["agg_company_annual"], ds_ids["agg_sec_restatement_year"]
+    plaus = [plausible_filter()]
+    latest = [company_filter(), plausible_filter()]
+    big = latest + [{"expressionType": "SIMPLE", "clause": "WHERE", "subject": "total_assets", "operator": ">=",
+                     "comparator": 1000000000}]
+    annual = [{"expressionType": "SIMPLE", "clause": "WHERE", "subject": "period_kind", "operator": "==",
+               "comparator": "annual"}]
+    specs = {
+        "kpi_companies": ("Companies, latest fiscal year", co,
+                          chart_company_kpi("companies", "Companies with a recent annual report (plausible figures only)", latest, ",d")),
+        "kpi_restated": ("Annual facts later restated %", rs,
+                         chart_company_kpi("restated_share_pct", "Of annual facts first filed since 2009", annual,
+                                           ".2f")),
+        "kpi_revenue": ("Revenue ($bn), latest fiscal year", co,
+                        chart_company_kpi("revenue_bn", "Sum over companies, USD bn (plausible figures only)", latest, ",.0f")),
+        "revenue_ts": ("Revenue by fiscal year ($bn)", co,
+                       chart_company_line("revenue_bn", ["company_name"], "fiscal_year", adhoc=plaus, series_limit=10)),
+        "income_ts": ("Net income by fiscal year ($bn)", co,
+                      chart_company_line("net_income_bn", ["company_name"], "fiscal_year", adhoc=plaus, series_limit=10)),
+        "margin_div": ("Net margin % by SIC division, latest fiscal year", co,
+                       chart_company_bar("net_margin_pct", "sic_division", latest)),
+        "scatter": ("Assets vs ROA, latest fiscal year", co, chart_company_scatter(big)),
+        "restated_ts": ("Share of facts later restated, by filing year", rs,
+                        chart_company_line("restated_share_pct", ["period_kind"], "first_filed_year", y_fmt=".2f",
+                                           x_label="first_filed_year")),
+        "restated_stmt": ("Facts later restated by statement, by filing year", rs,
+                          chart_company_line("restated_facts", ["statement"], "first_filed_year",
+                                             viz="echarts_area", y_fmt=",d")),
+        "top_table": ("Top companies by revenue, latest fiscal year", co, chart_company_table(latest)),
+    }
+    chart_ids: dict[str, int] = {}
+    names: dict[str, str] = {}
+    for key, (name, ds_id, built) in specs.items():
+        chart_ids[key] = upsert_chart(api, name, ds_id, built, dash_id)
+        names[key] = name
+    metadata = {
+        "native_filter_configuration": company_native_filters(co, chart_ids),
+        "refresh_frequency": 0, "color_scheme": "", "label_colors": {}, "shared_label_colors": [],
+        "map_label_colors": {}, "color_scheme_domain": [], "expanded_slices": {}, "timed_refresh_immune_slices": [],
+        "default_filters": "{}", "chart_configuration": {},
+    }
+    api.call("PUT", f"dashboard/{dash_id}", json={
+        "dashboard_title": COMPANY_DASHBOARD_TITLE, "slug": COMPANY_DASHBOARD_SLUG, "published": True,
+        "position_json": json.dumps(build_company_layout(chart_ids, names)),
+        "json_metadata": json.dumps(metadata),
+    })
+    return dash_id, chart_ids
+
+
 def provision_database(api: Api) -> int:
     body = {
         "database_name": DB_NAME,
@@ -167,27 +421,30 @@ def provision_dataset(api: Api, db_id: int, table: str, spec: dict, docs: dict) 
     columns = []
     for c in current["columns"]:
         item = {"id": c["id"], "column_name": c["column_name"], "type": c.get("type"),
-                "is_dttm": c["column_name"] == spec["dttm"] or c.get("is_dttm", False),
+                "is_dttm": c["column_name"] == spec.get("dttm") or c.get("is_dttm", False),
                 "filterable": True, "groupby": True, "expression": c.get("expression") or ""}
         if c["column_name"] in col_docs:
             item["description"] = col_docs[c["column_name"]]
         columns.append(item)
+    certification = spec.get("certification", CERTIFICATION)
     by_name = {m["metric_name"]: m["id"] for m in current["metrics"]}
     metrics = []
     for name, verbose, expression, fmt, description in spec["metrics"]:
         item = {"metric_name": name, "verbose_name": verbose, "expression": expression, "d3format": fmt,
                 "description": description,
-                "extra": json.dumps({"certification": CERTIFICATION})}
+                "extra": json.dumps({"certification": certification})}
         if name in by_name:
             item["id"] = by_name[name]
         metrics.append(item)
-    api.call("PUT", f"dataset/{ds_id}", json={
+    body = {
         "description": docs.get(table, {}).get("description", ""),
-        "main_dttm_col": spec["dttm"],
-        "extra": json.dumps({"certification": CERTIFICATION}),
+        "extra": json.dumps({"certification": certification}),
         "columns": columns,
         "metrics": metrics,
-    })
+    }
+    if spec.get("dttm"):
+        body["main_dttm_col"] = spec["dttm"]
+    api.call("PUT", f"dataset/{ds_id}", json=body)
     return ds_id
 
 
@@ -453,6 +710,10 @@ def main() -> int:
     dash_id, chart_ids = provision_dashboard(api, ds_ids)
     print(json.dumps({"database": db_id, "datasets": ds_ids, "dashboard": dash_id, "charts": chart_ids}))
     print(f"dashboard: {BASE}/superset/dashboard/{DASHBOARD_SLUG}/")
+    company_ds = {t: provision_dataset(api, db_id, t, spec, docs) for t, spec in COMPANY_DATASETS.items()}
+    company_dash, company_charts = provision_company_dashboard(api, company_ds)
+    print(json.dumps({"datasets": company_ds, "dashboard": company_dash, "charts": company_charts}))
+    print(f"dashboard: {BASE}/superset/dashboard/{COMPANY_DASHBOARD_SLUG}/")
     return 0
 
 

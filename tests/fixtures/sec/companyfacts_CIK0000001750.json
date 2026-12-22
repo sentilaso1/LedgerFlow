@@ -1,0 +1,46 @@
+{
+  "cik": 1750,
+  "entityName": "AAR CORP",
+  "facts": {
+    "us-gaap": {
+      "RevenueFromContractWithCustomerIncludingAssessedTax": {
+        "label": "Revenue from Contract with Customer, Including Assessed Tax",
+        "description": "Amount, including tax collected from customer, of revenue from satisfaction of performance obligation by transferring promised good or service to customer.",
+        "units": {
+          "USD": [
+            {
+              "start": "2023-06-01",
+              "end": "2024-05-31",
+              "val": 2318900000,
+              "accn": "0001104659-24-080890",
+              "fy": 2024,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2024-07-19",
+              "frame": "CY2024"
+            }
+          ]
+        }
+      },
+      "NetIncomeLoss": {
+        "label": "Net Income (Loss) Attributable to Parent",
+        "description": "The portion of profit or loss for the period, net of income taxes, which is attributable to the parent.",
+        "units": {
+          "USD": [
+            {
+              "start": "2023-06-01",
+              "end": "2024-05-31",
+              "val": 46300000,
+              "accn": "0001104659-24-080890",
+              "fy": 2024,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2024-07-19",
+              "frame": "CY2024"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

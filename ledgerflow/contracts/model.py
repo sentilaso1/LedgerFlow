@@ -150,6 +150,9 @@ class Contract:
     freshness_sla_hours: int
     # Bronze strings that mean "no value" besides the empty string (Fiscal Data writes the text "null").
     null_tokens: tuple[str, ...] = ()
+    # Primary key columns that may be NULL (compared as equal when deduplicating), for example the start
+    # of an instant period. Every other primary key column must be non-nullable.
+    nullable_key: tuple[str, ...] = ()
 
     def validate(self) -> list[str]:
         """Return a list of problems; empty when the contract is valid."""
@@ -164,8 +167,12 @@ class Contract:
             col = by_name.get(key)
             if col is None:
                 problems.append(f"primary key column does not exist: {key}")
-            elif col.nullable:
+            elif col.nullable and key not in self.nullable_key:
                 problems.append(f"primary key column must not be nullable: {key}")
+
+        problems.extend(
+            f"nullable_key column is not in the primary key: {k}" for k in self.nullable_key if k not in self.primary_key
+        )
 
         seen_rules: set[str] = set()
         for rule in self.rules:
