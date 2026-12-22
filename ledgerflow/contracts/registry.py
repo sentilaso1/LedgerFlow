@@ -315,8 +315,303 @@ FDIC_FAILURES = Contract(
     freshness_sla_hours=24 * 100,
 )
 
+# ------------------------------------------------- Treasury, rates and FX (phase 4)
+
+_USD_M = "decimal(20,0)"
+_UNIT_M = "USD millions"
+_FISCAL_API = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service"
+_FISCAL_ACCESS = (
+    "Public Fiscal Data REST API, paginated JSON, no API key required. Every value is a string and a "
+    "missing value is the text null."
+)
+_FISCAL_LICENSE = "US government work, public domain."
+_NULL_TOKENS = ("null",)
+_DTS_FRESH = 24 * 4  # published each business day; four days covers a long weekend
+
+
+def _fiscal(endpoint: str) -> Source:
+    return Source("US Treasury Fiscal Data", f"{_FISCAL_API}/{endpoint}", _FISCAL_ACCESS, _FISCAL_LICENSE)
+
+
+def _iso_date(rule_id: str, column: str, what: str) -> Rule:
+    return Rule(rule_id, f"{what} must be formatted YYYY-MM-DD and be a real date.", column, "date_format",
+                {"format": "%Y-%m-%d"})
+
+
+_DTS_NOTE = (
+    "The Daily Treasury Statement changed layout on 2022-04-18: before it the cash account is the "
+    "Federal Reserve Account (a Treasury General Account row appears from 2021-10-01 in the balance table), "
+    "from it the balance table lists opening balance, total deposits, total withdrawals and closing balance "
+    "in OPEN_TODAY_BAL. "
+)
+
+_DTS_CASH_COLUMNS = (
+    Column("record_date", "date", False, "Business day the statement describes."),
+    Column("src_line_nbr", "int", False, "Line number of the row within the day's balance table."),
+    Column("account_type", "string", False, "Account or balance line (for example Federal Reserve Account)."),
+    Column("close_today_bal", _USD_M, True, "Closing balance of the day (pre-2022-04-18 layout).", unit=_UNIT_M),
+    Column("open_today_bal", _USD_M, True, "Opening balance of the day, or the line's amount in the 2022-04-18 layout.", unit=_UNIT_M),
+    Column("open_month_bal", _USD_M, True, "Balance at the start of the month, or the line's month-to-date amount.", unit=_UNIT_M),
+    Column("open_fiscal_year_bal", _USD_M, True, "Balance at the start of the fiscal year, or the line's fiscal-year-to-date amount.", unit=_UNIT_M),
+)
+
+TREASURY_DTS_OPERATING_CASH = Contract(
+    name="treasury_dts_operating_cash",
+    domain="treasury",
+    description=(
+        "Daily Treasury Statement table I, operating cash balance of the US Treasury, one row per balance "
+        "line per business day since 2005-10-03. Amounts are USD millions. " + _DTS_NOTE
+    ),
+    source=_fiscal("v1/accounting/dts/operating_cash_balance"),
+    grain="One balance line (SRC_LINE_NBR) per business day (RECORD_DATE).",
+    primary_key=("record_date", "src_line_nbr"),
+    columns=_DTS_CASH_COLUMNS,
+    rules=_casts(_DTS_CASH_COLUMNS)
+    + (
+        _iso_date("record_date_format", "record_date", "Record date"),
+        Rule("record_date_not_null", "Record date must be present.", "record_date", "not_null"),
+        Rule("src_line_nbr_not_null", "Line number must be present.", "src_line_nbr", "not_null"),
+        Rule("account_type_not_null", "Account type must be present.", "account_type", "not_null"),
+    ),
+    invariants=(
+        Invariant(
+            "cash_ledger",
+            "For every business day, opening balance plus deposits minus withdrawals equals closing balance.",
+            "SELECT * FROM marts.fct_treasury_cash_daily WHERE opening + deposits - withdrawals <> closing",
+        ),
+        Invariant(
+            "cash_continuity",
+            "The opening balance of a business day equals the closing balance of the previous business day.",
+            "SELECT * FROM marts.fct_treasury_cash_daily WHERE opening <> prev_closing",
+        ),
+        _reconciliation("dts_operating_cash"),
+    ),
+    owner="data-platform",
+    freshness_sla_hours=_DTS_FRESH,
+    null_tokens=_NULL_TOKENS,
+)
+
+_DTS_FLOW_COLUMNS = (
+    Column("record_date", "date", False, "Business day the statement describes."),
+    Column("src_line_nbr", "int", False, "Line number of the row within the day's table."),
+    Column("account_type", "string", False, "Account the transaction belongs to (Federal Reserve Account or TGA)."),
+    Column("transaction_type", "string", True, "Deposits or Withdrawals."),
+    Column("transaction_catg", "string", True, "Transaction category (for example Public Debt Cash Issues)."),
+    Column("transaction_catg_desc", "string", True, "Detail of the category (for example the agency under Other Withdrawals)."),
+    Column("transaction_today_amt", _USD_M, True, "Amount for the day.", unit=_UNIT_M),
+    Column("transaction_mtd_amt", _USD_M, True, "Amount month to date, including the day.", unit=_UNIT_M),
+    Column("transaction_fytd_amt", _USD_M, True, "Amount fiscal year to date, including the day.", unit=_UNIT_M),
+)
+
+TREASURY_DTS_FLOWS = Contract(
+    name="treasury_dts_flows",
+    domain="treasury",
+    description=(
+        "Daily Treasury Statement table II, deposits and withdrawals of operating cash, one row per "
+        "transaction category per business day since 2005-10-03. Amounts are USD millions and withdrawals "
+        "are positive numbers. " + _DTS_NOTE
+    ),
+    source=_fiscal("v1/accounting/dts/deposits_withdrawals_operating_cash"),
+    grain="One transaction category row (SRC_LINE_NBR) per business day (RECORD_DATE).",
+    primary_key=("record_date", "src_line_nbr"),
+    columns=_DTS_FLOW_COLUMNS,
+    rules=_casts(_DTS_FLOW_COLUMNS)
+    + (
+        _iso_date("record_date_format", "record_date", "Record date"),
+        Rule("record_date_not_null", "Record date must be present.", "record_date", "not_null"),
+        Rule("src_line_nbr_not_null", "Line number must be present.", "src_line_nbr", "not_null"),
+        Rule("account_type_not_null", "Account type must be present.", "account_type", "not_null"),
+    ),
+    invariants=(
+        Invariant(
+            "month_to_date",
+            "For each transaction category and month, the sum of the daily amounts equals the month-to-date "
+            "amount reported on the last business day of the month.",
+            "SELECT * FROM silver.treasury_dts_flows",
+        ),
+        _reconciliation("dts_deposits_withdrawals"),
+    ),
+    owner="data-platform",
+    freshness_sla_hours=_DTS_FRESH,
+    null_tokens=_NULL_TOKENS,
+)
+
+_DTS_DEBT_COLUMNS = (
+    Column("record_date", "date", False, "Business day the statement describes."),
+    Column("src_line_nbr", "int", False, "Line number of the row within the day's table."),
+    Column("debt_catg", "string", False, "Debt category (for example Debt Held by the Public)."),
+    Column("debt_catg_desc", "string", True, "Detail of the debt category."),
+    Column("close_today_bal", _USD_M, True, "Closing balance of the day.", unit=_UNIT_M),
+    Column("open_today_bal", _USD_M, True, "Opening balance of the day.", unit=_UNIT_M),
+    Column("open_month_bal", _USD_M, True, "Balance at the start of the month.", unit=_UNIT_M),
+    Column("open_fiscal_year_bal", _USD_M, True, "Balance at the start of the fiscal year.", unit=_UNIT_M),
+)
+
+TREASURY_DTS_DEBT = Contract(
+    name="treasury_dts_debt",
+    domain="treasury",
+    description=(
+        "Daily Treasury Statement table III-C, debt subject to the statutory limit, one row per debt "
+        "category per business day since 2005-10-03. Amounts are USD millions."
+    ),
+    source=_fiscal("v1/accounting/dts/debt_subject_to_limit"),
+    grain="One debt category row (SRC_LINE_NBR) per business day (RECORD_DATE).",
+    primary_key=("record_date", "src_line_nbr"),
+    columns=_DTS_DEBT_COLUMNS,
+    rules=_casts(_DTS_DEBT_COLUMNS)
+    + (
+        _iso_date("record_date_format", "record_date", "Record date"),
+        Rule("record_date_not_null", "Record date must be present.", "record_date", "not_null"),
+        Rule("src_line_nbr_not_null", "Line number must be present.", "src_line_nbr", "not_null"),
+        Rule("debt_catg_not_null", "Debt category must be present.", "debt_catg", "not_null"),
+    ),
+    invariants=(
+        Invariant(
+            "debt_matches_debt_to_the_penny",
+            "DTS debt held by the public and intragovernmental holdings (USD millions) equal Debt to the "
+            "Penny for the same date, rounded to millions (tolerance 1).",
+            "SELECT * FROM silver.treasury_dts_debt d JOIN silver.treasury_debt_to_penny p USING (record_date)",
+        ),
+        _reconciliation("dts_debt_subject_to_limit"),
+    ),
+    owner="data-platform",
+    freshness_sla_hours=_DTS_FRESH,
+    null_tokens=_NULL_TOKENS,
+)
+
+_PENNY_COLUMNS = (
+    Column("record_date", "date", False, "Calendar day of the debt figures."),
+    Column("debt_held_public_amt", "decimal(20,2)", True, "Debt held by the public.", unit="USD"),
+    Column("intragov_hold_amt", "decimal(20,2)", True, "Intragovernmental holdings.", unit="USD"),
+    Column("tot_pub_debt_out_amt", "decimal(20,2)", True, "Total public debt outstanding.", unit="USD"),
+)
+
+TREASURY_DEBT_TO_PENNY = Contract(
+    name="treasury_debt_to_penny",
+    domain="treasury",
+    description=(
+        "Debt to the Penny: total US public debt outstanding, one row per day since 1993-04-01. Amounts "
+        "are USD with cents."
+    ),
+    source=_fiscal("v2/accounting/od/debt_to_penny"),
+    grain="One row per calendar day (RECORD_DATE).",
+    primary_key=("record_date",),
+    columns=_PENNY_COLUMNS,
+    rules=_casts(_PENNY_COLUMNS)
+    + (
+        _iso_date("record_date_format", "record_date", "Record date"),
+        Rule("record_date_not_null", "Record date must be present.", "record_date", "not_null"),
+        Rule("tot_pub_debt_out_amt_not_null", "Total public debt outstanding must be present.",
+             "tot_pub_debt_out_amt", "not_null"),
+    ),
+    invariants=(_reconciliation("debt_to_penny"),),
+    owner="data-platform",
+    freshness_sla_hours=_DTS_FRESH,
+    null_tokens=_NULL_TOKENS,
+)
+
+_YIELD_COLUMNS = (
+    Column("curve_date", "date", False, "Trading day of the par yield curve.", source="date"),
+    Column("tenor", "string", False, "Maturity label, for example 3 Mo or 10 Yr.", source="tenor"),
+    Column("tenor_months", "decimal(4,1)", False, "Maturity in months (1.5 for the 6 week bill).", source="tenor_months"),
+    Column("yield_pct", "decimal(6,2)", False, "Par yield in percent per year.", unit="percent", source="yield_pct"),
+)
+
+TREASURY_YIELD_CURVE = Contract(
+    name="treasury_yield_curve",
+    domain="rates",
+    description=(
+        "US Treasury daily par yield curve, one row per trading day and maturity since 1990-01-02 "
+        "(unpivoted from the published wide table; maturities that were not published on a day, blank or "
+        "N/A, produce no row). Yields are percent per year."
+    ),
+    source=Source(
+        "US Department of the Treasury",
+        "https://home.treasury.gov/resource-center/data-chart-center/interest-rates",
+        "Public CSV download, one file per calendar year, no API key required.",
+        "US government work, public domain.",
+    ),
+    grain="One yield (YIELD_PCT) per trading day (DATE) and maturity (TENOR).",
+    primary_key=("curve_date", "tenor"),
+    columns=_YIELD_COLUMNS,
+    rules=_casts(_YIELD_COLUMNS)
+    + (
+        Rule("curve_date_format", "Curve date must be MM/DD/YYYY and a real date.", "curve_date", "date_format",
+             {"format": "%m/%d/%Y"}),
+        Rule("curve_date_not_null", "Curve date must be present.", "curve_date", "not_null"),
+        Rule("tenor_not_null", "Tenor must be present.", "tenor", "not_null"),
+        Rule("tenor_months_not_null", "Tenor in months must be present.", "tenor_months", "not_null"),
+        Rule("yield_pct_not_null", "Yield must be present.", "yield_pct", "not_null"),
+        Rule("yield_pct_range", "Yield must be between -5 and 25 percent.", "yield_pct", "range",
+             {"min": -5, "max": 25}),
+    ),
+    invariants=(
+        Invariant(
+            "row_count_reconciliation",
+            "For every ingested yield curve year, parsed source rows equal bronze rows, and every bronze row "
+            "is represented by silver or quarantine rows (rows with no published maturity are counted apart).",
+            "SELECT * FROM bronze.ingest_manifest WHERE dataset = 'yield_curve' AND expected_rows <> bronze_rows",
+        ),
+    ),
+    owner="data-platform",
+    freshness_sla_hours=_DTS_FRESH,
+)
+
+_FX_COLUMNS = (
+    Column("rate_date", "date", False, "Reference rate day.", source="TIME_PERIOD"),
+    Column("currency", "string", False, "ISO 4217 currency quoted against the euro.", source="CURRENCY"),
+    Column("rate_per_eur", "decimal(18,6)", False, "Units of CURRENCY per 1 EUR.", unit="CURRENCY per EUR",
+           source="OBS_VALUE"),
+)
+
+ECB_FX_DAILY = Contract(
+    name="ecb_fx_daily",
+    domain="fx",
+    description=(
+        "ECB euro foreign exchange reference rates, one row per currency per TARGET business day since "
+        "1999-01-04. Rates are units of the currency per 1 EUR."
+    ),
+    source=Source(
+        "European Central Bank",
+        "https://data-api.ecb.europa.eu/service/data/EXR",
+        "Public SDMX REST API (CSV), no API key required.",
+        "ECB statistical data, reuse permitted with source acknowledgement.",
+    ),
+    grain="One rate per currency (CURRENCY) per day (TIME_PERIOD).",
+    primary_key=("rate_date", "currency"),
+    columns=_FX_COLUMNS,
+    rules=_casts(_FX_COLUMNS)
+    + (
+        Rule("rate_date_format", "Rate date must be formatted YYYY-MM-DD and be a real date.", "rate_date",
+             "date_format", {"format": "%Y-%m-%d"}),
+        Rule("rate_date_not_null", "Rate date must be present.", "rate_date", "not_null"),
+        Rule("currency_not_null", "Currency must be present.", "currency", "not_null"),
+        Rule("rate_per_eur_not_null",
+             "Rate must be present. The ECB lists some currency-days with an empty OBS_VALUE (no observation); "
+             "they are quarantined, not silently dropped (2,417 rows on 2026-12-22, dated 1999-12-31 to 2012-05-01).",
+             "rate_per_eur", "not_null"),
+        Rule("rate_per_eur_positive", "Rate must be greater than zero.", "rate_per_eur", "expression",
+             {"sql": "rate_per_eur > 0"}),
+    ),
+    invariants=(_reconciliation("fx_daily"),),
+    owner="data-platform",
+    freshness_sla_hours=_DTS_FRESH,
+)
+
 CONTRACTS: dict[str, Contract] = {
-    c.name: c for c in (FDIC_FINANCIALS, FDIC_INSTITUTIONS, FDIC_HISTORY, FDIC_FAILURES)
+    c.name: c
+    for c in (
+        FDIC_FINANCIALS,
+        FDIC_INSTITUTIONS,
+        FDIC_HISTORY,
+        FDIC_FAILURES,
+        TREASURY_DTS_OPERATING_CASH,
+        TREASURY_DTS_FLOWS,
+        TREASURY_DTS_DEBT,
+        TREASURY_DEBT_TO_PENNY,
+        TREASURY_YIELD_CURVE,
+        ECB_FX_DAILY,
+    )
 }
 
 

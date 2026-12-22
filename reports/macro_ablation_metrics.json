@@ -1,0 +1,162 @@
+{
+  "baseline_reproduction_abs_diff": {
+    "oot": {
+      "pr_auc": 0.02949410739564748,
+      "roc_auc": 0.004644027391017658
+    },
+    "test": {
+      "pr_auc": 0.002033122402502918,
+      "roc_auc": 0.00045941331847054734
+    }
+  },
+  "bootstrap_by_bank": {
+    "oot": {
+      "pr_auc_delta_ci95": [
+        -0.008715722026176395,
+        0.057065854689678834
+      ],
+      "resamples": 200,
+      "roc_auc_delta_ci95": [
+        -0.03461468574837999,
+        0.00861574939153403
+      ]
+    },
+    "test": {
+      "pr_auc_delta_ci95": [
+        -0.027849768156410177,
+        0.00018868722826813737
+      ],
+      "resamples": 200,
+      "roc_auc_delta_ci95": [
+        -0.005765181758457999,
+        -0.002640775081056331
+      ]
+    }
+  },
+  "delta": {
+    "oot": {
+      "pr_auc": 0.019080359569218358,
+      "roc_auc": -0.009091511200534752
+    },
+    "test": {
+      "pr_auc": -0.013965518050975234,
+      "roc_auc": -0.003885588668987916
+    }
+  },
+  "delta_by_seed": {
+    "0": {
+      "oot": {
+        "pr_auc": 0.019080359569218358,
+        "roc_auc": -0.009091511200534752
+      },
+      "test": {
+        "pr_auc": -0.013965518050975234,
+        "roc_auc": -0.003885588668987916
+      }
+    },
+    "1": {
+      "oot": {
+        "pr_auc": 0.00843884512353868,
+        "roc_auc": 0.006016587663251527
+      },
+      "test": {
+        "pr_auc": -0.024614686662802643,
+        "roc_auc": -0.003518575262749679
+      }
+    },
+    "2": {
+      "oot": {
+        "pr_auc": 0.04677314320323925,
+        "roc_auc": 0.005289784662462216
+      },
+      "test": {
+        "pr_auc": 0.005998648437694876,
+        "roc_auc": -0.0035104601626501086
+      }
+    }
+  },
+  "features": {
+    "baseline": [
+      "log10_asset",
+      "asset_growth_1y_pct",
+      "equity_to_assets_pct",
+      "rbc1aaj",
+      "rbcrwaj",
+      "noncurrent_assets_to_assets_pct",
+      "noncurrent_loans_to_loans_pct",
+      "ntlnlsr",
+      "ore_to_assets_pct",
+      "p3asset_to_assets_pct",
+      "roa",
+      "roe",
+      "nimy",
+      "efficiency_ratio_pct",
+      "roa_change_1y",
+      "net_loans_to_deposits_pct",
+      "coredep_to_assets_pct",
+      "uninsured_deposits_pct",
+      "securities_to_assets_pct",
+      "cash_to_assets_pct",
+      "has_balance_gap",
+      "bkclass"
+    ],
+    "macro_added": [
+      "y_10y",
+      "slope_10y_3m_pp",
+      "curve_inverted_10y_3m",
+      "debt_total_growth_1y_pct",
+      "usd_per_eur"
+    ]
+  },
+  "macro_coverage_pct": {
+    "oot": {
+      "curve_inverted_10y_3m": 100.0,
+      "debt_total_growth_1y_pct": 100.0,
+      "slope_10y_3m_pp": 100.0,
+      "usd_per_eur": 100.0,
+      "y_10y": 100.0
+    },
+    "test": {
+      "curve_inverted_10y_3m": 100.0,
+      "debt_total_growth_1y_pct": 100.0,
+      "slope_10y_3m_pp": 100.0,
+      "usd_per_eur": 100.0,
+      "y_10y": 100.0
+    },
+    "train": {
+      "curve_inverted_10y_3m": 65.0,
+      "debt_total_growth_1y_pct": 43.3,
+      "slope_10y_3m_pp": 65.0,
+      "usd_per_eur": 23.7,
+      "y_10y": 65.0
+    }
+  },
+  "macro_feature_permutation_auc_drop": {
+    "curve_inverted_10y_3m": 0.0,
+    "debt_total_growth_1y_pct": -5.7624036457889126e-05,
+    "slope_10y_3m_pp": -8.922838977139709e-05,
+    "usd_per_eur": 0.0,
+    "y_10y": -5.912381586684982e-06
+  },
+  "seed": 0,
+  "with_macro": {
+    "oot": {
+      "pr_auc": 0.18403102612568534,
+      "roc_auc": 0.9217659095640365
+    },
+    "test": {
+      "pr_auc": 0.40649363928086,
+      "roc_auc": 0.9636726678561618
+    }
+  },
+  "without_macro": {
+    "oot": {
+      "pr_auc": 0.16495066655646698,
+      "roc_auc": 0.9308574207645712
+    },
+    "test": {
+      "pr_auc": 0.42045915733183525,
+      "roc_auc": 0.9675582565251497
+    }
+  }
+}

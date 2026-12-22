@@ -62,6 +62,8 @@ services:
       - |
         set -e
         EP=http://objectstore:8333
+        # the master port passes the healthcheck a few seconds before the S3 gateway is up
+        for i in $$(seq 1 60); do aws --endpoint-url $$EP s3api list-buckets >/dev/null 2>&1 && break; sleep 2; done
         aws --endpoint-url $$EP s3api head-bucket --bucket $$S3_BUCKET 2>/dev/null \
           || aws --endpoint-url $$EP s3api create-bucket --bucket $$S3_BUCKET
         aws --endpoint-url $$EP s3api head-bucket --bucket $$S3_BUCKET
@@ -116,13 +118,15 @@ services:
     volumes:
       - ./trino/catalog:/etc/trino/catalog:ro
       - ./trino/config.properties:/etc/trino/config.properties:ro
+      - ./trino/jvm.config:/etc/trino/jvm.config:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8080/v1/info | grep -q '\"starting\":false'"]
       interval: 10s
       timeout: 5s
       retries: 30
       start_period: 30s
-    mem_limit: 3g
+    # 3g (heap ~2.4 GB) hit Java OutOfMemoryError with dbt, a notebook and ad hoc queries running at once.
+    mem_limit: 4g
 
   postgres:
     image: postgres:16.10-alpine

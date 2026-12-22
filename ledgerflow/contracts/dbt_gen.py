@@ -40,8 +40,11 @@ def _lit(text: str) -> str:
     return "'" + text.replace("'", "''") + "'"
 
 
-def _raw(col: Column) -> str:
-    return f"nullif(trim({_q(col.bronze_column)}), '')"
+def _raw(contract: Contract, col: Column) -> str:
+    expr = f"nullif(trim({_q(col.bronze_column)}), '')"
+    for token in contract.null_tokens:
+        expr = f"nullif({expr}, {_lit(token)})"
+    return expr
 
 
 def _date_format(contract: Contract, col: Column) -> str:
@@ -52,7 +55,7 @@ def _date_format(contract: Contract, col: Column) -> str:
 
 
 def _typed(contract: Contract, col: Column) -> str:
-    raw = _raw(col)
+    raw = _raw(contract, col)
     t = col.logical_type
     if t == "string":
         return raw
@@ -117,7 +120,7 @@ def render_macros(contract: Contract) -> str:
 
     sourced = [c for c in contract.columns if c.derived is None]
     items = [f"{_typed(contract, c)} as {_q(c.name)}" for c in sourced]
-    items += [f"{_raw(c)} as {_q(c.name + '__raw')}" for c in sourced if c.name in raw_cols]
+    items += [f"{_raw(contract, c)} as {_q(c.name + '__raw')}" for c in sourced if c.name in raw_cols]
     typed = _macro(f"contract_{n}_typed_columns", "", "    " + ",\n    ".join(items))
 
     whens = [

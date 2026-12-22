@@ -4,7 +4,7 @@ A data platform built entirely on real, public financial data: US banks (FDIC), 
 (SEC EDGAR), Treasury cash and debt, interest and exchange rates, and live crypto trades (Coinbase).
 The output is not just a pipeline but data products that data scientists and BI analysts can use directly.
 
-Status: Phases 1 and 2 done (FDIC banking slice and the first data science product, all real data). See [PLAN.md](PLAN.md) for the roadmap.
+Status: Phases 1 to 4 done: FDIC banking slice, a data science product, a BI dashboard, and Treasury and macro data. All of it is real data. See [PLAN.md](PLAN.md) for the roadmap.
 
 ## Data sources
 
@@ -128,6 +128,51 @@ Limits and the full method are in the datasheet: [docs/ds/bank_failure_features.
 docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile bi up -d --wait
 # http://localhost:8088  (SUPERSET_ADMIN_USER / SUPERSET_ADMIN_PASSWORD from .env)
 docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile bi exec superset python /provision/verify.py
+```
+
+## Phase 4 results: Treasury and macro (measured 2026-12-22)
+
+Sources loaded into bronze, all at full history:
+
+| Source | Rows | Range |
+| --- | --- | --- |
+| Daily Treasury Statement, operating cash | 16,874 | from 2005 |
+| Daily Treasury Statement, deposits and withdrawals | 494,529 | from 2005 |
+| Daily Treasury Statement, debt subject to limit | 40,551 | from 2005 |
+| Debt to the Penny | 8,458 days | from 1993 |
+| Treasury par yield curve | 9,249 days (100,440 tenor points) | from 1990 |
+| ECB reference rates | 267,031 rows | from 1999 |
+
+Load times: 7 min for Treasury and 2.4 min for ECB. Every partition passed the same completeness checks as the FDIC load (source count = landed = bronze, no duplicates). 2,417 ECB rows with an empty value went to quarantine.
+
+Invariants:
+
+- **Cash ledger:** opening + deposits − withdrawals = closing holds within rounding on 5,326 of 5,328 days. The 2 exceptions are named in the test.
+- **Continuity:** each day opens at the previous day's closing balance. There are 0 breaks in 5,327 day pairs.
+- **Month to date:** published daily totals sum to the month-to-date figure in 104 of 112 month/side pairs. In each of the other 4 months, deposits and withdrawals are off by the same amount, so the net flow is unchanged.
+- **DTS debt vs Debt to the Penny:** they agree exactly on 5,325 of 5,328 days.
+  - The 3 exceptions are documented source anomalies.
+  - This check replaces "DTS month = Monthly Treasury Statement". DTS is on a cash basis and MTS on a budget basis, so that comparison is not an identity.
+- **Row counts:** they reconcile in every partition.
+
+`ds.macro_daily` has 13,504 days, from 1990 to now.
+
+- Contents: Treasury yields, curve slope and an inversion flag, public debt and its growth, the TGA cash balance, and EUR/USD.
+- Each value is usable from the day after it is published. A test checks this point-in-time rule.
+- `ds.bank_failure_features_macro` joins these values to the bank features as of each `as_of_date`.
+
+Measured ablation in [notebooks/02_macro_ablation.ipynb](notebooks/02_macro_ablation.ipynb), gradient boosting, fixed seed:
+
+| split | ROC AUC without macro | ROC AUC with macro | bootstrap 95% CI of the change |
+| --- | --- | --- | --- |
+| test | 0.9676 | 0.9637 | −0.0058 to −0.0026 |
+| out-of-time | 0.9309 | 0.9218 | −0.0346 to +0.0086 |
+
+Macro features did not help here. They are the same for every bank on a given date, so they mostly encode timing. Datasheet: [docs/ds/macro_daily.md](docs/ds/macro_daily.md).
+
+```bash
+python -m ledgerflow.ingest treasury    # DTS, Debt to the Penny, yield curve (reruns skip unchanged years)
+python -m ledgerflow.ingest ecb
 ```
 
 ## Run phase 1

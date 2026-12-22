@@ -1,0 +1,139 @@
+version: 2
+
+models:
+  - name: fct_treasury_cash_daily
+    description: >
+      One row per Daily Treasury Statement business day since 2005-10-03, USD millions. opening + deposits -
+      withdrawals = closing up to the rounding of the whole-million source figures (ledger_gap_usd_m shows the
+      residual). Treasury changed the layout on 2022-04-18, and the two layouts are unified here. Before it,
+      opening and closing are the sums over every cash account (Federal Reserve Account, Tax and Loan Note
+      Accounts, Supplementary Financing Program, Financial Institution Account, Short-Term Cash Investments,
+      so transfers between accounts cancel) and deposits and withdrawals are the sums of every line of table II
+      (flows_basis = sum_of_lines). From it, they are the Treasury General Account figures with the published total
+      deposits and withdrawals (flows_basis = published_total). fed_account_* is the Federal Reserve Account
+      (Treasury General Account from 2021-10-01) alone.
+    meta:
+      owner: data-platform
+      consumer: macro_daily (TGA level and 30 day change) and analysts studying Treasury cash and liquidity
+      freshness: DTS is published each business day; rebuilt after each ingestion run
+    columns:
+      - name: record_date
+        description: Business day (grain).
+        data_tests: [unique, not_null]
+      - name: opening_usd_m
+        description: Opening balance, USD millions.
+        data_tests: [not_null]
+      - name: deposits_usd_m
+        description: Total deposits of the day, USD millions.
+        data_tests: [not_null]
+      - name: withdrawals_usd_m
+        description: Total withdrawals of the day, USD millions (positive number).
+        data_tests: [not_null]
+      - name: closing_usd_m
+        description: Closing balance, USD millions.
+        data_tests: [not_null]
+      - name: fed_account_opening_usd_m
+        description: Opening balance of the Federal Reserve Account / Treasury General Account alone, USD millions.
+        data_tests: [not_null]
+      - name: fed_account_closing_usd_m
+        description: Closing balance of the Federal Reserve Account / Treasury General Account alone, USD millions.
+        data_tests: [not_null]
+      - name: flows_basis
+        description: published_total (from 2022-04-18, the totals Treasury publishes) or sum_of_lines (the sum of every table II line).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['published_total', 'sum_of_lines']
+      - name: n_flow_lines
+        description: Number of table II lines (sub-totals and published totals excluded) of the day.
+      - name: n_balance_lines
+        description: Number of balance table lines of the day.
+      - name: ledger_gap_usd_m
+        description: opening + deposits - withdrawals - closing, USD millions. Rounding residual; see the ledger invariant test for the bound and the two exceptions.
+
+  - name: fct_public_debt_daily
+    description: >
+      One row per Debt to the Penny business day since 1993-04-01. USD with cents: debt held by the public,
+      intragovernmental holdings and total public debt outstanding.
+    meta:
+      owner: data-platform
+      consumer: macro_daily (debt level and growth) and analysts tracking federal debt
+      freshness: published each business day; rebuilt after each ingestion run
+    columns:
+      - name: record_date
+        description: Business day (grain).
+        data_tests: [unique, not_null]
+      - name: debt_held_public_usd
+        description: Debt held by the public, USD with cents.
+      - name: intragov_holdings_usd
+        description: Intragovernmental holdings, USD with cents.
+      - name: total_public_debt_usd
+        description: Total public debt outstanding, USD with cents.
+        data_tests: [not_null]
+
+  - name: fct_yield_curve_daily
+    description: >
+      One row per Treasury par yield curve trading day since 1990-01-02, one column per maturity (y_1m ... y_30y),
+      percent per year. NULL for maturities not published on that day (maturities were added over time).
+    meta:
+      owner: data-platform
+      consumer: macro_daily (3 month, 2 year, 10 year and 30 year yields, curve slopes) and rates analysts
+      freshness: published each business day; rebuilt after each ingestion run
+    columns:
+      - name: curve_date
+        description: Trading day (grain).
+        data_tests: [unique, not_null]
+      - name: y_1m
+        description: 1 month par yield, percent per year.
+      - name: y_1_5m
+        description: 1.5 month (6 week) par yield, percent per year.
+      - name: y_2m
+        description: 2 month par yield, percent per year.
+      - name: y_3m
+        description: 3 month par yield, percent per year.
+      - name: y_4m
+        description: 4 month par yield, percent per year.
+      - name: y_6m
+        description: 6 month par yield, percent per year.
+      - name: y_1y
+        description: 1 year par yield, percent per year.
+      - name: y_2y
+        description: 2 year par yield, percent per year.
+      - name: y_3y
+        description: 3 year par yield, percent per year.
+      - name: y_5y
+        description: 5 year par yield, percent per year.
+      - name: y_7y
+        description: 7 year par yield, percent per year.
+      - name: y_10y
+        description: 10 year par yield, percent per year.
+      - name: y_20y
+        description: 20 year par yield, percent per year.
+      - name: y_30y
+        description: 30 year par yield, percent per year.
+
+  - name: fct_fx_daily
+    description: >
+      One row per ECB reference day since 1999-01-04 with the rates of USD, JPY, GBP, CHF and CNY, in units of the
+      currency per 1 EUR, plus the JPY per USD cross rate. A rate is NULL when the ECB published no observation.
+    meta:
+      owner: data-platform
+      consumer: macro_daily (USD per EUR and its 30 day change) and analysts converting euro amounts
+      freshness: published each TARGET business day; rebuilt after each ingestion run
+    columns:
+      - name: rate_date
+        description: Reference day (grain).
+        data_tests: [unique, not_null]
+      - name: usd_per_eur
+        description: US dollars per 1 euro.
+      - name: jpy_per_eur
+        description: Japanese yen per 1 euro.
+      - name: gbp_per_eur
+        description: Pounds sterling per 1 euro.
+      - name: chf_per_eur
+        description: Swiss francs per 1 euro.
+      - name: cny_per_eur
+        description: Chinese yuan renminbi per 1 euro.
+      - name: jpy_per_usd
+        description: Cross rate jpy_per_eur / usd_per_eur, yen per US dollar, 6 decimal places.

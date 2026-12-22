@@ -15,5 +15,17 @@ sources:
       - name: fdic_institutions
       - name: fdic_history
       - name: fdic_failures
+      - name: treasury_dts_operating_cash
+        description: Daily Treasury Statement table I (operating cash balance), Fiscal Data API strings. A missing value is the text null.
+      - name: treasury_dts_deposits_withdrawals
+        description: Daily Treasury Statement table II (deposits and withdrawals of operating cash).
+      - name: treasury_dts_debt_subject_to_limit
+        description: Daily Treasury Statement table III-C (debt subject to limit).
+      - name: treasury_debt_to_penny
+        description: Debt to the Penny, one row per calendar day.
+      - name: treasury_yield_curve
+        description: Treasury par yield curve CSV, wide (one t_<n>_<unit> column per maturity), one row per trading day.
+      - name: ecb_fx_daily
+        description: ECB euro reference rates, one row per currency per day.
       - name: ingest_manifest
         description: One row per ingested (run, dataset, partition) with source and landed row counts.

@@ -1,0 +1,70 @@
+version: 2
+
+models:
+  - name: macro_daily
+    description: >
+      Point-in-time macro features, one row per calendar day (as_of_date) from 1990-01-01 to the newest source
+      date. A value observed on date d is usable from d + macro_availability_lag_days (default 1), so a row never
+      contains a value that was not yet published on its as_of_date. Each source column carries the latest usable
+      value forward over weekends, holidays and gaps, and the matching *_obs_date says which day it was observed.
+      NULL before a source starts. Datasheet: docs/ds/macro_daily.md.
+    meta:
+      owner: data-platform
+      consumer: data scientists adding macro context to bank failure models (joined as of the prediction day); read directly with PyIceberg or Trino
+      freshness: rebuilt after each ingestion run; sources publish each business day, ECB each TARGET day
+    columns:
+      - name: as_of_date
+        description: Calendar day the features are valid on (grain).
+        data_tests: [unique, not_null]
+      - name: tga_obs_date
+        description: Observation date of the cash balance used.
+      - name: tga_close_usd_bn
+        description: Closing balance of the Federal Reserve Account / Treasury General Account, USD billions (exact decimal).
+      - name: tga_change_30d_usd_bn
+        description: tga_close_usd_bn minus its value 30 days earlier (as then usable), USD billions.
+      - name: debt_obs_date
+        description: Observation date of the Debt to the Penny row used.
+      - name: debt_held_public_usd_tn
+        description: Debt held by the public, USD trillions (6 decimals).
+      - name: debt_total_usd_tn
+        description: Total public debt outstanding, USD trillions (6 decimals).
+      - name: debt_total_growth_1y_pct
+        description: 100 * (total public debt / total public debt one calendar year earlier - 1), percent. NULL before one year of history.
+      - name: yield_obs_date
+        description: Observation date of the yield curve used.
+      - name: y_3m
+        description: 3 month par yield, percent per year.
+      - name: y_2y
+        description: 2 year par yield, percent per year.
+      - name: y_10y
+        description: 10 year par yield, percent per year.
+      - name: y_30y
+        description: 30 year par yield, percent per year. NULL from 2002-02-19 to 2006-02-08, when Treasury did not publish it.
+      - name: slope_10y_2y_pp
+        description: y_10y - y_2y, percentage points.
+      - name: slope_10y_3m_pp
+        description: y_10y - y_3m, percentage points.
+      - name: curve_inverted_10y_3m
+        description: True when slope_10y_3m_pp < 0.
+      - name: fx_obs_date
+        description: Observation date of the ECB rate used.
+      - name: usd_per_eur
+        description: US dollars per 1 euro (ECB reference rate).
+      - name: eur_usd_change_30d_pct
+        description: 100 * (usd_per_eur / usd_per_eur 30 days earlier - 1), percent.
+
+  - name: bank_failure_features_macro
+    description: >
+      bank_failure_features with the macro_daily row of the same as_of_date attached (all bank_failure_features
+      columns unchanged, then the macro columns). Macro values are identical for every bank on a date, so they add
+      timing context, not bank-specific signal. Macro columns are NULL for as_of_date before 1990-01-01 and after
+      the newest macro source date.
+    meta:
+      owner: data-platform
+      consumer: data scientists comparing bank failure models with and without macro context (notebooks/02_macro_ablation.ipynb)
+      freshness: rebuilt after each ingestion run, after bank_failure_features and macro_daily
+    columns:
+      - name: cert
+        data_tests: [not_null]
+      - name: as_of_date
+        data_tests: [not_null]

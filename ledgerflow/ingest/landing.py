@@ -26,25 +26,34 @@ def partition_name(repdte: str | None) -> str:
     return f"repdte={repdte}" if repdte else "all"
 
 
-def page_key(dataset: str, partition: str, page: int) -> str:
-    return f"{LANDING_PREFIX}/{dataset}/{partition}/page={page:05d}.json.gz"
+def year_partition_name(year: int | None) -> str:
+    return f"year={year:04d}" if year is not None else "all"
 
 
-def manifest_key(run_id: str, dataset: str, partition: str) -> str:
-    return f"{LANDING_PREFIX}/_manifests/{run_id}/{dataset}/{partition}.json"
+def page_key(
+    dataset: str, partition: str, page: int, *, source: str = "fdic", ext: str = "json"
+) -> str:
+    return f"landing/{source}/{dataset}/{partition}/page={page:05d}.{ext}.gz"
 
 
-def summary_key(run_id: str) -> str:
-    return f"{LANDING_PREFIX}/_manifests/{run_id}/summary.json"
+def manifest_key(run_id: str, dataset: str, partition: str, *, source: str = "fdic") -> str:
+    return f"landing/{source}/_manifests/{run_id}/{dataset}/{partition}.json"
+
+
+def summary_key(run_id: str, *, source: str = "fdic") -> str:
+    return f"landing/{source}/_manifests/{run_id}/summary.json"
 
 
 class Landing:
-    def __init__(self, s3_client, bucket: str):
+    def __init__(self, s3_client, bucket: str, source: str = "fdic"):
         self._s3 = s3_client
         self._bucket = bucket
+        self.source = source
 
-    def put_page(self, dataset: str, partition: str, page: int, gz_body: bytes) -> str:
-        key = page_key(dataset, partition, page)
+    def put_page(
+        self, dataset: str, partition: str, page: int, gz_body: bytes, *, ext: str = "json"
+    ) -> str:
+        key = page_key(dataset, partition, page, source=self.source, ext=ext)
         self._s3.put_object(Bucket=self._bucket, Key=key, Body=gz_body, ContentType="application/gzip")
         return key
 

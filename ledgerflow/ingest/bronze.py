@@ -55,10 +55,11 @@ def lexical(value: Any) -> str | None:
     return str(value)
 
 
-def bronze_schema(keys: list[str]) -> pa.Schema:
+def bronze_schema(keys: list[str], *, partitioned: bool = False) -> pa.Schema:
     """Sorted lower-case string columns followed by the metadata columns."""
     columns = sorted({k.lower() for k in keys})
-    return pa.schema([pa.field(c, pa.string()) for c in columns] + META_FIELDS)
+    meta = [pa.field("_partition", pa.string())] + META_FIELDS if partitioned else META_FIELDS
+    return pa.schema([pa.field(c, pa.string()) for c in columns] + meta)
 
 
 def to_arrow(
@@ -68,10 +69,12 @@ def to_arrow(
     source_index: str,
     ingested_at: datetime,
     renames: dict[str, str] | None = None,
+    *,
+    partition: str | None = None,
 ) -> pa.Table:
     """Build one arrow table from (page_number, records) pairs. Missing keys become NULL."""
     renames = renames or {}
-    schema = bronze_schema([renames.get(k, k) for k in keys])
+    schema = bronze_schema([renames.get(k, k) for k in keys], partitioned=partition is not None)
     source_by_column = {renames.get(k, k).lower(): k for k in keys}
     flat: list[tuple[int, int, dict[str, Any]]] = [
         (number, i, rec) for number, records in pages for i, rec in enumerate(records)
@@ -82,6 +85,8 @@ def to_arrow(
         if name in source_by_column:
             src = source_by_column[name]
             arrays.append(pa.array([lexical(rec.get(src)) for _, _, rec in flat], type=pa.string()))
+        elif name == "_partition":
+            arrays.append(pa.array([partition] * len(flat), type=pa.string()))
         elif name == "_run_id":
             arrays.append(pa.array([run_id] * len(flat), type=pa.string()))
         elif name == "_ingested_at":
@@ -231,3 +236,18 @@ def should_skip(
     if force or latest_ok is None:
         return False
     return latest_ok["source_index"] == source_index and latest_ok["expected_rows"] == expected_rows
+
+
+def should_skip_year(
+    latest_ok: dict[str, Any] | None,
+    source_index: str,
+    expected_rows: int,
+    *,
+    year: int,
+    current_year: int,
+    force: bool = False,
+) -> bool:
+    """Year-partition resume rule: the current year (and any future year) is always refreshed."""
+    if year >= current_year:
+        return False
+    return should_skip(latest_ok, source_index, expected_rows, force=force)

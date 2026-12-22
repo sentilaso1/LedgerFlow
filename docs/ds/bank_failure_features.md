@@ -77,7 +77,9 @@ be made. Measured: 3,729 of 1,687,022 `fct_bank_quarter` rows (0.22%), leaving 1
 - Label cutoff: failures after the snapshot date are unknown, hence `unlabelled`. `as_of_date` values in the future
   appear in the table for the newest filings, flagged by `label_complete = false`.
 - Survivorship is handled by keeping inactive and failed banks in the base table (all banks that ever filed).
-- Features are from filings only: no macro data, no market prices, no text. `noncurrent_loans_to_loans_pct` uses
+- Features are from filings only: no market prices, no text. Macro features (yields, curve slope, public debt,
+  EUR/USD) are available as of `as_of_date` in `ds.bank_failure_features_macro` (phase 4); in the measured ablation
+  they did not improve the baseline (see `docs/ds/macro_daily.md`). `noncurrent_loans_to_loans_pct` uses
   FDIC `naasset`, which includes other real estate owned, so it overstates a pure noncurrent-loan ratio.
 - Values are the call reports as FDIC publishes them today, which include any later amendments by the bank, not
   the figures as first filed. The 90-day lag guards the publication date, not revisions; true as-first-reported

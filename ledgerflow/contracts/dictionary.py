@@ -25,6 +25,11 @@ def _valid_range(col: Column) -> str:
 
 
 def _render_contract(c: Contract) -> str:
+    null_note = (
+        [f"- Null tokens: the bronze text {', '.join(repr(t) for t in c.null_tokens)} (and the empty string) mean no value."]
+        if c.null_tokens
+        else []
+    )
     lines = [
         f"## {c.name}",
         "",
@@ -40,6 +45,7 @@ def _render_contract(c: Contract) -> str:
         "later copies are quarantined with reason `duplicate_key`.",
         f"- Owner: {c.owner}",
         f"- Freshness SLA: {c.freshness_sla_hours} hours",
+        *null_note,
         "",
         "### Columns",
         "",

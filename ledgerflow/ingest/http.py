@@ -60,20 +60,34 @@ class JsonClient:
         self._next_start = 0.0
 
     def get_json(self, url: str) -> Response:
+        return self._get(url, "application/json", parse_json_lexical)
+
+    def get_text(self, url: str, accept: str = "*/*") -> Response:
+        return self._get(url, accept, lambda raw: raw.decode("utf-8-sig"))
+
+    def _get(self, url: str, accept: str, parser: Callable[[bytes], Any]) -> Response:
         request = urllib.request.Request(
-            url, headers={"Accept-Encoding": "gzip", "Accept": "application/json", "User-Agent": USER_AGENT}
+            url, headers={"Accept-Encoding": "gzip", "Accept": accept, "User-Agent": USER_AGENT}
         )
         last_error: Exception | None = None
         retry_after: float | None = None
         for attempt in range(self._retries + 1):
             try:
-                return self._fetch_once(request)
+                return self._fetch_once(request, parser)
             except urllib.error.HTTPError as exc:
                 if exc.code not in RETRYABLE_STATUS:
                     raise HttpError(f"GET {url} -> HTTP {exc.code}") from exc
                 last_error = exc
                 retry_after = _retry_after_seconds(exc)
-            except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as exc:
+            except (
+                urllib.error.URLError,
+                TimeoutError,
+                ConnectionError,
+                json.JSONDecodeError,
+                UnicodeDecodeError,
+                gzip.BadGzipFile,
+                EOFError,
+            ) as exc:
                 last_error = exc
             if attempt < self._retries:
                 delay = self._base_delay * 2**attempt * (0.5 + random.random())
@@ -89,14 +103,16 @@ class JsonClient:
         if wait > 0:
             time.sleep(wait)
 
-    def _fetch_once(self, request: urllib.request.Request) -> Response:
+    def _fetch_once(
+        self, request: urllib.request.Request, parser: Callable[[bytes], Any] = parse_json_lexical
+    ) -> Response:
         self._pace()
         with self._opener(request, timeout=self._timeout) as resp:
             wire = resp.read()
             gzipped = resp.headers.get("Content-Encoding", "").lower() == "gzip"
         raw = gzip.decompress(wire) if gzipped else wire
         return Response(
-            payload=parse_json_lexical(raw),
+            payload=parser(raw),
             gz_body=wire if gzipped else gzip.compress(raw, mtime=0),
             wire_bytes=len(wire),
         )

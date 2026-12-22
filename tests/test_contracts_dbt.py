@@ -147,3 +147,34 @@ def test_check_detects_macro_drift(tmp_path):
 
 def test_checked_in_generated_files_in_sync():
     assert check() == []
+
+
+def test_null_tokens_turn_fiscal_text_null_into_sql_null():
+    flows = render_macros(get_contract("treasury_dts_flows"))
+    assert "nullif(nullif(trim(\"transaction_today_amt\"), ''), 'null')" in flows
+    # contracts without null tokens keep the plain empty-string handling
+    assert "'null'" not in render_macros(FIN)
+
+
+def test_treasury_amounts_are_decimal_with_a_unit():
+    for name in ("treasury_dts_operating_cash", "treasury_dts_flows", "treasury_dts_debt"):
+        amounts = [c for c in get_contract(name).columns if c.logical_type.startswith("decimal(")]
+        assert amounts and all(c.unit == "USD millions" for c in amounts), name
+    penny = get_contract("treasury_debt_to_penny")
+    assert {c.logical_type for c in penny.columns if c.unit} == {"decimal(20,2)"}
+
+
+def test_yield_and_fx_rules():
+    yields = render_macros(get_contract("treasury_yield_curve"))
+    assert '"yield_pct" < -5 or "yield_pct" > 25' in yields
+    assert "'%m/%d/%Y'" in yields
+    fx = render_macros(get_contract("ecb_fx_daily"))
+    assert "coalesce(not (rate_per_eur > 0), false)" in fx
+    assert 'trim("time_period")' in fx and 'trim("obs_value")' in fx
+
+
+def test_dictionary_documents_null_tokens_only_where_declared():
+    from ledgerflow.contracts import render_data_dictionary
+
+    text = render_data_dictionary([get_contract("treasury_dts_flows"), FIN])
+    assert text.count("Null tokens:") == 1

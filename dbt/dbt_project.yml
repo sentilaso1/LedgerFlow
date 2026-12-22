@@ -17,6 +17,8 @@ vars:
   # (due 30-35 days after quarter end; FDIC publishes later; 90 is a conservative "surely public by").
   report_availability_lag_days: 90
   failure_label_horizon_days: 365
+  # ds.macro_daily: a macro value observed on date d is treated as public from d + this many days.
+  macro_availability_lag_days: 1
   # Time split boundaries on as_of_date. Train labels look horizon days ahead, so the one-year embargo
   # between train and test keeps train labels from overlapping the test period.
   split_train_end: "2006-01-01"

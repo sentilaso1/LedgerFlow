@@ -148,6 +148,8 @@ class Contract:
     invariants: tuple[Invariant, ...]
     owner: str
     freshness_sla_hours: int
+    # Bronze strings that mean "no value" besides the empty string (Fiscal Data writes the text "null").
+    null_tokens: tuple[str, ...] = ()
 
     def validate(self) -> list[str]:
         """Return a list of problems; empty when the contract is valid."""

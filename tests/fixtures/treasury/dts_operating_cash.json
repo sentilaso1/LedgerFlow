@@ -1,0 +1,88 @@
+{
+  "data": [
+    {
+      "record_date": "2026-12-18",
+      "account_type": "Treasury General Account (TGA) Opening Balance",
+      "close_today_bal": "null",
+      "open_today_bal": "902930",
+      "open_month_bal": "852148",
+      "open_fiscal_year_bal": "885725",
+      "table_nbr": "I",
+      "table_nm": "Operating Cash Balance",
+      "sub_table_name": "null",
+      "src_line_nbr": "1",
+      "record_fiscal_year": "2027",
+      "record_fiscal_quarter": "1",
+      "record_calendar_year": "2026",
+      "record_calendar_quarter": "4",
+      "record_calendar_month": "12",
+      "record_calendar_day": "18"
+    },
+    {
+      "record_date": "2026-12-18",
+      "account_type": "Total TGA Deposits (Table II)",
+      "close_today_bal": "null",
+      "open_today_bal": "22877",
+      "open_month_bal": "2245610",
+      "open_fiscal_year_bal": "7412305",
+      "table_nbr": "I",
+      "table_nm": "Operating Cash Balance",
+      "sub_table_name": "null",
+      "src_line_nbr": "2",
+      "record_fiscal_year": "2027",
+      "record_fiscal_quarter": "1",
+      "record_calendar_year": "2026",
+      "record_calendar_quarter": "4",
+      "record_calendar_month": "12",
+      "record_calendar_day": "18"
+    },
+    {
+      "record_date": "2026-12-18",
+      "account_type": "Total TGA Withdrawals (Table II) (-)",
+      "close_today_bal": "null",
+      "open_today_bal": "24077",
+      "open_month_bal": "2196028",
+      "open_fiscal_year_bal": "7396300",
+      "table_nbr": "I",
+      "table_nm": "Operating Cash Balance",
+      "sub_table_name": "null",
+      "src_line_nbr": "3",
+      "record_fiscal_year": "2027",
+      "record_fiscal_quarter": "1",
+      "record_calendar_year": "2026",
+      "record_calendar_quarter": "4",
+      "record_calendar_month": "12",
+      "record_calendar_day": "18"
+    },
+    {
+      "record_date": "2026-12-18",
+      "account_type": "Treasury General Account (TGA) Closing Balance",
+      "close_today_bal": "null",
+      "open_today_bal": "901730",
+      "open_month_bal": "null",
+      "open_fiscal_year_bal": "null",
+      "table_nbr": "I",
+      "table_nm": "Operating Cash Balance",
+      "sub_table_name": "null",
+      "src_line_nbr": "4",
+      "record_fiscal_year": "2027",
+      "record_fiscal_quarter": "1",
+      "record_calendar_year": "2026",
+      "record_calendar_quarter": "4",
+      "record_calendar_month": "12",
+      "record_calendar_day": "18"
+    }
+  ],
+  "meta": {
+    "count": 4,
+    "total-count": 4,
+    "total-pages": 1
+  },
+  "links": {
+    "self": "&page%5Bnumber%5D=1&page%5Bsize%5D=10000",
+    "first": "&page%5Bnumber%5D=1&page%5Bsize%5D=10000",
+    "prev": null,
+    "next": null,
+    "last": "&page%5Bnumber%5D=1&page%5Bsize%5D=10000"
+  }
+}

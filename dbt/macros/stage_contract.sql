@@ -3,7 +3,8 @@
    Materialised as a narrow table: the duplicate-key window over the full wide rows (and a join of wide
    rows against a view that contains the window) exceeds a single small Trino node's memory on the
    1.7M-row financials table. The cast and rule SQL comes from the generated macros. #}
-{% macro contract_verdict(contract_name, bronze_table) %}
+{% macro contract_verdict(contract_name, bronze_table, relation=none) %}
+{%- set src_rel = relation if relation is not none else source('bronze', bronze_table) -%}
 {%- set typed_columns = context['contract_' ~ contract_name ~ '_typed_columns'] -%}
 {%- set dq_reason = context['contract_' ~ contract_name ~ '_dq_reason'] -%}
 {%- set dq_warnings = context['contract_' ~ contract_name ~ '_dq_warnings'] -%}
@@ -17,7 +18,7 @@ with typed as (
         src._page,
         src._row_in_page,
         {{ row_key('src') }} as _row_key
-    from {{ source('bronze', bronze_table) }} as src
+    from {{ src_rel }} as src
 ),
 
 checked as (
@@ -51,7 +52,8 @@ from ranked
 {% endmacro %}
 
 {# Typed view of a bronze table: every row is kept, with the verdict from contract_verdict attached. #}
-{% macro stage_contract(contract_name, bronze_table, verdict_model) %}
+{% macro stage_contract(contract_name, bronze_table, verdict_model, relation=none) %}
+{%- set src_rel = relation if relation is not none else source('bronze', bronze_table) -%}
 {%- set typed_columns = context['contract_' ~ contract_name ~ '_typed_columns'] -%}
 {%- set derived = context['contract_' ~ contract_name ~ '_derived_columns']() | trim -%}
 {%- set columns = context['contract_' ~ contract_name ~ '_columns'] -%}
@@ -62,7 +64,7 @@ with typed as (
         src._run_id,
         src._ingested_at,
         {{ row_key('src') }} as _row_key
-    from {{ source('bronze', bronze_table) }} as src
+    from {{ src_rel }} as src
 ),
 
 checked as (
@@ -84,11 +86,13 @@ join {{ ref(verdict_model) }} as v
     on v._row_key = c._row_key
 {% endmacro %}
 
+{# `relation` overrides the bronze source (used for the long form built from the wide yield curve). #}
 {# Raw bronze string columns of the rows quarantined by stage_contract, plus their reason. #}
-{% macro quarantine_contract(contract_name, bronze_table, verdict_model) %}
+{% macro quarantine_contract(contract_name, bronze_table, verdict_model, relation=none) %}
+{%- set src_rel = relation if relation is not none else source('bronze', bronze_table) -%}
 {%- set row_key = context['contract_' ~ contract_name ~ '_row_key'] -%}
 select b.*, s.dq_reason
-from {{ source('bronze', bronze_table) }} as b
+from {{ src_rel }} as b
 join (
     select _row_key, dq_reason from {{ ref(verdict_model) }} where dq_reason is not null
 ) as s
