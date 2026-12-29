@@ -320,7 +320,12 @@ class TrinoWarehouse:
         return int(row[0]) if row and row[0] is not None else 0
 
     def table_exists(self, schema: str, table: str) -> bool:
-        return self._query_one(table_exists_sql(schema, table)) is not None
+        if self._query_one(table_exists_sql(schema, table)) is not None:
+            return True
+        # With the catalog down, information_schema returns no rows instead of an error. Listing the schemas
+        # does raise, so an outage is never reported as a missing table.
+        self._query_all(f"SHOW SCHEMAS FROM {CATALOG}")
+        return False
 
     def optimize_table(self, schema: str, table: str) -> None:
         self._execute(optimize_table_sql(schema, table))

@@ -81,3 +81,25 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose --env-file .env -f infra/docker-compose.yml --profile core down -v
+
+  alert-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Check and test the Prometheus configuration and alert rules
+        run: |
+          docker run --rm -v "$PWD/infra/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
+            -v "$PWD/infra/observability/rules:/etc/prometheus/rules:ro" --entrypoint sh prom/prometheus:v3.5.0 -c \
+            "promtool check config /etc/prometheus/prometheus.yml && promtool test rules /etc/prometheus/rules/ledgerflow_test.yml"
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev,ingest,ops,integration]"
+      - run: python -m pytest -q -m integration tests/integration

@@ -519,7 +519,95 @@ services:
       start_period: 15s
     mem_limit: 2g
 
+  exporter:
+    image: ledgerflow-airflow:3.4.1-py312
+    build:
+      context: ..
+      dockerfile: infra/airflow/Dockerfile
+    profiles: [observe]
+    entrypoint: ["/opt/venvs/ledgerflow/bin/python", "-m", "ledgerflow.metrics"]
+    command: ["--host", "0.0.0.0", "--port", "9108", "--cache-ttl", "30"]
+    environment:
+      PYTHONPATH: /opt/ledgerflow
+      PYTHONUNBUFFERED: "1"
+      LEDGERFLOW_OPS_DSN:
+        postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DBT_TRINO_HOST: trino
+      DBT_TRINO_PORT: "8080"
+      DBT_TRINO_USER: ${TRINO_USER:-ledgerflow}
+      KAFKA_BOOTSTRAP: ${METRICS_KAFKA_BOOTSTRAP:-redpanda:9092}
+      KAFKA_TOPIC: ${KAFKA_TOPIC:-coinbase.matches}
+      COINBASE_PRODUCTS: ${COINBASE_PRODUCTS:-BTC-USD,ETH-USD}
+      METRICS_CACHE_TTL_SECONDS: "30"
+    ports:
+      - "127.0.0.1:${EXPORTER_PORT:-9108}:9108"
+    volumes:
+      - ../ledgerflow:/opt/ledgerflow/ledgerflow:ro
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:9108/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    mem_limit: 128m
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [observe]
+    depends_on:
+      exporter:
+        condition: service_healthy
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=3d
+      - --web.enable-lifecycle
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/rules:/etc/prometheus/rules:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9090/-/healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    mem_limit: 256m
+
+  grafana:
+    image: grafana/grafana-oss:11.4.0
+    profiles: [observe]
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-ledgerflow-dev-grafana}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    restart: unless-stopped
+    mem_limit: 256m
+
 volumes:
+  prometheus-data:
+  grafana-data:
   clickhouse-data:
   airflow-logs:
   objectstore-data:

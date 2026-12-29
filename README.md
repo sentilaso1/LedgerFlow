@@ -4,7 +4,7 @@ A data platform built entirely on real, public financial data: US banks (FDIC), 
 (SEC EDGAR), Treasury cash and debt, interest and exchange rates, and live crypto trades (Coinbase).
 The output is not just a pipeline but data products that data scientists and BI analysts can use directly.
 
-Status: Phases 1 to 8 done: FDIC banking, a bank-failure dataset for data scientists, a BI dashboard, Treasury and macro data, bitemporal SEC company fundamentals, exactly-once streaming of Coinbase trades, Airflow pipelines that publish only reconciled data, and a ClickHouse serving layer. All of it is real data. See [PLAN.md](PLAN.md) for the roadmap.
+Status: Phases 1 to 9 done: FDIC banking, a bank-failure dataset for data scientists, a BI dashboard, Treasury and macro data, bitemporal SEC company fundamentals, exactly-once streaming of Coinbase trades, Airflow pipelines that publish only reconciled data, a ClickHouse serving layer, and monitoring with failure drills. All of it is real data. See [PLAN.md](PLAN.md) for the roadmap.
 
 ## Data sources
 
@@ -314,6 +314,21 @@ publication date did not help in these tests. All results: [reports/clickhouse_b
 docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile serve up -d --wait
 pip install -e ".[ops]" && python -m ledgerflow.serving rebuild && python -m ledgerflow.serving bench
 ```
+
+## Phase 9 results: monitoring and failure drills (measured 2026-12-29)
+
+An exporter turns the `ops` tables and the stream state into Prometheus metrics; seven alert rules link to
+[runbooks](docs/runbooks), and Grafana shows reconciliation, freshness and published age first. The rules have their own
+tests in CI, and integration tests run the publish logic and the producer against real Postgres and Redpanda containers.
+
+| Drill (`python scripts/drills/<name>.py --yes`) | Result |
+| --- | --- |
+| `missing_row`: remove one row from a silver table | Difference of 1 detected, publishing refused, row restored |
+| `sink_crash`: kill the Spark sink during live trading | Resumed from its checkpoint: 0 duplicates, 0 missing trade ids |
+| `poison_message`: send unreadable messages | 2 of 2 quarantined with a reason, 2 of 2 valid rows stored |
+| `catalog_down`: stop the Iceberg catalog | Failed at first and exposed a blind spot, now fixed ([postmortem](docs/postmortems/2026-12-29-catalog-outage-looked-healthy.md)) |
+
+Start it with `--profile core --profile observe`, then open Grafana at http://localhost:3000.
 
 ## Run phase 1
 

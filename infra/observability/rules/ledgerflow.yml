@@ -1,0 +1,69 @@
+groups:
+  - name: ledgerflow.reliability
+    rules:
+      - alert: LedgerFlowReconciliationMismatch
+        expr: abs(ledgerflow_reconciliation_difference_rows) > 0 or ((ledgerflow_reconciliation_ok == 0) * 0)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Row-count reconciliation mismatch on {{ $labels.dataset }} ({{ $labels.domain }})"
+          runbook: "docs/runbooks/reconciliation-mismatch.md"
+
+      - alert: LedgerFlowRunFailed
+        expr: ledgerflow_pipeline_last_run_status{status="failed"} == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Last pipeline run failed for domain {{ $labels.domain }}"
+          runbook: "docs/runbooks/run-failed.md"
+
+      - alert: LedgerFlowSlaMissed
+        expr: ledgerflow_sla_met == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Freshness SLA missed for {{ $labels.dataset }} ({{ $labels.domain }})"
+          runbook: "docs/runbooks/sla-missed.md"
+
+      - alert: LedgerFlowPublicationStale
+        expr: |
+          (ledgerflow_publication_age_seconds{domain="crypto"} > 7200)
+            or (ledgerflow_publication_age_seconds{domain="macro"} > 432000)
+            or (ledgerflow_publication_age_seconds{domain="sec"} > 691200)
+            or (ledgerflow_publication_age_seconds{domain="fdic"} > 864000)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Published snapshot view is stale for {{ $labels.table }} ({{ $labels.domain }})"
+          runbook: "docs/runbooks/sla-missed.md"
+
+      - alert: LedgerFlowConsumerLagHigh
+        expr: (ledgerflow_stream_topic_last_trade_id - ledgerflow_stream_sink_last_trade_id) > 5000
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Streaming sink lags Redpanda topic for {{ $labels.product }}"
+          runbook: "docs/runbooks/stream-stalled.md"
+
+      - alert: LedgerFlowSinkStalled
+        expr: ledgerflow_stream_last_batch_age_seconds > 180
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Spark streaming sink has not committed a batch for over 180 seconds"
+          runbook: "docs/runbooks/stream-stalled.md"
+
+      - alert: LedgerFlowExporterSourceDown
+        expr: ledgerflow_exporter_up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Metrics exporter cannot reach source {{ $labels.source }}"
+          runbook: "docs/runbooks/catalog-down.md"

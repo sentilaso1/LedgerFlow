@@ -1,0 +1,144 @@
+rule_files:
+  - ledgerflow.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'ledgerflow_reconciliation_difference_rows{domain="fdic", dataset="financials"}'
+        values: '0+0x15'
+      - series: 'ledgerflow_reconciliation_ok{domain="fdic", dataset="financials"}'
+        values: '1+0x15'
+      - series: 'ledgerflow_pipeline_last_run_status{domain="fdic", status="failed"}'
+        values: '0+0x15'
+      - series: 'ledgerflow_sla_met{domain="crypto", dataset="coinbase_trades"}'
+        values: '1+0x15'
+      - series: 'ledgerflow_publication_age_seconds{domain="crypto", table="ds.crypto_bars_1m"}'
+        values: '120+60x15'
+      - series: 'ledgerflow_stream_topic_last_trade_id{product="BTC-USD"}'
+        values: '100200+100x15'
+      - series: 'ledgerflow_stream_sink_last_trade_id{product="BTC-USD"}'
+        values: '100000+100x15'
+      - series: 'ledgerflow_stream_last_batch_age_seconds'
+        values: '15+0x15'
+      - series: 'ledgerflow_exporter_up{source="postgres"}'
+        values: '1+0x15'
+      - series: 'ledgerflow_exporter_up{source="trino"}'
+        values: '1+0x15'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: LedgerFlowReconciliationMismatch
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: LedgerFlowRunFailed
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: LedgerFlowSlaMissed
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: LedgerFlowPublicationStale
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: LedgerFlowConsumerLagHigh
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: LedgerFlowSinkStalled
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: LedgerFlowExporterSourceDown
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'ledgerflow_reconciliation_difference_rows{domain="fdic", dataset="failures"}'
+        values: '-1+0x15'
+      - series: 'ledgerflow_reconciliation_ok{domain="fdic", dataset="failures"}'
+        values: '0+0x15'
+      - series: 'ledgerflow_pipeline_last_run_status{domain="macro", status="failed"}'
+        values: '1+0x15'
+      - series: 'ledgerflow_sla_met{domain="crypto", dataset="coinbase_trades"}'
+        values: '0+0x15'
+      - series: 'ledgerflow_publication_age_seconds{domain="crypto", table="ds.crypto_bars_1m"}'
+        values: '9000+60x15'
+      - series: 'ledgerflow_stream_topic_last_trade_id{product="BTC-USD"}'
+        values: '108000+0x15'
+      - series: 'ledgerflow_stream_sink_last_trade_id{product="BTC-USD"}'
+        values: '100000+0x15'
+      - series: 'ledgerflow_stream_last_batch_age_seconds'
+        values: '240+30x15'
+      - series: 'ledgerflow_exporter_up{source="trino"}'
+        values: '0+0x15'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: LedgerFlowReconciliationMismatch
+        exp_alerts:
+          - exp_labels:
+              domain: fdic
+              dataset: failures
+              severity: critical
+            exp_annotations:
+              summary: "Row-count reconciliation mismatch on failures (fdic)"
+              runbook: "docs/runbooks/reconciliation-mismatch.md"
+
+      - eval_time: 12m
+        alertname: LedgerFlowRunFailed
+        exp_alerts:
+          - exp_labels:
+              domain: macro
+              status: failed
+              severity: critical
+            exp_annotations:
+              summary: "Last pipeline run failed for domain macro"
+              runbook: "docs/runbooks/run-failed.md"
+
+      - eval_time: 12m
+        alertname: LedgerFlowSlaMissed
+        exp_alerts:
+          - exp_labels:
+              domain: crypto
+              dataset: coinbase_trades
+              severity: warning
+            exp_annotations:
+              summary: "Freshness SLA missed for coinbase_trades (crypto)"
+              runbook: "docs/runbooks/sla-missed.md"
+
+      - eval_time: 12m
+        alertname: LedgerFlowPublicationStale
+        exp_alerts:
+          - exp_labels:
+              domain: crypto
+              table: ds.crypto_bars_1m
+              severity: warning
+            exp_annotations:
+              summary: "Published snapshot view is stale for ds.crypto_bars_1m (crypto)"
+              runbook: "docs/runbooks/sla-missed.md"
+
+      - eval_time: 12m
+        alertname: LedgerFlowConsumerLagHigh
+        exp_alerts:
+          - exp_labels:
+              product: BTC-USD
+              severity: warning
+            exp_annotations:
+              summary: "Streaming sink lags Redpanda topic for BTC-USD"
+              runbook: "docs/runbooks/stream-stalled.md"
+
+      - eval_time: 12m
+        alertname: LedgerFlowSinkStalled
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "Spark streaming sink has not committed a batch for over 180 seconds"
+              runbook: "docs/runbooks/stream-stalled.md"
+
+      - eval_time: 12m
+        alertname: LedgerFlowExporterSourceDown
+        exp_alerts:
+          - exp_labels:
+              source: trino
+              severity: critical
+            exp_annotations:
+              summary: "Metrics exporter cannot reach source trino"
+              runbook: "docs/runbooks/catalog-down.md"
