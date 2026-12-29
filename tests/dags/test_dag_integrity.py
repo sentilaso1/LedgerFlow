@@ -21,6 +21,7 @@ EXPECTED_DAG_IDS = {
     "ledgerflow_fdic",
     "ledgerflow_macro",
     "ledgerflow_sec",
+    "ledgerflow_serving",
     "ledgerflow_crypto",
     "ledgerflow_stream_health",
     "ledgerflow_maintenance",

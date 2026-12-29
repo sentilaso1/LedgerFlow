@@ -47,6 +47,10 @@ x-airflow: &airflow-common
     AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET}
     AIRFLOW__API__WORKERS: "1"
     PYTHONPATH: /opt/ledgerflow
+    CLICKHOUSE_HOST: clickhouse
+    CLICKHOUSE_HTTP_PORT: "8123"
+    CLICKHOUSE_USER: ${CLICKHOUSE_USER:-ledgerflow}
+    CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-ledgerflow-dev-ch}
     PYTHONUNBUFFERED: "1"  # show ingest progress in the task log as it happens
     ICEBERG_REST_URI: http://iceberg-rest:8181
     S3_ENDPOINT: http://objectstore:8333
@@ -66,6 +70,7 @@ x-airflow: &airflow-common
     - ../ledgerflow:/opt/ledgerflow/ledgerflow:ro
     - ../dbt:/opt/ledgerflow/dbt:ro
     - ../dags:/opt/airflow/dags:ro
+    - ../serving:/opt/ledgerflow/serving:ro
     - airflow-logs:/opt/airflow/logs
     - ../reports/runs:/opt/ledgerflow/reports
     - ../data/landing:/opt/ledgerflow/data/landing
@@ -479,7 +484,43 @@ services:
     restart: unless-stopped
     mem_limit: 600m
 
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.79.8
+    profiles: [serve]
+    depends_on:
+      objectstore-init:
+        condition: service_completed_successfully
+      iceberg-rest:
+        condition: service_healthy
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-ledgerflow}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-ledgerflow-dev-ch}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: ${CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT:-1}
+      CLICKHOUSE_BI_PASSWORD: ${CLICKHOUSE_BI_PASSWORD:-ledgerflow-dev-bi}
+    ports:
+      - "127.0.0.1:${CLICKHOUSE_HTTP_PORT:-8123}:8123"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./clickhouse/config.d/low-memory.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro
+      - ./clickhouse/users.d/bi.xml:/etc/clickhouse-server/users.d/bi.xml:ro
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -O /dev/null http://127.0.0.1:8123/ping
+          || curl -sf http://127.0.0.1:8123/ping >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+    mem_limit: 2g
+
 volumes:
+  clickhouse-data:
   airflow-logs:
   objectstore-data:
   iceberg-catalog:

@@ -1,0 +1,26 @@
+<!-- Read-only user for dashboards: SELECT on the stable views of database `serving`, with limits. -->
+<clickhouse>
+    <profiles>
+        <bi>
+            <readonly>1</readonly>
+            <max_memory_usage>600000000</max_memory_usage>
+            <max_execution_time>30</max_execution_time>
+            <max_threads>2</max_threads>
+            <max_bytes_before_external_group_by>300000000</max_bytes_before_external_group_by>
+            <max_bytes_before_external_sort>300000000</max_bytes_before_external_sort>
+        </bi>
+    </profiles>
+    <users>
+        <bi>
+            <password from_env="CLICKHOUSE_BI_PASSWORD"/>
+            <profile>bi</profile>
+            <quota>default</quota>
+            <networks>
+                <ip>::/0</ip>
+            </networks>
+            <grants>
+                <query>GRANT SELECT ON serving.*</query>
+            </grants>
+        </bi>
+    </users>
+</clickhouse>

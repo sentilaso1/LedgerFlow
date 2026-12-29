@@ -1,0 +1,298 @@
+{
+  "generated_at": "2026-12-29T15:11:50.377081+00:00",
+  "runs": 20,
+  "warmups": 2,
+  "colour": "serving_a",
+  "snapshots": {
+    "ds.crypto_bars_1m": 3677498782918235638,
+    "marts.dim_company": 6223060142172261257,
+    "marts.dim_institution": 3465789333270451798,
+    "marts.fct_crypto_trade": 2617114927788097690,
+    "marts.agg_company_annual": 6205466710233494421,
+    "marts.fct_financial_fact": 6024955529092204308
+  },
+  "snapshots_moved": [],
+  "queries": [
+    {
+      "name": "bars of one product and day",
+      "rows": 824,
+      "same_rows": true,
+      "difference": null,
+      "trino": {
+        "p50_ms": 93.98,
+        "p95_ms": 104.31
+      },
+      "clickhouse": {
+        "p50_ms": 29.11,
+        "p95_ms": 32.31,
+        "read_rows": 11668,
+        "read_bytes": 3605450
+      },
+      "faster": "clickhouse",
+      "sql": {
+        "trino": "SELECT bar_minute, open, high, low, close, volume, vwap, trade_count FROM iceberg.published.crypto_bars_1m WHERE product_id = 'BTC-USD' AND bar_minute >= TIMESTAMP '2026-12-29 00:00:00' AND bar_minute < TIMESTAMP '2026-12-29 00:00:00' + INTERVAL '1' DAY",
+        "clickhouse": "SELECT bar_minute, open, high, low, close, volume, vwap, trade_count FROM serving.bars_1m WHERE product_id = 'BTC-USD' AND bar_minute >= toDateTime('2026-12-29 00:00:00', 'UTC') AND bar_minute < toDateTime('2026-12-29 00:00:00', 'UTC') + INTERVAL 1 DAY"
+      }
+    },
+    {
+      "name": "one trade by id",
+      "rows": 1,
+      "same_rows": true,
+      "difference": null,
+      "trino": {
+        "p50_ms": 236.84,
+        "p95_ms": 272.41
+      },
+      "clickhouse": {
+        "p50_ms": 8.92,
+        "p95_ms": 31.47,
+        "read_rows": 24576,
+        "read_bytes": 1597440
+      },
+      "faster": "clickhouse",
+      "sql": {
+        "trino": "SELECT trade_id, price, size, notional FROM iceberg.published.fct_crypto_trade WHERE product_id = 'BTC-USD' AND trade_id = 1201432684",
+        "clickhouse": "SELECT trade_id, price, size, notional FROM serving.trades WHERE product_id = 'BTC-USD' AND trade_id = 1201432684"
+      }
+    },
+    {
+      "name": "daily volume per product",
+      "rows": 16,
+      "same_rows": true,
+      "difference": null,
+      "trino": {
+        "p50_ms": 707.09,
+        "p95_ms": 744.29
+      },
+      "clickhouse": {
+        "p50_ms": 1116.13,
+        "p95_ms": 1158.51,
+        "read_rows": 8839085,
+        "read_bytes": 362402485
+      },
+      "faster": "trino",
+      "sql": {
+        "trino": "SELECT product_id, CAST(trade_time AS date), sum(size), count(*) FROM iceberg.published.fct_crypto_trade GROUP BY 1, 2",
+        "clickhouse": "SELECT product_id, toDate(trade_time), sum(size), count() FROM serving.trades GROUP BY 1, 2"
+      }
+    },
+    {
+      "name": "net income history of one company",
+      "rows": 493,
+      "same_rows": true,
+      "difference": null,
+      "trino": {
+        "p50_ms": 165.36,
+        "p95_ms": 179.1
+      },
+      "clickhouse": {
+        "p50_ms": 21.77,
+        "p95_ms": 32.19,
+        "read_rows": 8192,
+        "read_bytes": 236066
+      },
+      "faster": "clickhouse",
+      "sql": {
+        "trino": "SELECT concept, period_start, period_end, value, version_no, known_from FROM iceberg.published.fct_financial_fact WHERE cik = '0000040545' AND metric = 'net_income'",
+        "clickhouse": "SELECT concept, period_start, period_end, value, version_no, known_from FROM serving.sec_facts WHERE cik = '0000040545' AND metric = 'net_income'"
+      }
+    },
+    {
+      "name": "facts of one company as of a date",
+      "rows": 1558,
+      "same_rows": true,
+      "difference": null,
+      "trino": {
+        "p50_ms": 187.45,
+        "p95_ms": 201.52
+      },
+      "clickhouse": {
+        "p50_ms": 29.25,
+        "p95_ms": 33.36,
+        "read_rows": 8192,
+        "read_bytes": 434176
+      },
+      "faster": "clickhouse",
+      "sql": {
+        "trino": "SELECT metric, concept, period_start, period_end, value, version_no, known_from FROM iceberg.published.fct_financial_fact WHERE cik = '0000040545' AND known_from <= DATE '2019-03-31' AND (known_to IS NULL OR DATE '2019-03-31' < known_to)",
+        "clickhouse": "SELECT metric, concept, period_start, period_end, value, version_no, known_from FROM serving.sec_facts_as_of(as_of = '2019-03-31') WHERE cik = '0000040545'"
+      }
+    },
+    {
+      "name": "current facts of one company",
+      "rows": 2704,
+      "same_rows": true,
+      "difference": null,
+      "trino": {
+        "p50_ms": 173.11,
+        "p95_ms": 177.44
+      },
+      "clickhouse": {
+        "p50_ms": 31.22,
+        "p95_ms": 35.35,
+        "read_rows": 8192,
+        "read_bytes": 319488
+      },
+      "faster": "clickhouse",
+      "sql": {
+        "trino": "SELECT concept, unit, period_start, period_end, value FROM iceberg.published.fct_financial_fact WHERE cik = '0000040545' AND known_to IS NULL",
+        "clickhouse": "SELECT concept, unit, period_start, period_end, value FROM serving.sec_facts_latest WHERE cik = '0000040545'"
+      }
+    },
+    {
+      "name": "annual totals per metric and fiscal year",
+      "rows": 473,
+      "same_rows": true,
+      "difference": null,
+      "trino": {
+        "p50_ms": 389.5,
+        "p95_ms": 435.89
+      },
+      "clickhouse": {
+        "p50_ms": 140.22,
+        "p95_ms": 158.27,
+        "read_rows": 1629088,
+        "read_bytes": 34213332
+      },
+      "faster": "clickhouse",
+      "sql": {
+        "trino": "SELECT metric, unit, year(date_add('day', -45, period_end)), sum(value), count(*) FROM iceberg.published.fct_financial_fact WHERE known_to IS NULL AND duration_days BETWEEN 350 AND 380 GROUP BY 1, 2, 3",
+        "clickhouse": "SELECT metric, unit, fiscal_year, total_value, fact_count FROM serving.sec_metric_year"
+      }
+    },
+    {
+      "name": "facts first reported by one filing",
+      "rows": 72,
+      "same_rows": true,
+      "difference": null,
+      "trino": {
+        "p50_ms": 288.84,
+        "p95_ms": 331.73
+      },
+      "clickhouse": {
+        "p50_ms": 42.59,
+        "p95_ms": 60.53,
+        "read_rows": 319488,
+        "read_bytes": 9966682
+      },
+      "faster": "clickhouse",
+      "sql": {
+        "trino": "SELECT cik, concept, period_end, value FROM iceberg.published.fct_financial_fact WHERE first_accn = '0000040545-09-000049'",
+        "clickhouse": "SELECT cik, concept, period_end, value FROM serving.sec_facts WHERE first_accn = '0000040545-09-000049'"
+      }
+    },
+    {
+      "name": "ten largest companies by revenue",
+      "rows": 10,
+      "same_rows": true,
+      "difference": null,
+      "trino": {
+        "p50_ms": 81.82,
+        "p95_ms": 86.71
+      },
+      "clickhouse": {
+        "p50_ms": 7.06,
+        "p95_ms": 30.25,
+        "read_rows": 24576,
+        "read_bytes": 908096
+      },
+      "faster": "clickhouse",
+      "sql": {
+        "trino": "SELECT cik, company_name, revenue FROM iceberg.published.agg_company_annual WHERE fiscal_year = 2017 AND revenue IS NOT NULL AND is_plausible ORDER BY revenue DESC, cik LIMIT 10",
+        "clickhouse": "SELECT cik, company_name, revenue FROM serving.company_annual WHERE fiscal_year = 2017 AND revenue IS NOT NULL AND is_plausible ORDER BY revenue DESC, cik LIMIT 10"
+      }
+    }
+  ],
+  "index_pairs": [
+    {
+      "name": "projection by_company: filter on cik only",
+      "setting": "optimize_use_projections",
+      "sql": "SELECT count(), sum(value) FROM serving.sec_facts WHERE cik = '0000040545'",
+      "before": {
+        "p50_ms": 29.6,
+        "p95_ms": 31.94,
+        "read_rows": 286720,
+        "read_bytes": 6531472
+      },
+      "after": {
+        "p50_ms": 4.87,
+        "p95_ms": 26.74,
+        "read_rows": 8192,
+        "read_bytes": 237568
+      },
+      "same_rows": true
+    },
+    {
+      "name": "projection by_company: filter on metric and cik",
+      "setting": "optimize_use_projections",
+      "sql": "SELECT count(), sum(value) FROM serving.sec_facts WHERE metric = 'revenue' AND cik = '0000040545'",
+      "before": {
+        "p50_ms": 15.26,
+        "p95_ms": 31.11,
+        "read_rows": 8192,
+        "read_bytes": 245760
+      },
+      "after": {
+        "p50_ms": 5.66,
+        "p95_ms": 17.38,
+        "read_rows": 8192,
+        "read_bytes": 245760
+      },
+      "same_rows": true
+    },
+    {
+      "name": "bloom filter on first_accn",
+      "setting": "use_skip_indexes",
+      "sql": "SELECT count(), sum(value) FROM serving.sec_facts WHERE first_accn = '0000040545-09-000049'",
+      "before": {
+        "p50_ms": 29.78,
+        "p95_ms": 37.85,
+        "read_rows": 188416,
+        "read_bytes": 5566032
+      },
+      "after": {
+        "p50_ms": 30.93,
+        "p95_ms": 34.27,
+        "read_rows": 188416,
+        "read_bytes": 5566032
+      },
+      "same_rows": true
+    },
+    {
+      "name": "minmax on known_from",
+      "setting": "use_skip_indexes",
+      "sql": "SELECT count(), sum(value) FROM serving.sec_facts WHERE known_from < toDate32('2010-01-01')",
+      "before": {
+        "p50_ms": 260.86,
+        "p95_ms": 290.85,
+        "read_rows": 10641157,
+        "read_bytes": 210513636
+      },
+      "after": {
+        "p50_ms": 249.65,
+        "p95_ms": 271.25,
+        "read_rows": 10526469,
+        "read_bytes": 208318692
+      },
+      "same_rows": true
+    },
+    {
+      "name": "minmax on trade_time",
+      "setting": "use_skip_indexes",
+      "sql": "SELECT count(), sum(size) FROM serving.trades WHERE trade_time >= toDateTime64('2026-12-29 00:00:00', 6, 'UTC')",
+      "before": {
+        "p50_ms": 835.49,
+        "p95_ms": 866.7,
+        "read_rows": 8839085,
+        "read_bytes": 362402485
+      },
+      "after": {
+        "p50_ms": 185.49,
+        "p95_ms": 208.86,
+        "read_rows": 1688826,
+        "read_bytes": 69241866
+      },
+      "same_rows": true
+    }
+  ]
+}

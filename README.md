@@ -4,7 +4,7 @@ A data platform built entirely on real, public financial data: US banks (FDIC), 
 (SEC EDGAR), Treasury cash and debt, interest and exchange rates, and live crypto trades (Coinbase).
 The output is not just a pipeline but data products that data scientists and BI analysts can use directly.
 
-Status: Phases 1 to 7 done: FDIC banking, a bank-failure dataset for data scientists, a BI dashboard, Treasury and macro data, bitemporal SEC company fundamentals, exactly-once streaming of Coinbase trades, and Airflow pipelines that publish only reconciled data. All of it is real data. See [PLAN.md](PLAN.md) for the roadmap.
+Status: Phases 1 to 8 done: FDIC banking, a bank-failure dataset for data scientists, a BI dashboard, Treasury and macro data, bitemporal SEC company fundamentals, exactly-once streaming of Coinbase trades, Airflow pipelines that publish only reconciled data, and a ClickHouse serving layer. All of it is real data. See [PLAN.md](PLAN.md) for the roadmap.
 
 ## Data sources
 
@@ -286,6 +286,34 @@ Superset reads `published`: 24 of 24 charts return data and 6 of 6 KPIs match Tr
 
 Start it with the profiles `core` and `orchestrate` (needs the `AIRFLOW_*` values of `.env.example`), then open http://localhost:8090.
 DAGs start paused. Everything runs on one machine with Docker limited to 10 GB, so heavy pipelines take turns.
+
+## Phase 8 results: ClickHouse serving layer (measured 2026-12-29)
+
+ClickHouse 26.8 holds a disposable copy of the published tables for lookups and dashboards; Iceberg stays the source of truth
+([ADR 0005](docs/adr/0005-clickhouse-serving-layer.md), [table design](docs/serving/clickhouse.md)). A rebuild loads the idle colour from the
+published Iceberg snapshots, compares it with Trino, and only then switches the views. Loading 8,839,085 trades and 14,850,330
+versioned SEC facts, plus all 11 checks, took 48 s inside a 2 GB container.
+
+Median of 20 runs, client on the same machine, both engines returning the same rows:
+
+| Query | Trino | ClickHouse |
+| --- | ---: | ---: |
+| One trade by id | 237 ms | 9 ms |
+| Ten largest companies by revenue | 82 ms | 7 ms |
+| Net income history of one company | 165 ms | 22 ms |
+| Facts of one company as of a date | 187 ms | 29 ms |
+| Facts first reported by one filing | 289 ms | 43 ms |
+| Annual totals per metric and year | 390 ms | 140 ms |
+| Daily volume per product (full scan) | **707 ms** | 1,116 ms |
+
+Trino wins the full scan of trades: the ClickHouse view removes duplicates while reading (`FINAL`). The projection by company cuts the rows
+read from 286,720 to 8,192, and the time index on trades from 8.8 to 1.7 million. The indexes on filing number and
+publication date did not help in these tests. All results: [reports/clickhouse_bench.json](reports/clickhouse_bench.json).
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile serve up -d --wait
+pip install -e ".[ops]" && python -m ledgerflow.serving rebuild && python -m ledgerflow.serving bench
+```
 
 ## Run phase 1
 
