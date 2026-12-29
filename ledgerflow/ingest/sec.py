@@ -266,6 +266,8 @@ class BucketFacts:
     )
     pages: list[int] = field(default_factory=list)
     rows_in_page: list[int] = field(default_factory=list)
+    # Dates, accession numbers and forms repeat across facts: keep one copy of each distinct string per bucket.
+    pool: dict[str, str] = field(default_factory=dict, repr=False)
 
 
 def _append_companyfacts_payload(
@@ -282,6 +284,12 @@ def _append_companyfacts_payload(
     facts_root = payload.get("facts")
     if facts_root is not None and not isinstance(facts_root, dict):
         raise SourceError(f"CIK {cik}: expected 'facts' to be an object")
+
+    pool = out.pool
+
+    def shared(value: Any) -> str | None:
+        text = _lexical(value)
+        return None if text is None else pool.setdefault(text, text)
 
     cols = out.columns
     starts = cols["start"]
@@ -316,15 +324,15 @@ def _append_companyfacts_payload(
                 for item in items:
                     if not isinstance(item, dict):
                         continue
-                    starts.append(_lexical(item.get("start")))
-                    ends.append(_lexical(item.get("end")))
-                    vals.append(_lexical(item.get("val")))
-                    accns.append(_lexical(item.get("accn")))
-                    fys.append(_lexical(item.get("fy")))
-                    fps.append(_lexical(item.get("fp")))
-                    forms.append(_lexical(item.get("form")))
-                    fileds.append(_lexical(item.get("filed")))
-                    frames.append(_lexical(item.get("frame")))
+                    starts.append(shared(item.get("start")))
+                    ends.append(shared(item.get("end")))
+                    vals.append(shared(item.get("val")))
+                    accns.append(shared(item.get("accn")))
+                    fys.append(shared(item.get("fy")))
+                    fps.append(shared(item.get("fp")))
+                    forms.append(shared(item.get("form")))
+                    fileds.append(shared(item.get("filed")))
+                    frames.append(shared(item.get("frame")))
                     unit_rows += 1
                 if unit_rows:
                     concepts_col.extend([concept_str] * unit_rows)

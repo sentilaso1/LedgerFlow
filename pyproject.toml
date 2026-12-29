@@ -20,6 +20,10 @@ ingest = [
     "pyarrow==26.0.1",
     "boto3==1.45.5",
 ]
+ops = [
+    "trino==0.335.0",
+    "psycopg[binary]==3.2.9",
+]
 ds = [
     "pandas==3.1.2",
     "scikit-learn==1.10.0",

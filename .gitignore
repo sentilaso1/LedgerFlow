@@ -18,3 +18,4 @@ dbt/target/
 dbt/logs/
 
 data/stream/
+reports/runs/

@@ -62,7 +62,7 @@ Mỗi data product có: định nghĩa cột (data dictionary), chủ sở hữu
 | 6 | Doanh nghiệp | Tài sản = Nợ + Vốn chủ (`LiabilitiesAndStockholdersEquity`); Q4 = Cả năm − 9 tháng | ✅ GĐ 5: 0.083% trong 834,606 cặp lệch > 1,000 USD (ngưỡng 0.15%); Q4 suy ra khớp Q4 báo cáo 87.8% trong 133,801 trường hợp (sàn 85%) |
 | 7 | Doanh nghiệp | Restatement: bản cũ và bản sửa đều được giữ; truy vấn "như đã biết tại ngày X" trả đúng bản tại X | ✅ GĐ 5: 14.8 triệu phiên bản không chồng lấn; phát lại as-of trước mỗi lần sửa trả đúng bản cũ (ví dụ GE FY2017: −5,786 → −8,484 triệu USD) |
 | 8 | Thị trường | Không hụt và không trùng `trade_id`; chỗ hụt được bù từ REST rồi đối soát lại | ✅ GĐ 6: 8,839,085 giao dịch, 0 hụt, 0 trùng, qua hai lần ngừng dài (21 giờ 49 phút và gần 6 ngày) |
-| 9 | Mọi domain | Số dòng: nguồn = bronze = silver + quarantine cho mỗi lần chạy | ✅ GĐ 1 (FDIC): khớp mọi phân vùng |
+| 9 | Mọi domain | Số dòng: nguồn = bronze = silver + quarantine cho mỗi lần chạy | ✅ GĐ 7: mọi domain, kiểm tra tự động mỗi lần chạy, lệch thì không công bố |
 
 ## 5. Kiến trúc
 
@@ -130,3 +130,4 @@ Thứ tự ưu tiên nếu thiếu thời gian: 0 → 1 → 2 → 3 là bản t�
 | 4 — Kho bạc & vĩ mô | Xong 2026-12-22: DTS (số dư, 494,529 dòng thu/chi, nợ), Debt to the Penny, đường cong lợi suất 1990→, tỷ giá ECB 1999→ → silver/marts → `ds.macro_daily` (13,504 ngày, giá trị dùng được từ ngày hôm sau) + `ds.bank_failure_features_macro`; bất biến 4, 5, 9 pass; notebook ablation: feature vĩ mô không cải thiện mô hình (test AUC 0.9676 → 0.9637); ingest gói A do agy (Gemini) viết |
 | 5 — SEC EDGAR | Xong 2026-12-22: bulk companyfacts + submissions (3 GB, tải 1 lần, sha256) → 127.8 triệu fact bronze → 28 triệu fact silver (53 chỉ tiêu) → `fct_financial_fact` bitemporal (14.8 triệu phiên bản, 6.04% khóa bị sửa) → `ds.company_fundamentals_pit` (1.44 triệu dòng) + dashboard *Company Financials Explorer*; bất biến 6, 7, 9 pass; gắn cờ 78 năm-công ty có lỗi gắn thẻ của chính doanh nghiệp; ingest do agy (Gemini) viết |
 | 6 — Streaming | Xong 2026-12-29: Coinbase WebSocket + bù REST → Redpanda → Spark Structured Streaming → Iceberg (MERGE) → `ds.crypto_bars_1m` (19,860 nến) và `ds.crypto_realized_vol`; bù 7.9 triệu giao dịch trong 54 phút; bản ghi hỏng vào quarantine kèm lý do; đã sửa lỗi có thể ghi trùng do WebSocket và REST lệch nhau 1 µs; bất biến 8, 9 pass |
+| 7 — Airflow | Xong 2026-12-29: 4 pipeline chạy thật trên Airflow 3.4.1, đối soát lệch 0 (SEC 128.8 triệu dòng, 28 phút); công bố bằng view ghim snapshot; diễn tập xóa 1 dòng: chặn công bố, người dùng không thấy số sai; Superset đọc `published`, 24/24 biểu đồ, 6/6 KPI khớp |

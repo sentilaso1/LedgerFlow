@@ -326,7 +326,8 @@ _FISCAL_ACCESS = (
 )
 _FISCAL_LICENSE = "US government work, public domain."
 _NULL_TOKENS = ("null",)
-_DTS_FRESH = 24 * 4  # published each business day; four days covers a long weekend
+# Published one business day later. Before a Friday holiday, Thursday's data stays the newest until Tuesday afternoon (about 117 h).
+_DTS_FRESH = 24 * 5
 
 
 def _fiscal(endpoint: str) -> Source:
@@ -605,7 +606,7 @@ _SEC_ACCESS = (
     "requires a declared User-Agent and at most 10 requests per second."
 )
 _SEC_LICENSE = "US government work, public domain."
-_SEC_FRESH = 24 * 2  # archives are rebuilt daily
+_SEC_FRESH = 24 * 8  # SEC rebuilds the archives daily; the platform loads them weekly, plus a day of slack
 _SEC_UNIT = "USD, USD/shares or shares, stated per row in the unit column"
 _ACCN_PATTERN = r"^\d{10}-\d{2}-\d{6}$"
 

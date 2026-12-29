@@ -64,7 +64,7 @@ ECB euro foreign exchange reference rates, one row per currency per TARGET busin
 - Primary key: rate_date, currency
 - Duplicate primary key: the first row by `_ingested_at desc, _page, _row_in_page` is kept; later copies are quarantined with reason `duplicate_key`.
 - Owner: data-platform
-- Freshness SLA: 96 hours
+- Freshness SLA: 120 hours
 
 ### Columns
 
@@ -403,7 +403,7 @@ SEC EDGAR company fundamentals (XBRL companyfacts): one reported value of a cura
 - Nullable key columns (NULLs compare as equal for duplicates): period_start.
 - Duplicate primary key: the first row by `_ingested_at desc, _page, _row_in_page` is kept; later copies are quarantined with reason `duplicate_key`.
 - Owner: data-platform
-- Freshness SLA: 48 hours
+- Freshness SLA: 192 hours
 
 ### Columns
 
@@ -465,7 +465,7 @@ SEC EDGAR company reference data (submissions archive): one row per registrant w
 - Primary key: cik
 - Duplicate primary key: the first row by `_ingested_at desc, _page, _row_in_page` is kept; later copies are quarantined with reason `duplicate_key`.
 - Owner: data-platform
-- Freshness SLA: 48 hours
+- Freshness SLA: 192 hours
 
 ### Columns
 
@@ -510,7 +510,7 @@ Debt to the Penny: total US public debt outstanding, one row per day since 1993-
 - Primary key: record_date
 - Duplicate primary key: the first row by `_ingested_at desc, _page, _row_in_page` is kept; later copies are quarantined with reason `duplicate_key`.
 - Owner: data-platform
-- Freshness SLA: 96 hours
+- Freshness SLA: 120 hours
 - Null tokens: the bronze text 'null' (and the empty string) mean no value.
 
 ### Columns
@@ -551,7 +551,7 @@ Daily Treasury Statement table III-C, debt subject to the statutory limit, one r
 - Primary key: record_date, src_line_nbr
 - Duplicate primary key: the first row by `_ingested_at desc, _page, _row_in_page` is kept; later copies are quarantined with reason `duplicate_key`.
 - Owner: data-platform
-- Freshness SLA: 96 hours
+- Freshness SLA: 120 hours
 - Null tokens: the bronze text 'null' (and the empty string) mean no value.
 
 ### Columns
@@ -600,7 +600,7 @@ Daily Treasury Statement table II, deposits and withdrawals of operating cash, o
 - Primary key: record_date, src_line_nbr
 - Duplicate primary key: the first row by `_ingested_at desc, _page, _row_in_page` is kept; later copies are quarantined with reason `duplicate_key`.
 - Owner: data-platform
-- Freshness SLA: 96 hours
+- Freshness SLA: 120 hours
 - Null tokens: the bronze text 'null' (and the empty string) mean no value.
 
 ### Columns
@@ -649,7 +649,7 @@ Daily Treasury Statement table I, operating cash balance of the US Treasury, one
 - Primary key: record_date, src_line_nbr
 - Duplicate primary key: the first row by `_ingested_at desc, _page, _row_in_page` is kept; later copies are quarantined with reason `duplicate_key`.
 - Owner: data-platform
-- Freshness SLA: 96 hours
+- Freshness SLA: 120 hours
 - Null tokens: the bronze text 'null' (and the empty string) mean no value.
 
 ### Columns
@@ -698,7 +698,7 @@ US Treasury daily par yield curve, one row per trading day and maturity since 19
 - Primary key: curve_date, tenor
 - Duplicate primary key: the first row by `_ingested_at desc, _page, _row_in_page` is kept; later copies are quarantined with reason `duplicate_key`.
 - Owner: data-platform
-- Freshness SLA: 96 hours
+- Freshness SLA: 120 hours
 
 ### Columns
 

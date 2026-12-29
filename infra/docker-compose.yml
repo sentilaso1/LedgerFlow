@@ -1,6 +1,7 @@
 # Lakehouse stack. Profile `core`: object store + Iceberg REST catalog + Trino + Postgres.
 # Profile `bi`: Superset (built, initialised and provisioned in one go; healthy means the dashboard is ready).
 # Profile `stream` (needs `core`): Redpanda + Coinbase producer + Spark Structured Streaming sink into Iceberg.
+# Profile `orchestrate` (needs `core`): Airflow 3. Do not run it together with `stream` in a small Docker VM.
 # Run: docker compose --env-file .env -f infra/docker-compose.yml --profile core up -d --wait
 #      docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile bi up -d --wait
 #      docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile stream up -d --build
@@ -22,6 +23,52 @@ x-superset: &superset
     POSTGRES_USER: ${POSTGRES_USER}
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     SUPERSET_DB: ${SUPERSET_DB:-superset}
+
+x-airflow: &airflow-common
+  image: ledgerflow-airflow:3.4.1-py312
+  build:
+    context: ..
+    dockerfile: infra/airflow/Dockerfile
+  profiles: [orchestrate]
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__CORE__PARALLELISM: "1"
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+    AIRFLOW__CORE__AUTH_MANAGER:
+      airflow.api_fastapi.auth.managers.simple.simple_auth_manager.SimpleAuthManager
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "${AIRFLOW_ADMIN_USER:-admin}:admin"
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE:
+      /opt/airflow/logs/simple_auth_manager_passwords.json
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN:
+      postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${AIRFLOW_DB:-airflow}
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET}
+    AIRFLOW__API__WORKERS: "1"
+    PYTHONPATH: /opt/ledgerflow
+    PYTHONUNBUFFERED: "1"  # show ingest progress in the task log as it happens
+    ICEBERG_REST_URI: http://iceberg-rest:8181
+    S3_ENDPOINT: http://objectstore:8333
+    S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+    S3_SECRET_KEY: ${S3_SECRET_KEY}
+    S3_REGION: ${S3_REGION:-us-east-1}
+    S3_BUCKET: ${S3_BUCKET:-lakehouse}
+    DBT_TRINO_HOST: trino
+    DBT_TRINO_PORT: "8080"
+    DBT_TRINO_USER: ${TRINO_USER:-ledgerflow}
+    DBT_TRINO_SCHEMA: ${DBT_TRINO_SCHEMA:-analytics}
+    LEDGERFLOW_OPS_DSN:
+      postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    SEC_LANDING_DIR: /opt/ledgerflow/data/landing/sec
+    SEC_CONTACT_EMAIL: ${SEC_CONTACT_EMAIL:-}
+  volumes:
+    - ../ledgerflow:/opt/ledgerflow/ledgerflow:ro
+    - ../dbt:/opt/ledgerflow/dbt:ro
+    - ../dags:/opt/airflow/dags:ro
+    - airflow-logs:/opt/airflow/logs
+    - ../reports/runs:/opt/ledgerflow/reports
+    - ../data/landing:/opt/ledgerflow/data/landing
 
 services:
   # S3-compatible object store (SeaweedFS: master + volume + filer + S3 gateway in one process).
@@ -197,6 +244,7 @@ services:
       # provisioning (infra/superset/provision.py) runs inside this container once the server is up
       SUPERSET_URL: http://localhost:8088
       TRINO_URI: trino://${TRINO_USER:-ledgerflow}@trino:8080/iceberg
+      BI_SCHEMA: ${BI_SCHEMA:-published}
     entrypoint: ["/bin/sh", "/provision/serve.sh"]
     volumes:
       - ./superset:/provision:ro
@@ -309,7 +357,130 @@ services:
     restart: unless-stopped
     mem_limit: 2g
 
+  # One-shot: ensure the `airflow` database exists, write the SimpleAuthManager password file, migrate DB.
+  airflow-init:
+    <<: *airflow-common
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *airflow-env
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      AIRFLOW_DB: ${AIRFLOW_DB:-airflow}
+      AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-admin}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD}
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        python - <<'PY'
+        import json
+        import os
+        import pathlib
+        import re
+        import psycopg2
+
+        target_db = os.environ.get("AIRFLOW_DB", "airflow").strip()
+        if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", target_db):
+            raise SystemExit(f"invalid AIRFLOW_DB identifier: {target_db!r}")
+
+        admin_user = os.environ.get("AIRFLOW_ADMIN_USER", "admin").strip()
+        admin_password = os.environ.get("AIRFLOW_ADMIN_PASSWORD", "")
+        if not admin_user or not admin_password:
+            raise SystemExit("AIRFLOW_ADMIN_USER and AIRFLOW_ADMIN_PASSWORD must be non-empty")
+
+        conn = psycopg2.connect(
+            host="postgres",
+            port=5432,
+            user=os.environ["POSTGRES_USER"],
+            password=os.environ["POSTGRES_PASSWORD"],
+            dbname=os.environ["POSTGRES_DB"],
+        )
+        conn.autocommit = True
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (target_db,))
+                if cur.fetchone() is None:
+                    cur.execute(f'CREATE DATABASE "{target_db}"')
+        finally:
+            conn.close()
+
+        pw_path = pathlib.Path(os.environ["AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE"])
+        pw_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = pw_path.with_suffix(".tmp")
+        tmp_path.write_text(json.dumps({admin_user: admin_password}), encoding="utf-8")
+        os.chmod(tmp_path, 0o600)
+        os.replace(tmp_path, pw_path)
+        PY
+        airflow db migrate
+    restart: "no"
+    mem_limit: 600m
+
+  airflow-apiserver:
+    <<: *airflow-common
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      trino:
+        condition: service_healthy
+      iceberg-rest:
+        condition: service_healthy
+    command: ["api-server"]
+    ports:
+      - "${AIRFLOW_PORT:-8090}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+    mem_limit: 900m
+
+  airflow-scheduler:
+    <<: *airflow-common
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      trino:
+        condition: service_healthy
+      iceberg-rest:
+        condition: service_healthy
+    command: ["scheduler"]
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type SchedulerJob --hostname \"$${HOSTNAME}\""]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+    mem_limit: 2g
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    command: ["dag-processor"]
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type DagProcessorJob --hostname \"$${HOSTNAME}\""]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+    mem_limit: 600m
+
 volumes:
+  airflow-logs:
   objectstore-data:
   iceberg-catalog:
   postgres-data:

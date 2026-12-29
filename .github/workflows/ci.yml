@@ -35,6 +35,22 @@ jobs:
       - run: pip install -e ".[dev,ingest]"
       - run: python -m pytest -m "not integration"
 
+  dag-integrity:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install Airflow with its official constraints
+        run: >
+          pip install "apache-airflow==3.4.1" apache-airflow-providers-standard pytest
+          --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt"
+      - run: airflow db migrate
+      - run: python -m pytest tests/dags -v
+        env:
+          PYTHONPATH: .
+
   dbt-parse:
     runs-on: ubuntu-24.04
     steps:

@@ -46,11 +46,14 @@ models:
     quarantine:
       +materialized: table
       +schema: quarantine
+    # `replace` keeps the Iceberg snapshot history, so `published` views can stay pinned to the last good build.
     marts:
       +materialized: table
+      +on_table_exists: replace
       +schema: marts
     ds:
       +materialized: table
+      +on_table_exists: replace
       +schema: ds
 
 seeds:

@@ -4,7 +4,7 @@ A data platform built entirely on real, public financial data: US banks (FDIC), 
 (SEC EDGAR), Treasury cash and debt, interest and exchange rates, and live crypto trades (Coinbase).
 The output is not just a pipeline but data products that data scientists and BI analysts can use directly.
 
-Status: Phases 1 to 6 done: FDIC banking, a bank-failure dataset for data scientists, a BI dashboard, Treasury and macro data, bitemporal SEC company fundamentals, and exactly-once streaming of Coinbase trades. All of it is real data. See [PLAN.md](PLAN.md) for the roadmap.
+Status: Phases 1 to 7 done: FDIC banking, a bank-failure dataset for data scientists, a BI dashboard, Treasury and macro data, bitemporal SEC company fundamentals, exactly-once streaming of Coinbase trades, and Airflow pipelines that publish only reconciled data. All of it is real data. See [PLAN.md](PLAN.md) for the roadmap.
 
 ## Data sources
 
@@ -259,6 +259,33 @@ cd dbt && dbt build --profiles-dir . --select tag:stream
 ```
 
 On a Docker VM with 8 GB, stop `spark-stream` before a full `dbt build`: Trino needs the memory.
+
+## Phase 7 results: Airflow, reconciliation and a publish gate (measured 2026-12-29)
+
+Every domain runs in Airflow 3.4.1 as `ingest -> dbt build -> record results -> reconcile -> publish -> SLA -> report`. Dashboards
+read views in the schema `published`, pinned to the Iceberg snapshots of the last run that passed every check
+([ADR 0004](docs/adr/0004-write-audit-publish.md)). Runs, reconciliations, test results, SLA checks and publications are
+kept in the Postgres schema `ops`; each run also writes a report ([example](docs/ops/sample_run_report.md)).
+
+| Run | Rows reconciled (source = bronze) | Difference | Time |
+| --- | ---: | ---: | ---: |
+| Treasury and FX | 837,580 | 0 | 6 min 13 s |
+| FDIC | 1,904,721 | 0 | 7 min 16 s |
+| Coinbase (rebuild from the stream tables) | 8,839,085 | 0 | 52 s |
+| SEC (after new archives) | 128,840,074 | 0 | 28 min 6 s |
+
+**Drill: one missing row.** One real row was deleted from the bronze table of the daily public debt. The next run found 8,461 rows
+instead of 8,462, two dbt tests failed as well, and nothing was published: the working table had 8,461 rows while users still
+read all 8,462. Reloading that year repaired it in 76 s.
+
+**A failure that was not planned.** The first SEC run in Airflow was killed at the 2 GB memory limit while loading. The gate refused to
+publish, as designed. The loader kept a separate copy of every repeated date and accession number; sharing them cut the
+peak for the failing bucket from 897 MB to 315 MB with identical output, and the rerun passed.
+
+Superset reads `published`: 24 of 24 charts return data and 6 of 6 KPIs match Trino.
+
+Start it with the profiles `core` and `orchestrate` (needs the `AIRFLOW_*` values of `.env.example`), then open http://localhost:8090.
+DAGs start paused. Everything runs on one machine with Docker limited to 10 GB, so heavy pipelines take turns.
 
 ## Run phase 1
 

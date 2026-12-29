@@ -23,7 +23,8 @@ TRINO_URI = os.environ.get("TRINO_URI", "trino://ledgerflow@trino:8080/iceberg")
 DBT_MARTS_DIR = os.environ.get("DBT_MARTS_DIR", "/dbt_marts")
 
 DB_NAME = "LedgerFlow Lakehouse"
-SCHEMA = "marts"
+# Views pinned to the last build that passed every check; set BI_SCHEMA=marts to read the working tables instead.
+SCHEMA = os.environ.get("BI_SCHEMA", "published")
 DASHBOARD_TITLE = "Banking System Health"
 DASHBOARD_SLUG = "banking-system-health"
 CERTIFICATION = {

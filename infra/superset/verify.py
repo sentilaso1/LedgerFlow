@@ -58,7 +58,7 @@ def main() -> int:
 
     u = urlparse(TRINO_URI)
     cur = trino.dbapi.connect(host=u.hostname, port=u.port, user=u.username, catalog="iceberg",
-                              schema="marts").cursor()
+                              schema=os.environ.get("BI_SCHEMA", "published")).cursor()
     cur.execute("""SELECT institutions, CAST(total_assets AS DOUBLE) / 1e6, roa_pct, equity_to_assets_pct,
                           noncurrent_assets_to_assets_pct, repdte
                    FROM agg_banking_quarter WHERE repdte = (SELECT MAX(repdte) FROM agg_banking_quarter)""")

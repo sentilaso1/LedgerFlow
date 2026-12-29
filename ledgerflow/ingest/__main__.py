@@ -497,6 +497,9 @@ class SecRunner:
                         utcnow(),
                         partition=partition,
                     )
+                    # Arrow holds its own copy: free the Python lists before the write needs memory.
+                    bf.columns.clear()
+                    bf.pool.clear()
                     bronze_rows = self.bronze.replace_partition(
                         sec_src.COMPANYFACTS_TABLE, arrow, "_partition", partition
                     )
