@@ -1,0 +1,59 @@
+name: docs
+
+# dbt docs site on GitHub Pages. Repository setting needed once: Settings > Pages > Source = GitHub Actions.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "dbt/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install -r dbt/requirements-dbt.txt
+      # No warehouse is reachable from CI: compiling needs one, so parse first and skip compiling. The site has
+      # no compiled SQL and no column types from the warehouse.
+      - name: Generate docs
+        run: |
+          dbt parse --project-dir dbt --profiles-dir dbt
+          dbt docs generate --no-compile --empty-catalog --static --project-dir dbt --profiles-dir dbt
+      - name: Stage the single-file site as index.html
+        run: |
+          mkdir -p site
+          cp dbt/target/static_index.html site/index.html
+      - uses: actions/configure-pages@v5.0.0
+      - uses: actions/upload-pages-artifact@v3.0.1
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4.0.5

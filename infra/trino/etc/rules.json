@@ -1,0 +1,55 @@
+{
+  "catalogs": [
+    {"user": "(engineer|ledgerflow)", "catalog": ".*", "allow": "all"},
+    {"user": ".*", "catalog": "(iceberg|system)", "allow": "read-only"},
+    {"user": ".*", "catalog": ".*", "allow": "none"}
+  ],
+  "schemas": [
+    {"user": "(engineer|ledgerflow)", "catalog": ".*", "schema": ".*", "owner": true},
+    {"user": ".*", "catalog": ".*", "schema": ".*", "owner": false}
+  ],
+  "tables": [
+    {
+      "user": "(engineer|ledgerflow)",
+      "catalog": ".*",
+      "schema": ".*",
+      "table": ".*",
+      "privileges": ["SELECT", "INSERT", "DELETE", "UPDATE", "OWNERSHIP", "GRANT_SELECT"]
+    },
+    {
+      "user": "data_scientist",
+      "catalog": "iceberg",
+      "schema": "(ds|published|marts|silver)",
+      "table": ".*",
+      "privileges": ["SELECT"]
+    },
+    {
+      "user": "analyst",
+      "catalog": "iceberg",
+      "schema": "published",
+      "table": ".*",
+      "privileges": ["SELECT"]
+    },
+    {
+      "user": ".*",
+      "catalog": "system",
+      "schema": "jdbc",
+      "table": ".*",
+      "privileges": ["SELECT"]
+    },
+    {
+      "user": ".*",
+      "catalog": ".*",
+      "schema": ".*",
+      "table": ".*",
+      "privileges": []
+    }
+  ],
+  "queries": [
+    {"user": "(engineer|ledgerflow)", "allow": ["execute", "view", "kill"]},
+    {"user": ".*", "allow": ["execute"]}
+  ],
+  "system_information": [
+    {"user": "(engineer|ledgerflow)", "allow": ["read", "write"]}
+  ]
+}

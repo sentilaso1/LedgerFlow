@@ -4,7 +4,9 @@ A data platform built entirely on real, public financial data: US banks (FDIC), 
 (SEC EDGAR), Treasury cash and debt, interest and exchange rates, and live crypto trades (Coinbase).
 The output is not just a pipeline but data products that data scientists and BI analysts can use directly.
 
-Status: Phases 1 to 9 done: FDIC banking, a bank-failure dataset for data scientists, a BI dashboard, Treasury and macro data, bitemporal SEC company fundamentals, exactly-once streaming of Coinbase trades, Airflow pipelines that publish only reconciled data, a ClickHouse serving layer, and monitoring with failure drills. All of it is real data. See [PLAN.md](PLAN.md) for the roadmap.
+Status: Phases 1 to 11 done: FDIC banking, a bank-failure dataset for data scientists, a BI dashboard, Treasury and macro data, bitemporal SEC company fundamentals, exactly-once streaming of Coinbase trades, Airflow pipelines that publish only reconciled data, a ClickHouse serving layer, monitoring with failure drills, and access roles. All of it is real data.
+
+Start here: [Getting started](docs/GETTING_STARTED.md) · [Architecture](docs/ARCHITECTURE.md) · [Access roles](docs/governance/ACCESS.md) · [Datasheets](docs/ds/README.md) · [dbt docs site](https://sentilaso1.github.io/LedgerFlow/) · [Roadmap](PLAN.md)
 
 ## Data sources
 
@@ -28,7 +30,7 @@ See [ADR 0002](docs/adr/0002-real-public-data-only.md) for access status and rej
 | BI analyst | Banking system health by state and size | Banking System Health dashboard |
 | BI analyst | Merger history, deposit share | `marts.dim_institution` (SCD2), `marts.fct_bank_quarter` |
 | BI analyst | Compare company financials | Company Financials Explorer dashboard |
-| BI analyst | Treasury liquidity, debt, rates | Treasury and Rates dashboard |
+| BI analyst | Treasury liquidity, debt, rates | `marts.fct_treasury_cash_daily`, `marts.fct_public_debt_daily`, `marts.fct_yield_curve_daily` |
 
 Each data product has a data dictionary, owner, update frequency, freshness SLA, quality checks and
 example queries. Contracts live in `ledgerflow/contracts/`; the generated dictionary is
@@ -121,8 +123,8 @@ Limits and the full method are in the datasheet: [docs/ds/bank_failure_features.
   in 2023 Q1 carry USD 319.4 bn of assets.
 - dbt tests reconcile state rows and size rows to the industry row, the industry row to `fct_bank_quarter`, and the
   failures total to `fct_bank_failure`.
-- Superset provisioning is code (`infra/superset/provision.py`, idempotent: rerunning leaves 1 database, 4 datasets,
-  14 charts, 1 dashboard). Superset 6.1.0 uses about 300 MiB of RAM.
+- Superset provisioning is code (`infra/superset/provision.py`, idempotent). At phase 3 it created 4 datasets
+  and 14 charts; it now creates both dashboards, so the FDIC and SEC pipelines must have published first. Superset 6.1.0 uses about 300 MiB of RAM.
 
 ```bash
 docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile bi up -d --wait
@@ -330,14 +332,25 @@ tests in CI, and integration tests run the publish logic and the producer agains
 
 Start it with `--profile core --profile observe`, then open Grafana at http://localhost:3000.
 
+## Phase 10 results: access roles (measured 2026-12-29)
+
+Trino gives each role only what it needs: analysts read `published`, data scientists also read `ds`, `marts` and `silver`, engineers and
+the pipelines write. `python scripts/verify_roles.py` ran 81 real statements as five users: 0 mismatches. ClickHouse has a read-only
+`bi` user limited to the `serving` views. The local Trino has no password check, so this shows authorization, not identity
+([details](docs/governance/ACCESS.md)).
+
 ## Run phase 1
 
+Requirements and Windows notes are in [Getting started](docs/GETTING_STARTED.md).
+
 ```bash
+cp .env.example .env                        # then set your own passwords
 pip install -e ".[dev,ingest]"
+make dbt-venv                               # dbt has its own environment
 docker compose --env-file .env -f infra/docker-compose.yml --profile core up -d --wait
 python -m ledgerflow.ingest fdic            # all FDIC datasets; reruns skip unchanged partitions
-cd dbt && dbt build --profiles-dir .
-cd ..   # phase 2 notebook (needs the ds extra)
+cd dbt && ../.venv-dbt/bin/dbt build --profiles-dir . --select staging.fdic+ --exclude bank_failure_features_macro && cd ..
+# phase 2 notebook
 pip install -e ".[ds]" && jupyter nbconvert --to notebook --execute --inplace notebooks/01_bank_failure_baseline.ipynb
 ```
 

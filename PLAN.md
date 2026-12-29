@@ -97,9 +97,11 @@ Giới hạn máy (RAM 16 GB, 20 nhân): profile docker compose `core` (SeaweedF
 | 5 | SEC EDGAR: bulk companyfacts → mô hình bitemporal → `ds.company_fundamentals_pit` + dashboard so sánh doanh nghiệp | Bất biến 6, 7 pass (cần email cho User-Agent) | $0 |
 | 6 | Streaming: Coinbase WebSocket → Redpanda → Spark → Iceberg; bù chỗ hụt từ REST; bar 1 phút, VWAP, biến động | Bất biến 8 pass; restart giữa chừng không mất/không trùng | $0 |
 | 7 | Airflow cho mọi domain: lịch, backfill, SLA độ tươi, data quality report, cảnh báo | Mỗi lần chạy ghi báo cáo; SLA đo được | $0 |
-| 8 | Phân quyền trên Trino (vai trò analyst / DS / engineer), data dictionary, dbt docs trên GitHub Pages | Vai trò khác nhau thấy đúng phạm vi dữ liệu | $0 |
-| 9 | README có số đo thật, ADR, ảnh dashboard, notebook mẫu, hướng dẫn dùng cho DS/BI | Người mới chạy được theo README | $0 |
-| 10 | (Tùy chọn) AWS: S3 + Glue Catalog cho Iceberg + Athena, Terraform + OIDC | Số đo trên AWS | Hỏi trước, dự kiến < $2 |
+| 8 | ClickHouse làm lớp phục vụ, nạp từ snapshot đã công bố, đổi phiên bản xanh/lam | Khớp Trino; benchmark thật | $0 |
+| 9 | Giám sát, cảnh báo, test tích hợp, diễn tập sự cố | Mọi kịch bản đạt, có runbook | $0 |
+| 10 | Phân quyền trên Trino và ClickHouse, dbt docs trên GitHub Pages | Vai trò khác nhau thấy đúng phạm vi dữ liệu | $0 |
+| 11 | Rà soát tài liệu, kiến trúc, hướng dẫn bắt đầu | Người mới chạy được theo hướng dẫn | $0 |
+| 12 | (Tùy chọn) AWS: S3 + Glue Catalog cho Iceberg + Athena, Terraform + OIDC | Số đo trên AWS | Hỏi trước, dự kiến < $2 |
 
 Thứ tự ưu tiên nếu thiếu thời gian: 0 → 1 → 2 → 3 là bản tối thiểu đã có giá trị (một domain hoàn chỉnh, có DS + BI).
 
@@ -113,10 +115,9 @@ Thứ tự ưu tiên nếu thiếu thời gian: 0 → 1 → 2 → 3 là bản t�
 | Trường FDIC thay đổi định nghĩa theo thời kỳ | Data contract ghi rõ phạm vi thời gian hợp lệ của từng trường; quarantine khi vi phạm |
 | RAM 16 GB | Profile compose tách nhỏ; Spark local; Trino 1 node |
 
-## 8. Quyết định cần bạn
+## 8. Quyết định
 
-1. Tạo repo public `sentilaso1/LedgerFlow` trên GitHub.
-2. Cho phép dùng email của bạn trong User-Agent khi gọi SEC (chỉ cần ở GĐ 5).
+Đã chốt: repo public; email liên hệ cho SEC đọc từ `SEC_CONTACT_EMAIL` trong `.env`, không nằm trong repo. Bản AWS cần duyệt chi phí trước.
 
 ## 9. Tiến độ
 
@@ -127,9 +128,11 @@ Thứ tự ưu tiên nếu thiếu thời gian: 0 → 1 → 2 → 3 là bản t�
 | 1 — Lát cắt FDIC | Xong 2026-12-19: 1,687,023 báo cáo quý (171 quý), 27,839 tổ chức, 185,731 sự kiện, 4,120 vụ đổ vỡ → bronze/silver/quarantine → `fct_bank_quarter`, `dim_institution` (SCD2, 71,338 phiên bản), `fct_bank_failure`; bất biến 1, 2, 3, 9 pass; ingest đầy đủ 14.3 phút (1.41 GB), `dbt build` 71 s (40 node); sửa catalog Iceberg (SQLite in-memory → file WAL) và giới hạn bộ nhớ Trino/SeaweedFS |
 | 2 — Data product DS #1 | Xong 2026-12-19: `ds.bank_failure_features` 1,683,293 dòng, point-in-time (báo cáo + 90 ngày), chia theo thời gian có khoảng đệm 1 năm; 6 test chống rò rỉ; notebook cơ sở (đọc bằng PyIceberg): AUC test 0.966–0.967, out-of-time 0.912–0.926; xáo nhãn → AUC trung bình 0.468; datasheet nêu rõ giới hạn (số liệu FDIC là bản đã sửa, không phải bản nộp lần đầu) |
 | 3 — BI #1 | Xong 2026-12-20: 3 mart tổng hợp (`agg_banking_quarter/state_quarter/size_quarter`) + 4 test đối soát; Superset 6.1.0 (compose profile `bi`) dựng và cấp nội dung bằng code; 4 dataset chứng nhận, dashboard *Banking System Health* 14 biểu đồ + 3 bộ lọc; KPI quý 2026-09-30 khớp truy vấn Trino trực tiếp |
-| 4 — Kho bạc & vĩ mô | Xong 2026-12-22: DTS (số dư, 494,529 dòng thu/chi, nợ), Debt to the Penny, đường cong lợi suất 1990→, tỷ giá ECB 1999→ → silver/marts → `ds.macro_daily` (13,504 ngày, giá trị dùng được từ ngày hôm sau) + `ds.bank_failure_features_macro`; bất biến 4, 5, 9 pass; notebook ablation: feature vĩ mô không cải thiện mô hình (test AUC 0.9676 → 0.9637); ingest gói A do agy (Gemini) viết |
-| 5 — SEC EDGAR | Xong 2026-12-22: bulk companyfacts + submissions (3 GB, tải 1 lần, sha256) → 127.8 triệu fact bronze → 28 triệu fact silver (53 chỉ tiêu) → `fct_financial_fact` bitemporal (14.8 triệu phiên bản, 6.04% khóa bị sửa) → `ds.company_fundamentals_pit` (1.44 triệu dòng) + dashboard *Company Financials Explorer*; bất biến 6, 7, 9 pass; gắn cờ 78 năm-công ty có lỗi gắn thẻ của chính doanh nghiệp; ingest do agy (Gemini) viết |
+| 4 — Kho bạc & vĩ mô | Xong 2026-12-22: DTS (số dư, 494,529 dòng thu/chi, nợ), Debt to the Penny, đường cong lợi suất 1990→, tỷ giá ECB 1999→ → silver/marts → `ds.macro_daily` (13,504 ngày, giá trị dùng được từ ngày hôm sau) + `ds.bank_failure_features_macro`; bất biến 4, 5, 9 pass; notebook ablation: feature vĩ mô không cải thiện mô hình (test AUC 0.9676 → 0.9637) |
+| 5 — SEC EDGAR | Xong 2026-12-22: bulk companyfacts + submissions (3 GB, tải 1 lần, sha256) → 127.8 triệu fact bronze → 28 triệu fact silver (53 chỉ tiêu) → `fct_financial_fact` bitemporal (14.8 triệu phiên bản, 6.04% khóa bị sửa) → `ds.company_fundamentals_pit` (1.44 triệu dòng) + dashboard *Company Financials Explorer*; bất biến 6, 7, 9 pass; gắn cờ 78 năm-công ty có lỗi gắn thẻ của chính doanh nghiệp |
 | 6 — Streaming | Xong 2026-12-29: Coinbase WebSocket + bù REST → Redpanda → Spark Structured Streaming → Iceberg (MERGE) → `ds.crypto_bars_1m` (19,860 nến) và `ds.crypto_realized_vol`; bù 7.9 triệu giao dịch trong 54 phút; bản ghi hỏng vào quarantine kèm lý do; đã sửa lỗi có thể ghi trùng do WebSocket và REST lệch nhau 1 µs; bất biến 8, 9 pass |
 | 7 — Airflow | Xong 2026-12-29: 4 pipeline chạy thật trên Airflow 3.4.1, đối soát lệch 0 (SEC 128.8 triệu dòng, 28 phút); công bố bằng view ghim snapshot; diễn tập xóa 1 dòng: chặn công bố, người dùng không thấy số sai; Superset đọc `published`, 24/24 biểu đồ, 6/6 KPI khớp |
 | 8 — ClickHouse | Xong 2026-12-29: nạp 8.8 triệu giao dịch + 14.9 triệu fact từ snapshot đã công bố trong 48 giây, 11/11 kiểm tra khớp Trino; tra cứu 7–43 ms (Trino 82–289 ms); quét toàn bộ giao dịch thì Trino nhanh hơn |
 | 9 — Độ tin cậy | Xong 2026-12-29: Prometheus + Grafana + 7 cảnh báo có test, 5 test tích hợp (Postgres, Redpanda), 4/4 kịch bản sự cố đạt; diễn tập phát hiện và sửa lỗi "catalog chết mà báo khỏe" |
+| 10 — Phân quyền | Xong 2026-12-29: 3 vai trò trên Trino, 81 câu lệnh kiểm tra thật, 0 sai lệch; người dùng `bi` chỉ đọc trên ClickHouse; dbt docs trên GitHub Pages |
+| 11 — Tài liệu | Xong 2026-12-29: kiến trúc, hướng dẫn bắt đầu, sửa các lỗi tìm thấy khi rà soát README và PLAN |
