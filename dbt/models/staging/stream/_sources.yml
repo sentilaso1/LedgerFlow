@@ -1,0 +1,25 @@
+version: 2
+
+sources:
+  - name: stream
+    description: >
+      Tables written by the Spark Structured Streaming sink (infra/spark/jobs/coinbase_sink.py) from the Kafka
+      topic coinbase.matches. These tables exist only after the stream profile has run once; the models built
+      on them carry the dbt tag `stream` (exclude them with `--exclude tag:stream`).
+    schema: stream
+    tables:
+      - name: coinbase_trades
+        description: >
+          One row per Coinbase Exchange match (product_id, trade_id), prices and sizes exact decimal(38,12),
+          deduplicated by the sink with MERGE on the natural key.
+        config:
+          loaded_at_field: ingested_at
+          freshness:
+            warn_after: {count: 15, period: minute}
+            error_after: {count: 60, period: minute}
+      - name: sink_batches
+        description: One audit row per sink micro batch (rows in, invalid, distinct, inserted, Kafka offsets).
+      - name: coinbase_trades_quarantine
+        description: >
+          Kafka records that could not become a valid trade: raw value, reason (the missing or unreadable
+          fields) and Kafka topic, partition and offset. One row per offset; nothing is dropped silently.

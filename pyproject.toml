@@ -28,6 +28,10 @@ ds = [
     "nbconvert==7.18.0",
     "ipykernel==7.4.0",
 ]
+stream = [
+    "websockets==15.0.1",
+    "confluent-kafka==2.8.0",
+]
 
 [tool.setuptools.packages.find]
 include = ["ledgerflow*"]

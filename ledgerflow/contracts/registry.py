@@ -743,6 +743,75 @@ SEC_SUBMISSIONS = Contract(
     freshness_sla_hours=_SEC_FRESH,
 )
 
+# ---------------------------------------------------------------- Coinbase streaming
+
+_CB_COLUMNS = (
+    Column("product_id", "string", False, "Coinbase product, for example BTC-USD.", source="product_id"),
+    Column("trade_id", "bigint", False, "Coinbase trade id, consecutive per product.", source="trade_id"),
+    Column("trade_time", "timestamp", False, "Match time, UTC, microsecond resolution.", source="time"),
+    Column("price", "decimal(38,12)", False, "Match price, USD per unit of the base currency.", unit="USD per unit",
+           source="price"),
+    Column("size", "decimal(38,12)", False, "Match size in units of the base currency.", unit="base currency units",
+           source="size"),
+    Column("side", "string", False, "Maker side of the match as sent by Coinbase (buy or sell).", source="side"),
+    Column("sequence", "bigint", True, "Channel sequence number; NULL for trades backfilled from the REST API.",
+           source="sequence"),
+    Column("maker_order_id", "string", True, "Order id of the resting (maker) order; NULL for REST backfill.",
+           source="maker_order_id"),
+    Column("taker_order_id", "string", True, "Order id of the aggressing (taker) order; NULL for REST backfill.",
+           source="taker_order_id"),
+    Column("source", "string", False, "ws for the WebSocket feed, rest for a gap backfill.", source="_source"),
+    Column("received_at", "timestamp", False, "When the producer received the message, UTC.", source="_received_at"),
+    Column("kafka_partition", "int", False, "Partition of the Kafka record the row came from.",
+           source="kafka_partition"),
+    Column("kafka_offset", "bigint", False, "Offset of the Kafka record within its partition.", source="kafka_offset"),
+    Column("ingested_at", "timestamp", False, "When the sink wrote the row to Iceberg, UTC.", source="ingested_at"),
+)
+
+COINBASE_TRADES = Contract(
+    name="coinbase_trades",
+    domain="crypto",
+    description=(
+        "Coinbase Exchange matches for BTC-USD and ETH-USD captured by the streaming pipeline "
+        "(WebSocket matches channel plus REST gap backfill -> Redpanda -> Spark Structured Streaming -> Iceberg "
+        "table stream.coinbase_trades). Only the captured window exists. The sink enforces the key (MERGE on "
+        "product_id and trade_id) and the rules below are checked by dbt tests on the mart."
+    ),
+    source=Source(
+        "Coinbase Exchange",
+        "https://docs.cdp.coinbase.com/exchange/docs/websocket-channels",
+        "Public WebSocket feed wss://ws-feed.exchange.coinbase.com and REST /products/<product>/trades, "
+        "no API key required.",
+        "Public market data of Coinbase Exchange; see the Coinbase terms for redistribution.",
+    ),
+    grain="One row per match: product (product_id) and trade id (trade_id).",
+    primary_key=("product_id", "trade_id"),
+    columns=_CB_COLUMNS,
+    rules=(
+        Rule("product_id_not_null", "Product must be present.", "product_id", "not_null"),
+        Rule("trade_id_not_null", "Trade id must be present.", "trade_id", "not_null"),
+        Rule("price_positive", "Price must be greater than zero.", "price", "expression", {"sql": "price > 0"}),
+        Rule("size_positive", "Size must be greater than zero.", "size", "expression", {"sql": "size > 0"}),
+        Rule("side_valid", "Side must be buy or sell.", "side", "in_set", {"values": ["buy", "sell"]}),
+    ),
+    invariants=(
+        Invariant(
+            "no_duplicate_trades",
+            "Per product there is at most one row per trade_id.",
+            "SELECT product_id, trade_id FROM stream.coinbase_trades GROUP BY 1, 2 HAVING count(*) > 1",
+        ),
+        Invariant(
+            "no_gaps_in_captured_range",
+            "Per product, trade_ids between the first and the last captured are all present "
+            "(count(distinct trade_id) = max - min + 1).",
+            "SELECT product_id FROM stream.coinbase_trades GROUP BY 1 "
+            "HAVING count(distinct trade_id) <> max(trade_id) - min(trade_id) + 1",
+        ),
+    ),
+    owner="data-platform",
+    freshness_sla_hours=1,
+)
+
 CONTRACTS: dict[str, Contract] = {
     c.name: c
     for c in (
@@ -758,6 +827,7 @@ CONTRACTS: dict[str, Contract] = {
         ECB_FX_DAILY,
         SEC_FACTS,
         SEC_SUBMISSIONS,
+        COINBASE_TRADES,
     )
 }
 

@@ -1,7 +1,9 @@
 # Lakehouse stack. Profile `core`: object store + Iceberg REST catalog + Trino + Postgres.
 # Profile `bi`: Superset (built, initialised and provisioned in one go; healthy means the dashboard is ready).
+# Profile `stream` (needs `core`): Redpanda + Coinbase producer + Spark Structured Streaming sink into Iceberg.
 # Run: docker compose --env-file .env -f infra/docker-compose.yml --profile core up -d --wait
 #      docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile bi up -d --wait
+#      docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile stream up -d --build
 name: ledgerflow
 
 x-s3-env: &s3-env
@@ -210,7 +212,106 @@ services:
       start_period: 40s
     mem_limit: 1536m
 
+  # Kafka-compatible broker (Redpanda, dev-container mode: one node, one core). Internal listener for containers,
+  # external listener on the host for local tooling.
+  redpanda:
+    image: redpandadata/redpanda:v25.3.1
+    profiles: [stream]
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=1G
+      - --reserve-memory=0M
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:${REDPANDA_KAFKA_PORT:-19092}
+    ports:
+      - "${REDPANDA_KAFKA_PORT:-19092}:19092"
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health --exit-when-healthy --watch=false | grep -q 'Healthy:.*true'"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 15s
+    mem_limit: 1536m
+
+  # One-shot: create the topic (2 partitions, 7 day retention) if it does not exist.
+  redpanda-init:
+    image: redpandadata/redpanda:v25.3.1
+    profiles: [stream]
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        B=redpanda:9092
+        rpk topic describe coinbase.matches --brokers $$B >/dev/null 2>&1 \
+          || rpk topic create coinbase.matches --brokers $$B --partitions 2 --replicas 1 -c retention.ms=604800000
+        rpk topic describe coinbase.matches --brokers $$B | head -12
+    restart: "no"
+    mem_limit: 256m
+
+  # Coinbase matches (WebSocket + REST gap backfill) -> Kafka. The state file lets a restart backfill what was missed.
+  coinbase-producer:
+    build:
+      context: ..
+      dockerfile: infra/stream/producer.Dockerfile
+    image: ledgerflow-coinbase-producer:1
+    profiles: [stream]
+    depends_on:
+      redpanda-init:
+        condition: service_completed_successfully
+    environment:
+      KAFKA_BOOTSTRAP: redpanda:9092
+      COINBASE_PRODUCTS: ${COINBASE_PRODUCTS:-BTC-USD,ETH-USD}
+    command: ["python", "-m", "ledgerflow.stream.producer", "--state-file", "/data/stream/producer_state.json"]
+    stop_grace_period: 60s  # a backfill stops between 10,000-trade chunks (about 10 s each)
+    volumes:
+      - ../data/stream:/data/stream
+    restart: unless-stopped
+    mem_limit: 256m
+
+  # Kafka -> Iceberg `stream.coinbase_trades` (30 s micro batches, MERGE on the natural key, checkpointed offsets).
+  # Healthy once the first trigger completed.
+  spark-stream:
+    build:
+      context: ./spark
+    image: ledgerflow-spark-stream:3.5.2
+    profiles: [stream]
+    depends_on:
+      redpanda-init:
+        condition: service_completed_successfully
+      iceberg-rest:
+        condition: service_healthy
+    environment:
+      <<: *s3-env
+      TZ: UTC
+      KAFKA_BOOTSTRAP: redpanda:9092
+      ICEBERG_REST_URI: http://iceberg-rest:8181
+      S3_ENDPOINT: http://objectstore:8333
+      CHECKPOINT_DIR: /checkpoints/coinbase_sink
+      TRIGGER_SECONDS: "30"
+    volumes:
+      - spark-checkpoints:/checkpoints
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/sink_ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+    restart: unless-stopped
+    mem_limit: 2g
+
 volumes:
   objectstore-data:
   iceberg-catalog:
   postgres-data:
+  redpanda-data:
+  spark-checkpoints:

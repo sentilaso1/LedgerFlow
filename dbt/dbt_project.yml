@@ -29,6 +29,8 @@ vars:
   macro_availability_lag_days: 1
   # Time split boundaries on as_of_date. Train labels look horizon days ahead, so the one-year embargo
   # between train and test keeps train labels from overlapping the test period.
+  # ds.crypto_realized_vol: minimum number of 1 minute log returns in the 60 minute window before a volatility is reported.
+  crypto_vol_min_returns: 10
   split_train_end: "2006-01-01"
   split_test_start: "2007-01-01"
   split_test_end: "2014-01-01"

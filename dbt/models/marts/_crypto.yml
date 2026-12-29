@@ -1,0 +1,56 @@
+version: 2
+
+models:
+  - name: fct_crypto_trade
+    description: >
+      One row per Coinbase Exchange match (BTC-USD, ETH-USD) captured by the streaming pipeline
+      (Redpanda -> Spark Structured Streaming -> Iceberg), keyed by (product_id, trade_id). Prices and sizes are
+      exact decimals (24,8), notional is the exact product. `side` is the maker side as Coinbase reports it;
+      taker_side is its opposite, the aggressor direction. Only the captured window exists: there is no history
+      before the first capture. Datasheet: docs/ds/crypto_bars.md.
+    meta:
+      owner: data-platform
+      consumer: crypto_bars_1m, crypto_realized_vol and analysts reading trades with Trino
+      freshness: continuous; the sink commits every 30 seconds, so ingested_at runs about 15 to 45 seconds behind trade_time
+    columns:
+      - name: product_id
+        description: Coinbase product, for example BTC-USD.
+        data_tests: [not_null]
+      - name: trade_id
+        description: Coinbase trade id, consecutive per product.
+        data_tests: [not_null]
+      - name: trade_time
+        description: Match time, UTC, microseconds.
+        data_tests: [not_null]
+      - name: trade_date
+        description: UTC calendar date of trade_time.
+      - name: price
+        description: Match price in USD per unit of the base currency, exact decimal(24,8).
+        data_tests: [not_null]
+      - name: size
+        description: Match size in units of the base currency, exact decimal(24,8).
+        data_tests: [not_null]
+      - name: notional
+        description: price * size in USD, exact decimal(38,16).
+      - name: side
+        description: Maker side of the match as sent by Coinbase (buy or sell).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [buy, sell]
+      - name: taker_side
+        description: Aggressor side, the opposite of side. A taker buy lifts a resting sell order.
+      - name: sequence
+        description: Coinbase channel sequence number; NULL for trades backfilled from the REST API.
+      - name: source
+        description: ws when the trade arrived on the WebSocket, rest when it was backfilled after a gap.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ws, rest]
+      - name: received_at
+        description: When the producer received the message, UTC.
+      - name: ingested_at
+        description: When the sink wrote the trade to Iceberg, UTC.
+      - name: ingest_latency_s
+        description: ingested_at minus trade_time in seconds (end to end latency, includes the 30 second micro batch).

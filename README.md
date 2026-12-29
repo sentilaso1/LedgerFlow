@@ -4,7 +4,7 @@ A data platform built entirely on real, public financial data: US banks (FDIC), 
 (SEC EDGAR), Treasury cash and debt, interest and exchange rates, and live crypto trades (Coinbase).
 The output is not just a pipeline but data products that data scientists and BI analysts can use directly.
 
-Status: Phases 1 to 5 done: FDIC banking, a bank-failure dataset for data scientists, a BI dashboard, Treasury and macro data, and bitemporal SEC company fundamentals. All of it is real data. See [PLAN.md](PLAN.md) for the roadmap.
+Status: Phases 1 to 6 done: FDIC banking, a bank-failure dataset for data scientists, a BI dashboard, Treasury and macro data, bitemporal SEC company fundamentals, and exactly-once streaming of Coinbase trades. All of it is real data. See [PLAN.md](PLAN.md) for the roadmap.
 
 ## Data sources
 
@@ -228,6 +228,37 @@ Download and load took 23 min.
 # needs SEC_CONTACT_EMAIL in .env (SEC fair-access policy)
 python -m ledgerflow.ingest sec --datasets companyfacts,submissions
 ```
+
+## Phase 6 results: Coinbase streaming, exactly once (measured 2026-12-29)
+
+```
+Coinbase WebSocket + REST gap backfill -> idempotent producer -> Redpanda -> Spark Structured Streaming -> Iceberg MERGE -> dbt
+```
+
+| Check | Measured |
+| --- | --- |
+| Trades stored | 8,839,085 (BTC-USD 7,617,722, ETH-USD 1,221,363) over 6 days 21.5 h |
+| Gaps and duplicates | 0 and 0: row count = distinct ids = id span for both products (Coinbase ids are consecutive) |
+| Outages survived | a host reboot (21 h 49 min), a stop of almost 6 days, producer restarts and a `kill -9` of the sink |
+| Long backfill | 7.9 million trades in 54 min within the public rate limit, producer memory 50 MiB |
+| Repeated records dropped | 110,744 of 8,949,285 read |
+| Steady-state latency | p50 18.8 s, p95 33.0 s (30 s micro batches) |
+
+**Data products.** `ds.crypto_bars_1m` (19,860 one-minute OHLCV bars with VWAP and taker buy/sell volume, exact decimals) and
+`ds.crypto_realized_vol` (60 minute realized volatility, point in time). Volume and notional reconcile to the trades exactly.
+
+**Nothing is dropped silently.** Unreadable records go to a quarantine table with the reason and Kafka offset.
+
+**Found by checking against the source.** The WebSocket feed and the REST API report the same trade up to one microsecond apart. That
+could make a file-pruning condition in the MERGE miss a match and store a trade twice. It was reproduced, then fixed.
+Details: [docs/ds/crypto_bars.md](docs/ds/crypto_bars.md).
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile stream up -d --build
+cd dbt && dbt build --profiles-dir . --select tag:stream
+```
+
+On a Docker VM with 8 GB, stop `spark-stream` before a full `dbt build`: Trino needs the memory.
 
 ## Run phase 1
 

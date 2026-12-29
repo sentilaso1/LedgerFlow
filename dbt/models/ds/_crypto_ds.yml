@@ -1,0 +1,75 @@
+version: 2
+
+models:
+  - name: crypto_bars_1m
+    description: >
+      One minute OHLCV bars per product from fct_crypto_trade, only for minutes with at least one trade.
+      buy_volume and sell_volume split the volume by taker (aggressor) side. The first and last minute captured
+      per product are flagged is_partial_bar (the capture started or stopped mid minute). Reconciles to the trades
+      (assert_crypto_bars_reconcile). Datasheet: docs/ds/crypto_bars.md.
+    meta:
+      owner: data-platform
+      consumer: crypto_realized_vol and analysts charting prices and volume
+      freshness: rebuilt on demand from the trades; the newest bar is partial until its minute has ended
+    columns:
+      - name: product_id
+        description: Coinbase product.
+        data_tests: [not_null]
+      - name: bar_minute
+        description: Start of the minute, UTC (grain with product_id).
+        data_tests: [not_null]
+      - name: open
+        description: Price of the first trade (lowest trade_id) in the minute.
+      - name: high
+        description: Highest trade price in the minute.
+      - name: low
+        description: Lowest trade price in the minute.
+      - name: close
+        description: Price of the last trade (highest trade_id) in the minute.
+      - name: volume
+        description: Sum of trade sizes in base currency units, exact decimal(38,8).
+      - name: notional
+        description: Sum of price * size in USD, exact decimal(38,16).
+      - name: vwap
+        description: notional / volume in USD, rounded to 8 decimals.
+      - name: trade_count
+        description: Number of trades in the minute.
+      - name: buy_volume
+        description: Volume of trades whose taker side is buy.
+      - name: sell_volume
+        description: Volume of trades whose taker side is sell.
+      - name: first_trade_id
+        description: Lowest trade_id in the minute.
+      - name: last_trade_id
+        description: Highest trade_id in the minute.
+      - name: is_partial_bar
+        description: True for the first and the last minute captured per product, whose trades may be incomplete.
+
+  - name: crypto_realized_vol
+    description: >
+      Rolling 60 minute realized volatility per product and minute, annualised with 525,600 minutes per year
+      (crypto trades 24/7), from 1 minute log returns of complete bars. A return needs two complete bars in
+      consecutive minutes. The row at bar_minute uses only bars up to that minute and is usable from available_at
+      (bar_minute + 1 minute). The vol is NULL until crypto_vol_min_returns (default 10) returns are in the window;
+      n_returns says how many were used. Datasheet: docs/ds/crypto_bars.md.
+    meta:
+      owner: data-platform
+      consumer: data scientists building crypto risk features; read directly with Trino or PyIceberg
+      freshness: rebuilt on demand from the bars
+    columns:
+      - name: product_id
+        description: Coinbase product.
+        data_tests: [not_null]
+      - name: bar_minute
+        description: Minute of the latest bar in the window (grain with product_id).
+        data_tests: [not_null]
+      - name: available_at
+        description: When the row can be used without look-ahead, bar_minute + 1 minute.
+      - name: close
+        description: Close of the bar at bar_minute.
+      - name: log_return
+        description: ln(close / previous close) when the previous complete bar is the previous minute, else NULL.
+      - name: n_returns
+        description: Number of log returns in the 60 minute window ending at bar_minute.
+      - name: realized_vol_60m_annualised
+        description: Sample standard deviation of the window's log returns times sqrt(525600), a fraction (0.5 means 50 percent a year). NULL below the minimum number of returns.
