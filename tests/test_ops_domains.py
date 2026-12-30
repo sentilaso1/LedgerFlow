@@ -39,6 +39,7 @@ def test_domains_match_specification():
     assert fdic.dbt_select == "staging.fdic+"
     assert [g.qualified_name for g in fdic.gold_tables] == [
         "marts.fct_bank_quarter",
+        "marts.fct_bank_solvency",
         "marts.dim_institution",
         "marts.fct_bank_failure",
         "marts.agg_banking_quarter",
@@ -46,6 +47,20 @@ def test_domains_match_specification():
         "marts.agg_banking_size_quarter",
         "ds.bank_failure_features",
         "ds.bank_failure_features_macro",
+    ]
+    assert [r.dataset for r in fdic.reconcile_datasets] == [
+        "financials",
+        "securities",
+        "institutions",
+        "history",
+        "failures",
+    ]
+    assert [s.contract_name for s in fdic.sla_datasets] == [
+        "fdic_financials",
+        "fdic_securities",
+        "fdic_institutions",
+        "fdic_history",
+        "fdic_failures",
     ]
 
     macro = get_domain("macro")
@@ -94,9 +109,9 @@ def test_iceberg_schemas_and_gold_deduplication():
         "stream",
     )
     # bank_failure_features_macro is shared by fdic and macro; ALL_GOLD_TABLES lists it once.
-    assert len(ALL_GOLD_TABLES) == 21
-    assert len({g.qualified_name for g in ALL_GOLD_TABLES}) == 21
-    assert len({g.name for g in ALL_GOLD_TABLES}) == 21
+    assert len(ALL_GOLD_TABLES) == 22
+    assert len({g.qualified_name for g in ALL_GOLD_TABLES}) == 22
+    assert len({g.name for g in ALL_GOLD_TABLES}) == 22
 
 
 def test_every_declared_dbt_model_and_contract_exists():

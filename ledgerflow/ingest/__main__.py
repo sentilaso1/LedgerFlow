@@ -63,13 +63,15 @@ class Runner:
         *,
         source: str = "fdic",
         min_interval: float | None = None,
+        landing: Landing | None = None,
+        bronze: Any = None,
     ):
         interval = min_interval if min_interval is not None else (0.5 if source == "fdic" else 0.4)
         self.run_id = run_id
         self.source = source
         self.client = client or JsonClient(min_interval=interval)
-        self.landing = Landing(make_s3_client(settings), settings.s3_bucket, source=source)
-        self.bronze = Bronze(connect(settings))
+        self.landing = landing or Landing(make_s3_client(settings), settings.s3_bucket, source=source)
+        self.bronze = bronze if bronze is not None else Bronze(connect(settings))
         self.stats: dict[str, DatasetStats] = {}
 
     def _stats(self, dataset: str) -> DatasetStats:
@@ -175,22 +177,39 @@ class Runner:
             f"{data.wire_bytes / 1e6:.1f} MB, {time.time() - t0:.1f}s"
         )
 
-    def run_financials(
-        self, agg_rows: list[dict[str, Any]], lo: str, hi: str, workers: int, force: bool
+    def run_partitioned(
+        self,
+        dataset: str,
+        agg_rows: list[dict[str, Any]],
+        lo: str,
+        hi: str,
+        workers: int,
+        force: bool,
     ) -> None:
-        spec = fd.SPECS["financials"]
-        wanted = [r for r in agg_rows if lo <= r["REPDTE"] <= hi]
-        if not wanted:
+        spec = fd.SPECS[dataset]
+        in_range = [r for r in agg_rows if lo <= r["REPDTE"] <= hi]
+        if not in_range:
             raise fd.SourceError(f"no report dates between {lo} and {hi}")
+        wanted = (
+            [r for r in in_range if r["REPDTE"] >= fd.SECURITIES_FIRST_REPDTE]
+            if dataset == "securities"
+            else in_range
+        )
+        stats = self._stats(dataset)
+        if not wanted:
+            print(f"[{dataset}] no partitions in {lo}..{hi} (starts {fd.SECURITIES_FIRST_REPDTE})")
+            return
         latest = latest_ok_manifests(self.bronze.manifest_rows())
-        stats = self._stats("financials")
 
         def work(row: dict[str, Any]) -> None:
             repdte, expected = row["REPDTE"], int(row["count"])
             partition = partition_name(repdte)
-            if should_skip(latest.get(("financials", partition)), row["_index"], expected, force):
+            if should_skip(latest.get((dataset, partition)), row["_index"], expected, force):
                 stats.skipped += 1
-                print(f"[financials {repdte}] skipped (unchanged: {expected:,} rows, index {row['_index']})")
+                print(
+                    f"[{dataset} {repdte}] skipped "
+                    f"(unchanged: {expected:,} rows, index {row['_index']})"
+                )
                 return
             started, t0 = utcnow(), time.time()
             try:
@@ -199,18 +218,23 @@ class Runner:
                     raise fd.SourceError(
                         f"{repdte}: partition has {data.expected_rows} rows, aggregate says {expected}"
                     )
-                self.load_one("financials", spec.table, data, partition, started, repdte=repdte)
+                self.load_one(dataset, spec.table, data, partition, started, repdte=repdte)
                 print(
-                    f"[financials {repdte}] {data.landed_rows:,} rows, {len(data.pages)} pages, "
+                    f"[{dataset} {repdte}] {data.landed_rows:,} rows, {len(data.pages)} pages, "
                     f"{data.wire_bytes / 1e6:.1f} MB, {time.time() - t0:.1f}s"
                 )
             except Exception as exc:  # keep other partitions going; reported at the end
                 stats.failed += 1
                 stats.failures.append(f"{repdte}: {exc}")
-                print(f"[financials {repdte}] FAILED: {exc}", file=sys.stderr)
+                print(f"[{dataset} {repdte}] FAILED: {exc}", file=sys.stderr)
 
         with ThreadPoolExecutor(max_workers=workers) as pool:
             list(pool.map(work, wanted))
+
+    def run_financials(
+        self, agg_rows: list[dict[str, Any]], lo: str, hi: str, workers: int, force: bool
+    ) -> None:
+        self.run_partitioned("financials", agg_rows, lo, hi, workers, force)
 
     def run_treasury_dataset(
         self,
@@ -342,13 +366,16 @@ def run(args: argparse.Namespace) -> int:
     exit_code = 0
     agg_rows: list[dict[str, Any]] = []
     try:
-        if "financials_agg" in datasets or "financials" in datasets:
+        if {"financials_agg", "financials", "securities"} & set(datasets):
             agg_rows = runner.run_agg(write="financials_agg" in datasets)
         for name in ("institutions", "history", "failures"):
             if name in datasets:
                 runner.run_whole(fd.SPECS[name])
-        if "financials" in datasets:
-            runner.run_financials(agg_rows, args.repdte_from, args.repdte_to, args.workers, args.force)
+        for name in ("financials", "securities"):
+            if name in datasets:
+                runner.run_partitioned(
+                    name, agg_rows, args.repdte_from, args.repdte_to, args.workers, args.force
+                )
     except Exception as exc:
         print(f"FAILED: {exc}", file=sys.stderr)
         exit_code = 1

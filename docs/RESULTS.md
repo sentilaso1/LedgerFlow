@@ -1,0 +1,319 @@
+# Measured results by phase
+
+What each phase loaded, checked and measured, with the date of the measurement. Every number comes from a run on
+the local stack against real public data. The short version is in the [README](../README.md).
+
+## Phase 1 results (measured 2026-12-19, local stack)
+
+Every FDIC call report since 1984 goes through landing → bronze → silver/quarantine → marts.
+
+| Table | Rows |
+| --- | --- |
+| `bronze.fdic_financials` | 1,687,023 (171 report dates, 1984-03-31 to 2026-09-30) |
+| `silver.fdic_financials` / quarantine | 1,687,022 / 1 (missing total liabilities) |
+| `silver.fdic_history` / quarantine | 182,964 / 2,767 (no certificate number), institution-level events |
+| `silver.fdic_institutions` | 27,839 |
+| `silver.fdic_failures` | 4,120 (3,527 failures, 593 assistance transactions) |
+| `marts.fct_bank_quarter` | 1,687,022 rows, 47 columns |
+| `marts.dim_institution` (SCD2) | 71,338 versions for 47,659 institutions |
+| `marts.fct_bank_failure` | 4,120 |
+
+Checks:
+- Source count = bronze = silver + quarantine for every partition.
+- Per report date, the row count and the exact sums of assets and deposits equal FDIC's own server-side aggregates for all 171 dates.
+- Assets = liabilities + total equity on every silver row, within 10 thousand USD of rounding. 1,141 rows (0.068%, almost all from 1984–1990 savings institutions) carry a documented gap and are flagged, not dropped. See [ADR 0003](adr/0003-fdic-ingest-and-balance-sheet-identity.md).
+- No call reports after a failure date (failures since 1993).
+- SCD2 versions have no overlaps and exactly one current version per institution.
+- 52 merger events lack two distinct institutions in the FDIC data; this is reported as a warning.
+
+Timing:
+- Full financials ingest: 14.3 min for 1.41 GB over the API, which caps request rate.
+- Institutions, history and failures: 3.1 min.
+- `dbt build` of 40 models and tests: 71 s.
+
+Sanity check against public history: 140 bank failures in 2009, 157 in 2010 and 5 in 2023. Industry assets were $3.38T on 1984-03-31 and $26.95T on 2026-09-30.
+
+## Phase 2 results: `ds.bank_failure_features` (measured 2026-12-19)
+
+This is a point-in-time dataset for predicting whether a bank fails within 12 months. It is built for data
+scientists.
+
+**Dataset**
+- 1,683,293 rows covering 24,042 banks.
+- `as_of_date` = report date + 90 days. Features come only from that filing and the filing exactly one year earlier.
+- 3,729 rows are excluded because the bank had already failed by `as_of_date`.
+
+**Splits** (by time, with a one-year embargo so train labels never overlap the test period)
+
+| split | `as_of_date` | rows | positives |
+| --- | --- | --- | --- |
+| train | before 2006 | 1,147,479 | 8,910 |
+| test | 2007 to 2013 | 221,996 | 2,009 |
+| out-of-time | 2014 on | 256,447 | 184 |
+
+**Leakage tests (dbt)**
+- No feature dated after `as_of_date`.
+- Labels fall strictly inside (`as_of_date`, +365 days].
+- No bank that had already exited appears.
+- The embargo holds.
+
+Baseline from [notebooks/01_bank_failure_baseline.ipynb](../notebooks/01_bank_failure_baseline.ipynb), fit on train
+only:
+
+| model | split | ROC AUC | PR AUC | recall in riskiest 5% |
+| --- | --- | --- | --- | --- |
+| logistic regression | test | 0.966 | 0.431 | 85.2% |
+| gradient boosting | test | 0.967 | 0.418 | 86.0% |
+| logistic regression | out-of-time | 0.912 | 0.209 | 78.3% |
+| gradient boosting | out-of-time | 0.926 | 0.194 | 81.5% |
+
+Leakage checks in the notebook:
+- With shuffled train labels, test AUC averages 0.468 over 8 shuffles.
+- A random split overstates AUC by 0.014 compared with the time split.
+
+Limits and the full method are in the datasheet: [docs/ds/bank_failure_features.md](ds/bank_failure_features.md).
+
+## Phase 3 results: Superset dashboard "Banking System Health" (measured 2026-12-20)
+
+![Banking System Health](img/banking-system-health.png)
+
+- Certified datasets (Superset `extra.certification`) on `marts.agg_banking_quarter`, `agg_banking_state_quarter`,
+  `agg_banking_size_quarter` and `fct_bank_failure`. Ratios (ROA, equity/assets, noncurrent/assets) are saved
+  metrics computed from sums, so they stay correct at any filter. Income is year to date in call reports and is
+  annualized as `netinc * 4 / quarter number` before ROA.
+- 14 charts: 5 latest-quarter KPIs, institutions and assets over time, failures per year with failed assets, ROA and
+  noncurrent assets over time, ROA map and table by state, size-class share of assets and institutions, size table.
+  Native filters: quarter range, state, size class.
+- Latest quarter 2026-09-30, Superset and a direct Trino query agree: 4,284 institutions, USD 26,952.6 bn assets,
+  ROA 1.27%, equity/assets 9.58%, noncurrent/assets 0.36%.
+- Spot checks from the data itself: 140 failures in 2009 and 157 in 2010 (FDIC's published counts); the two failures
+  in 2023 Q1 carry USD 319.4 bn of assets.
+- dbt tests reconcile state rows and size rows to the industry row, the industry row to `fct_bank_quarter`, and the
+  failures total to `fct_bank_failure`.
+- Superset provisioning is code (`infra/superset/provision.py`, idempotent). At phase 3 it created 4 datasets
+  and 14 charts; it now creates both dashboards, so the FDIC and SEC pipelines must have published first. Superset 6.1.0 uses about 300 MiB of RAM.
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile bi up -d --wait
+# http://localhost:8088  (SUPERSET_ADMIN_USER / SUPERSET_ADMIN_PASSWORD from .env)
+docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile bi exec superset python /provision/verify.py
+```
+
+## Phase 4 results: Treasury and macro (measured 2026-12-22)
+
+Sources loaded into bronze, all at full history:
+
+| Source | Rows | Range |
+| --- | --- | --- |
+| Daily Treasury Statement, operating cash | 16,874 | from 2005 |
+| Daily Treasury Statement, deposits and withdrawals | 494,529 | from 2005 |
+| Daily Treasury Statement, debt subject to limit | 40,551 | from 2005 |
+| Debt to the Penny | 8,458 days | from 1993 |
+| Treasury par yield curve | 9,249 days (100,440 tenor points) | from 1990 |
+| ECB reference rates | 267,031 rows | from 1999 |
+
+Load times: 7 min for Treasury and 2.4 min for ECB. Every partition passed the same completeness checks as the FDIC load (source count = landed = bronze, no duplicates). 2,417 ECB rows with an empty value went to quarantine.
+
+Invariants:
+
+- **Cash ledger:** opening + deposits − withdrawals = closing holds within rounding on 5,326 of 5,328 days. The 2 exceptions are named in the test.
+- **Continuity:** each day opens at the previous day's closing balance. There are 0 breaks in 5,327 day pairs.
+- **Month to date:** published daily totals sum to the month-to-date figure in 104 of 112 month/side pairs. In each of the other 4 months, deposits and withdrawals are off by the same amount, so the net flow is unchanged.
+- **DTS debt vs Debt to the Penny:** they agree exactly on 5,325 of 5,328 days.
+  - The 3 exceptions are documented source anomalies.
+  - This check replaces "DTS month = Monthly Treasury Statement". DTS is on a cash basis and MTS on a budget basis, so that comparison is not an identity.
+- **Row counts:** they reconcile in every partition.
+
+`ds.macro_daily` has 13,504 days, from 1990 to now.
+
+- Contents: Treasury yields, curve slope and an inversion flag, public debt and its growth, the TGA cash balance, and EUR/USD.
+- Each value is usable from the day after it is published. A test checks this point-in-time rule.
+- `ds.bank_failure_features_macro` joins these values to the bank features as of each `as_of_date`.
+
+Measured ablation in [notebooks/02_macro_ablation.ipynb](../notebooks/02_macro_ablation.ipynb), gradient boosting, fixed seed:
+
+| split | ROC AUC without macro | ROC AUC with macro | bootstrap 95% CI of the change |
+| --- | --- | --- | --- |
+| test | 0.9676 | 0.9637 | −0.0058 to −0.0026 |
+| out-of-time | 0.9309 | 0.9218 | −0.0346 to +0.0086 |
+
+Macro features did not help here. They are the same for every bank on a given date, so they mostly encode timing. Datasheet: [docs/ds/macro_daily.md](ds/macro_daily.md).
+
+```bash
+python -m ledgerflow.ingest treasury    # DTS, Debt to the Penny, yield curve (reruns skip unchanged years)
+python -m ledgerflow.ingest ecb
+```
+
+## Phase 5 results: SEC EDGAR company fundamentals, bitemporal (measured 2026-12-22)
+
+![Company Financials Explorer](img/company-financials-explorer.png)
+
+**Ingest.** The SEC bulk files `companyfacts.zip` (1.43 GB) and `submissions.zip` (1.59 GB) are downloaded once, with size and sha256 checks, to a gitignored host folder.
+
+| Table | Rows |
+| --- | --- |
+| `bronze.sec_companyfacts` | 127,821,103 XBRL facts, 18,401 companies, 0.90 GB of Parquet, 100 CIK buckets each reconciled to its manifest |
+| `bronze.sec_submissions` | 998,128 filer records |
+| `silver.sec_facts` | 28,004,599 facts for 53 curated concepts, plus 1,621 quarantined duplicates |
+
+Download and load took 23 min.
+
+**Bitemporal model.** `marts.fct_financial_fact` keeps every version of every figure: 14,848,510 versions of 13,904,084 keys. Each version has two time axes:
+- the reporting period;
+- `known_from` / `known_to`, from the filing date of the version to the filing date of the next different value.
+
+839,367 keys (6.04%) were later restated, 8.76% of annual figures.
+
+**Example: General Electric, FY2017 net income**
+
+| Filed | Value |
+| --- | --- |
+| 2018-02-23 | −5,786 M USD |
+| 2019-02-26 (restated) | −8,484 M USD |
+
+`ds.company_fundamentals_pit` returns the original −5,786 M USD as of 2018-03-31, because the restatement was not public yet.
+
+**Point-in-time data product.** `ds.company_fundamentals_pit` has 1,438,475 rows (16,313 companies, month ends from 2009-06 to 2026-11).
+- Each row holds the latest annual and balance sheet values known on that date, and only values filed at least a day before it.
+- Ties between parallel series for the same period resolve deterministically: duration closest to a year, then earliest start. A dbt test makes sure no ties remain.
+
+**Invariants, measured.**
+- Assets = liabilities + equity in the same filing: 0.083% of 834,606 pairs differ by more than 1,000 USD (tolerance 0.15%).
+- Derived Q4 (fiscal year minus nine months) equals reported Q4 within 2,000 USD or 0.5% in 87.8% of 133,801 cases (floor 85%).
+- Versions never overlap, and an as-of query replayed before each restatement returns the original value.
+- Row counts reconcile in every bucket.
+
+**Data quality.** Real filer tagging errors are flagged, not changed: 78 of 115,156 company-years in `agg_company_annual` (for example one filer's net income of 1,620 bn USD on 0.1 bn USD of revenue). The dashboard and `has_implausible_value` in the ds table let users exclude them.
+
+**Dashboard.** "Company Financials Explorer" in Superset:
+- 10 charts: revenue and net income over fiscal years, net margin by SIC division, assets vs ROA, restatement rates by filing year, top companies.
+- Filters: company, ticker, SIC division and fiscal year.
+
+`verify.py` checks all 24 charts of both dashboards and the KPIs against Trino.
+
+**Build time.** A full `dbt build` of 186 models and tests takes about 11 minutes on a 16 GB laptop. The SEC steps run as 20 CIK slices to stay inside Trino's memory.
+
+```bash
+# needs SEC_CONTACT_EMAIL in .env (SEC fair-access policy)
+python -m ledgerflow.ingest sec --datasets companyfacts,submissions
+```
+
+## Phase 6 results: Coinbase streaming, exactly once (measured 2026-12-29)
+
+```
+Coinbase WebSocket + REST gap backfill -> idempotent producer -> Redpanda -> Spark Structured Streaming -> Iceberg MERGE -> dbt
+```
+
+| Check | Measured |
+| --- | --- |
+| Trades stored | 8,839,085 (BTC-USD 7,617,722, ETH-USD 1,221,363) over 6 days 21.5 h |
+| Gaps and duplicates | 0 and 0: row count = distinct ids = id span for both products (Coinbase ids are consecutive) |
+| Outages survived | a host reboot (21 h 49 min), a stop of almost 6 days, producer restarts and a `kill -9` of the sink |
+| Long backfill | 7.9 million trades in 54 min within the public rate limit, producer memory 50 MiB |
+| Repeated records dropped | 110,744 of 8,949,285 read |
+| Steady-state latency | p50 18.8 s, p95 33.0 s (30 s micro batches) |
+
+**Data products.** `ds.crypto_bars_1m` (19,860 one-minute OHLCV bars with VWAP and taker buy/sell volume, exact decimals) and
+`ds.crypto_realized_vol` (60 minute realized volatility, point in time). Volume and notional reconcile to the trades exactly.
+
+**Nothing is dropped silently.** Unreadable records go to a quarantine table with the reason and Kafka offset.
+
+**Found by checking against the source.** The WebSocket feed and the REST API report the same trade up to one microsecond apart. That
+could make a file-pruning condition in the MERGE miss a match and store a trade twice. It was reproduced, then fixed.
+Details: [docs/ds/crypto_bars.md](ds/crypto_bars.md).
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile stream up -d --build
+cd dbt && dbt build --profiles-dir . --select tag:stream
+```
+
+On a Docker VM with 8 GB, stop `spark-stream` before a full `dbt build`: Trino needs the memory.
+
+## Phase 7 results: Airflow, reconciliation and a publish gate (measured 2026-12-29)
+
+Every domain runs in Airflow 3.4.1 as `ingest -> dbt build -> record results -> reconcile -> publish -> SLA -> report`. Dashboards
+read views in the schema `published`, pinned to the Iceberg snapshots of the last run that passed every check
+([ADR 0004](adr/0004-write-audit-publish.md)). Runs, reconciliations, test results, SLA checks and publications are
+kept in the Postgres schema `ops`; each run also writes a report ([example](ops/sample_run_report.md)).
+
+| Run | Rows reconciled (source = bronze) | Difference | Time |
+| --- | ---: | ---: | ---: |
+| Treasury and FX | 837,580 | 0 | 6 min 13 s |
+| FDIC | 1,904,721 | 0 | 7 min 16 s |
+| Coinbase (rebuild from the stream tables) | 8,839,085 | 0 | 52 s |
+| SEC (after new archives) | 128,840,074 | 0 | 28 min 6 s |
+
+**Drill: one missing row.** One real row was deleted from the bronze table of the daily public debt. The next run found 8,461 rows
+instead of 8,462, two dbt tests failed as well, and nothing was published: the working table had 8,461 rows while users still
+read all 8,462. Reloading that year repaired it in 76 s.
+
+**A failure that was not planned.** The first SEC run in Airflow was killed at the 2 GB memory limit while loading. The gate refused to
+publish, as designed. The loader kept a separate copy of every repeated date and accession number; sharing them cut the
+peak for the failing bucket from 897 MB to 315 MB with identical output, and the rerun passed.
+
+Superset reads `published`: 24 of 24 charts return data and 6 of 6 KPIs match Trino.
+
+Start it with the profiles `core` and `orchestrate` (needs the `AIRFLOW_*` values of `.env.example`), then open http://localhost:8090.
+DAGs start paused. Everything runs on one machine with Docker limited to 10 GB, so heavy pipelines take turns.
+
+## Phase 8 results: ClickHouse serving layer (measured 2026-12-29)
+
+ClickHouse 26.8 holds a disposable copy of the published tables for lookups and dashboards; Iceberg stays the source of truth
+([ADR 0005](adr/0005-clickhouse-serving-layer.md), [table design](serving/clickhouse.md)). A rebuild loads the idle colour from the
+published Iceberg snapshots, compares it with Trino, and only then switches the views. Loading 8,839,085 trades and 14,850,330
+versioned SEC facts, plus all 11 checks, took 48 s inside a 2 GB container.
+
+Median of 20 runs, client on the same machine, both engines returning the same rows:
+
+| Query | Trino | ClickHouse |
+| --- | ---: | ---: |
+| One trade by id | 237 ms | 9 ms |
+| Ten largest companies by revenue | 82 ms | 7 ms |
+| Net income history of one company | 165 ms | 22 ms |
+| Facts of one company as of a date | 187 ms | 29 ms |
+| Facts first reported by one filing | 289 ms | 43 ms |
+| Annual totals per metric and year | 390 ms | 140 ms |
+| Daily volume per product (full scan) | **707 ms** | 1,116 ms |
+
+Trino wins the full scan of trades: the ClickHouse view removes duplicates while reading (`FINAL`). The projection by company cuts the rows
+read from 286,720 to 8,192, and the time index on trades from 8.8 to 1.7 million. The indexes on filing number and
+publication date did not help in these tests. All results: [reports/clickhouse_bench.json](../reports/clickhouse_bench.json).
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile serve up -d --wait
+pip install -e ".[ops]" && python -m ledgerflow.serving rebuild && python -m ledgerflow.serving bench
+```
+
+## Phase 9 results: monitoring and failure drills (measured 2026-12-29)
+
+An exporter turns the `ops` tables and the stream state into Prometheus metrics; seven alert rules link to
+[runbooks](runbooks), and Grafana shows reconciliation, freshness and published age first. The rules have their own
+tests in CI, and integration tests run the publish logic and the producer against real Postgres and Redpanda containers.
+
+| Drill (`python scripts/drills/<name>.py --yes`) | Result |
+| --- | --- |
+| `missing_row`: remove one row from a silver table | Difference of 1 detected, publishing refused, row restored |
+| `sink_crash`: kill the Spark sink during live trading | Resumed from its checkpoint: 0 duplicates, 0 missing trade ids |
+| `poison_message`: send unreadable messages | 2 of 2 quarantined with a reason, 2 of 2 valid rows stored |
+| `catalog_down`: stop the Iceberg catalog | Failed at first and exposed a blind spot, now fixed ([postmortem](postmortems/2026-12-29-catalog-outage-looked-healthy.md)) |
+
+Start it with `--profile core --profile observe`, then open Grafana at http://localhost:3000.
+
+## Phase 10 results: access roles (measured 2026-12-29)
+
+Trino gives each role only what it needs: analysts read `published`, data scientists also read `ds`, `marts` and `silver`, engineers and
+the pipelines write. `python scripts/verify_roles.py` ran 81 real statements as five users: 0 mismatches. ClickHouse has a read-only
+`bi` user limited to the `serving` views. The local Trino has no password check, so this shows authorization, not identity
+([details](governance/ACCESS.md)).
+
+## Phase 13 results: bank watchlist (measured 2026-12-30)
+
+| Step | Result |
+| --- | --- |
+| New source data | 1,033,266 rows of bank securities values, 131 quarters, 218 s; source = bronze = silver, difference 0 |
+| Cross-check | Total securities equal the sum of their parts and the value in the main call report table, for every bank with equity of its own |
+| Gate | The first Airflow run was refused: 17 rows from 4 US branches of foreign banks and one row whose filing is in quarantine broke the new check. The check was scoped to banks with equity, not loosened; the second run published in 3 min 55 s |
+| Scores | 724,432 bank-quarters, 104 quarters, 3.5 min on a laptop |
+| Decision value | Since 2014, 25 reviews per quarter catch 44 of 58 failures; the better single ratio catches 39 |
+
+Method, full table and limits: [ds/bank_watch.md](ds/bank_watch.md).

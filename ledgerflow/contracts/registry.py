@@ -165,6 +165,79 @@ FDIC_FINANCIALS = Contract(
     freshness_sla_hours=24 * 100,
 )
 
+# ---------------------------------------------------------------- securities
+
+_SECURITIES_COLUMNS = (
+    Column("cert", "int", False, "FDIC certificate number identifying the institution."),
+    Column("repdte", "date", False, "Report date of the call report (quarter end)."),
+    Column("sc", _MONEY, True, "Total securities.", unit=_UNIT),
+    Column("scaf", _MONEY, True, "Available-for-sale securities, fair value.", unit=_UNIT),
+    Column(
+        "scaa",
+        _MONEY,
+        True,
+        "Available-for-sale securities, amortized cost. Null before 2012 for savings institutions that "
+        "filed the thrift report.",
+        unit=_UNIT,
+    ),
+    Column(
+        "schf",
+        _MONEY,
+        True,
+        "Held-to-maturity securities, fair value. Null before 2012 for savings institutions that filed "
+        "the thrift report.",
+        unit=_UNIT,
+    ),
+    Column("scha", _MONEY, True, "Held-to-maturity securities, amortized cost.", unit=_UNIT),
+    Column("schtmres", _MONEY, True, "Credit loss allowance on held-to-maturity securities.", unit=_UNIT),
+    Column("sceqfv", _MONEY, True, "Equity securities at fair value.", unit=_UNIT),
+    Column("bro", _MONEY, True, "Brokered deposits.", unit=_UNIT),
+)
+
+FDIC_SECURITIES = Contract(
+    name="fdic_securities",
+    domain="banking",
+    description=(
+        "Securities fair values, amortized costs and credit loss allowances plus brokered deposits from "
+        "FDIC call reports, one row per insured institution per quarterly report date from 1994-03-31 "
+        "onward. Amounts are reported in USD thousands. scaa and schf are null before 2012 for savings "
+        "institutions that filed the thrift report."
+    ),
+    source=_src("financials"),
+    grain="One row per institution (CERT) per report date (REPDTE).",
+    primary_key=("cert", "repdte"),
+    columns=_SECURITIES_COLUMNS,
+    rules=_casts(_SECURITIES_COLUMNS)
+    + (
+        Rule(
+            "repdte_format",
+            "Report date must be formatted YYYYMMDD and be a real date.",
+            "repdte",
+            "date_format",
+            {"format": "%Y%m%d"},
+        ),
+        Rule("cert_not_null", "Certificate number must be present.", "cert", "not_null"),
+        Rule("repdte_not_null", "Report date must be present.", "repdte", "not_null"),
+    ),
+    invariants=(
+        Invariant(
+            "securities_components_tie",
+            "In silver, total securities (SC) equals available-for-sale fair value (SCAF) plus "
+            "held-to-maturity amortized cost (SCHA) minus held-to-maturity credit loss allowance "
+            "(SCHTMRES, null counted as 0) plus equity securities at fair value (SCEQFV, null counted as 0) "
+            "within 10 USD thousand where SC, SCAF and SCHA are non-null, and equals SC in "
+            "marts.fct_bank_quarter for the same key. US branches of foreign banks (null EQTOT) file a "
+            "different report without this split and are left out.",
+            "SELECT * FROM silver.fdic_securities WHERE sc IS NOT NULL AND scaf IS NOT NULL "
+            "AND scha IS NOT NULL "
+            "AND abs(sc - (scaf + scha - coalesce(schtmres, 0) + coalesce(sceqfv, 0))) > 10",
+        ),
+        _reconciliation("securities"),
+    ),
+    owner="data-platform",
+    freshness_sla_hours=24 * 100,
+)
+
 # --------------------------------------------------------------- institutions
 
 _INST_COLUMNS = (
@@ -817,6 +890,7 @@ CONTRACTS: dict[str, Contract] = {
     c.name: c
     for c in (
         FDIC_FINANCIALS,
+        FDIC_SECURITIES,
         FDIC_INSTITUTIONS,
         FDIC_HISTORY,
         FDIC_FAILURES,

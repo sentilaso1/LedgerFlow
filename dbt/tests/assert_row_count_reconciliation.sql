@@ -8,7 +8,7 @@ with latest as (
             row_number() over (partition by dataset, partition order by finished_at desc) as rn
         from {{ source('bronze', 'ingest_manifest') }}
         where status = 'ok'
-            and dataset in ('financials', 'institutions', 'history', 'failures')
+            and dataset in ('financials', 'securities', 'institutions', 'history', 'failures')
     )
     where rn = 1
 ),
@@ -16,6 +16,9 @@ with latest as (
 bronze_n as (
     select 'financials' as dataset, 'repdte=' || coalesce(repdte, '') as partition, count(*) as n
     from {{ source('bronze', 'fdic_financials') }} group by 2
+    union all
+    select 'securities' as dataset, 'repdte=' || coalesce(repdte, '') as partition, count(*) as n
+    from {{ source('bronze', 'fdic_securities') }} group by 2
     union all select 'institutions', 'all', count(*) from {{ source('bronze', 'fdic_institutions') }}
     union all select 'history', 'all', count(*) from {{ source('bronze', 'fdic_history') }}
     union all select 'failures', 'all', count(*) from {{ source('bronze', 'fdic_failures') }}
@@ -27,6 +30,12 @@ processed_n as (
     union all
     select 'financials', 'repdte=' || coalesce(repdte, ''), count(*)
     from {{ ref('fdic_financials_quarantine') }} group by 2
+    union all
+    select 'securities' as dataset, 'repdte=' || date_format(repdte, '%Y%m%d') as partition, count(*) as n
+    from {{ ref('fdic_securities') }} group by 2
+    union all
+    select 'securities', 'repdte=' || coalesce(repdte, ''), count(*)
+    from {{ ref('fdic_securities_quarantine') }} group by 2
     union all select 'institutions', 'all', count(*) from {{ ref('fdic_institutions') }}
     union all select 'institutions', 'all', count(*) from {{ ref('fdic_institutions_quarantine') }}
     union all select 'history', 'all', count(*) from {{ ref('fdic_history') }}

@@ -12,6 +12,7 @@ log = logging.getLogger("ledgerflow.ingest")
 
 BASE_URL = "https://api.fdic.gov/banks"
 PAGE_SIZE = 10_000
+SECURITIES_FIRST_REPDTE = "19940331"  # fair values start with 1994
 
 
 class SourceError(RuntimeError):
@@ -26,6 +27,7 @@ class DatasetSpec:
     sort_by: str = "CERT"  # /financials: unique within a report date; ID is not sortable on any endpoint
     partitioned: bool = False  # True: one partition per REPDTE
     uniform_keys: bool = False  # True: every record is expected to carry the same keys
+    fields: str = ""
 
     @property
     def table(self) -> str:
@@ -34,12 +36,19 @@ class DatasetSpec:
 
 SPECS: dict[str, DatasetSpec] = {
     "financials": DatasetSpec("financials", "financials", partitioned=True, uniform_keys=True),
+    "securities": DatasetSpec(
+        "securities",
+        "financials",
+        partitioned=True,
+        uniform_keys=True,
+        fields="CERT,REPDTE,SC,SCAF,SCAA,SCHF,SCHA,SCHTMRES,SCEQFV,BRO",
+    ),
     "institutions": DatasetSpec("institutions", "institutions"),
     "history": DatasetSpec("history", "history", filters="ORG_ROLE_CDE:FI"),
     "failures": DatasetSpec("failures", "failures", uniform_keys=True),
 }
 AGG_NAME = "financials_agg"
-ALL_DATASETS = ["financials_agg", "institutions", "history", "failures", "financials"]
+ALL_DATASETS = ["financials_agg", "institutions", "history", "failures", "financials", "securities"]
 
 
 def page_offsets(total: int, page_size: int = PAGE_SIZE) -> list[int]:
@@ -56,6 +65,8 @@ def page_url(
     params = {"limit": limit, "offset": offset, "sort_by": spec.sort_by, "sort_order": "ASC"}
     if filters:
         params["filters"] = filters
+    if spec.fields:
+        params["fields"] = spec.fields
     return f"{base_url}/{spec.endpoint}?{urlencode(params)}"
 
 

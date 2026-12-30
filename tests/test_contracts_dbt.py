@@ -225,3 +225,32 @@ def test_sec_submissions_contract():
     sub = get_contract("sec_submissions")
     assert sub.primary_key == ("cik",) and sub.validate() == []
     assert {r.rule_id for r in sub.rules if r.severity == "warn"} == {"sic_format", "fiscal_year_end_format"}
+
+
+def test_fdic_securities_contract_and_macros():
+    sec_fdic = get_contract("fdic_securities")
+    assert sec_fdic.validate() == []
+    assert sec_fdic.primary_key == ("cert", "repdte")
+    assert [c.name for c in sec_fdic.columns] == [
+        "cert",
+        "repdte",
+        "sc",
+        "scaf",
+        "scaa",
+        "schf",
+        "scha",
+        "schtmres",
+        "sceqfv",
+        "bro",
+    ]
+    money = [c for c in sec_fdic.columns if c.name not in ("cert", "repdte")]
+    assert all(c.logical_type == "decimal(20,0)" and c.unit == "USD thousands" and c.nullable for c in money)
+    assert "thrift" in sec_fdic.description.lower()
+    assert {inv.invariant_id for inv in sec_fdic.invariants} == {
+        "securities_components_tie",
+        "row_count_reconciliation",
+    }
+    sql = render_macros(sec_fdic)
+    assert "as double" not in sql
+    assert "'repdte_format'" in sql and "'cert_not_null'" in sql and "'repdte_not_null'" in sql
+    assert "cast(null as varchar)" in sql

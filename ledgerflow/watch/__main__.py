@@ -1,0 +1,196 @@
+"""CLI: python -m ledgerflow.watch {run,check}."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from ledgerflow.ops.store import OpsStore
+from ledgerflow.watch import backtest, model, report, seal, store, watchlist
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Create the argument parser for `python -m ledgerflow.watch`."""
+    parser = argparse.ArgumentParser(prog="python -m ledgerflow.watch")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_run = sub.add_parser(
+        "run",
+        help="score published snapshots, write ds.bank_watch_scores, and render private/public reports",
+    )
+    p_run.add_argument("--out-dir", type=Path, default=Path("reports/watch"))
+    p_run.add_argument("--public-dir", type=Path, default=Path("docs/watch"))
+    p_run.add_argument("--no-write", action="store_true", help="skip writing ds.bank_watch_scores")
+    p_run.add_argument(
+        "--seal", action="store_true", help="publish the fingerprint of this quarter's watchlist (once per quarter)"
+    )
+
+    sub.add_parser(
+        "check",
+        help="verify ds.bank_watch_scores matches the currently published ds.bank_failure_features snapshot",
+    )
+    return parser
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _run_pipeline(
+    *,
+    out_dir: Path,
+    public_dir: Path,
+    no_write: bool,
+    seal_quarter: bool,
+    ops_store: OpsStore | None,
+    catalog: Any | None,
+    scored_at: datetime,
+) -> int:
+    t_start = time.monotonic()
+
+    t0 = time.monotonic()
+    inputs = store.load_published_inputs(ops_store=ops_store, catalog=catalog)
+    print(
+        f"[watch] loaded inputs rows={len(inputs.frame):,} "
+        f"features_snapshot={inputs.features_snapshot_id} "
+        f"solvency_snapshot={inputs.solvency_snapshot_id} ({time.monotonic() - t0:.1f}s)"
+    )
+
+    t0 = time.monotonic()
+    scored_df = model.score_walk_forward(inputs.frame)
+    latest_as_of = max(scored_df["as_of_date"])
+    quarters = int(scored_df["as_of_date"].nunique())
+    print(
+        f"[watch] scored rows={len(scored_df):,} quarters={quarters} "
+        f"latest_as_of={latest_as_of.isoformat()} ({time.monotonic() - t0:.1f}s)"
+    )
+
+    t0 = time.monotonic()
+    bt = backtest.run_backtest(scored_df)
+    watch_df = watchlist.build_watchlist(scored_df)
+    print(
+        f"[watch] backtest caught_25={bt.headline_caught_since_2014}/{bt.headline_failed_since_2014} "
+        f"watchlist_rows={len(watch_df):,} ({time.monotonic() - t0:.1f}s)"
+    )
+
+    scores_table_df = store.build_watch_scores_frame(
+        scored_df,
+        features_snapshot_id=inputs.features_snapshot_id,
+        solvency_snapshot_id=inputs.solvency_snapshot_id,
+        scored_at=scored_at,
+    )
+    store.validate_watch_scores(scores_table_df, expected_rows=inputs.expected_scored_rows)
+
+    if no_write:
+        print(f"[watch] validated {len(scores_table_df):,} rows (--no-write: table commit skipped)")
+    else:
+        t0 = time.monotonic()
+        written = store.write_watch_scores(
+            scores_table_df,
+            expected_rows=inputs.expected_scored_rows,
+            catalog=catalog,
+        )
+        print(f"[watch] wrote {store.WATCH_SCORES_TABLE} rows={written:,} ({time.monotonic() - t0:.1f}s)")
+
+    t0 = time.monotonic()
+    watch_result = report.WatchResult(
+        as_of_date=latest_as_of,
+        scored_rows=len(scored_df),
+        scored_quarters=quarters,
+        features_snapshot_id=inputs.features_snapshot_id,
+        solvency_snapshot_id=inputs.solvency_snapshot_id,
+        failures_snapshot_id=inputs.failures_snapshot_id,
+        scored_at=scored_at,
+        backtest=bt,
+        watchlist=watch_df,
+    )
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    as_of_tag = latest_as_of.isoformat()
+    private_html_path = out_dir / f"watchlist_{as_of_tag}.html"
+    private_csv_path = out_dir / f"watchlist_{as_of_tag}.csv"
+    private_html_path.write_text(report.render(watch_result, public=False), encoding="utf-8")
+    watch_df.to_csv(private_csv_path, index=False, lineterminator="\n")
+
+    public_dir.mkdir(parents=True, exist_ok=True)
+    public_html_path = public_dir / "index.html"
+    public_json_path = public_dir / "backtest.json"
+    public_html_path.write_text(report.render(watch_result, public=True), encoding="utf-8")
+    public_json_path.write_text(
+        json.dumps(watch_result.to_public_dict(), indent=2) + "\n",
+        encoding="utf-8",
+    )
+    print(
+        f"[watch] wrote {private_html_path}, {private_csv_path}, "
+        f"{public_html_path}, {public_json_path} ({time.monotonic() - t0:.1f}s; "
+        f"total {time.monotonic() - t_start:.1f}s)"
+    )
+    if seal_quarter:
+        latest = scored_df.loc[scored_df["as_of_date"] == latest_as_of]
+        entry = {
+            "as_of_date": as_of_tag,
+            "sealed_at": scored_at.isoformat(timespec="seconds"),
+            "banks_scored": int(len(latest)),
+            "banks_to_review": int((watch_df["tier"] == "review").sum()),
+            "banks_to_monitor": int((watch_df["tier"] == "monitor").sum()),
+            "expected_failures_within_12m": round(float(latest["score"].sum()), 2),
+            "features_snapshot_id": inputs.features_snapshot_id,
+            "solvency_snapshot_id": inputs.solvency_snapshot_id,
+        }
+        if seal.seal_forecast(private_csv_path, public_dir, entry):
+            print(f"[watch] sealed {as_of_tag} in {public_dir / seal.FORECASTS_FILE}")
+        else:
+            print(f"[watch] {as_of_tag} was already sealed; the first fingerprint stays")
+    return 0
+
+
+def main(
+    argv: list[str] | None = None,
+    *,
+    ops_store: OpsStore | None = None,
+    catalog: Any | None = None,
+    now: datetime | None = None,
+) -> int:
+    """Execute one watch subcommand and return its process exit code."""
+    try:
+        args = build_parser().parse_args(argv)
+    except SystemExit as exc:
+        if isinstance(exc.code, int):
+            return exc.code
+        return 0 if exc.code is None else 2
+
+    scored_at = now if now is not None else _utcnow()
+    try:
+        if args.command == "run":
+            return _run_pipeline(
+                out_dir=args.out_dir,
+                public_dir=args.public_dir,
+                no_write=bool(args.no_write),
+                seal_quarter=bool(args.seal),
+                ops_store=ops_store,
+                catalog=catalog,
+                scored_at=scored_at,
+            )
+
+        t0 = time.monotonic()
+        status = store.check_watch_scores(ops_store=ops_store, catalog=catalog)
+        if not status.ok:
+            print(f"FAILED: {status.detail}", file=sys.stderr)
+            return 1
+        print(
+            f"[watch] check ok: {store.WATCH_SCORES_TABLE} rows={status.row_count:,} "
+            f"features_snapshot_id={status.published_snapshot_id} ({time.monotonic() - t0:.1f}s)"
+        )
+        return 0
+    except Exception as exc:
+        print(f"FAILED: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

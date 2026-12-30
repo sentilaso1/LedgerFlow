@@ -288,9 +288,9 @@ def test_cli_end_to_end_lifecycle_and_idempotent_retries(tmp_path: Path):
 
     assert len(store.runs) == 1
     assert len(store.get_dq_results("r-100")) == 2
-    assert len(store.get_reconciliation_results("r-100")) == 4
+    assert len(store.get_reconciliation_results("r-100")) == 5
     assert len(store.get_run_publications("r-100")) == len(get_domain("fdic").gold_tables)
-    assert len(store.get_sla_results("r-100")) == 4
+    assert len(store.get_sla_results("r-100")) == 5
 
     out_dir = tmp_path / "out"
     assert (

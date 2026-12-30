@@ -390,6 +390,59 @@ Directory of FDIC-insured institutions, active and closed, one row per certifica
 | --- | --- | --- |
 | row_count_reconciliation | For every ingested institutions partition in the latest successful run, rows reported by the source equal rows landed in bronze equal silver plus quarantine rows. | `SELECT * FROM bronze.ingest_manifest WHERE dataset = 'institutions' AND expected_rows <> bronze_rows` |
 
+## fdic_securities
+
+Securities fair values, amortized costs and credit loss allowances plus brokered deposits from FDIC call reports, one row per insured institution per quarterly report date from 1994-03-31 onward. Amounts are reported in USD thousands. scaa and schf are null before 2012 for savings institutions that filed the thrift report.
+
+- Domain: banking
+- Source: FDIC, <https://api.fdic.gov/banks/financials>
+- Access: Public BankFind REST API, paginated JSON, no API key required.
+- License: US government work, public domain.
+- Grain: One row per institution (CERT) per report date (REPDTE).
+- Primary key: cert, repdte
+- Duplicate primary key: the first row by `_ingested_at desc, _page, _row_in_page` is kept; later copies are quarantined with reason `duplicate_key`.
+- Owner: data-platform
+- Freshness SLA: 2400 hours
+
+### Columns
+
+| Name | Source field | Type | Nullable | Unit | Sensitivity | Valid range | Description |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| cert | CERT | int | no |  | public | all | FDIC certificate number identifying the institution. |
+| repdte | REPDTE | date | no |  | public | all | Report date of the call report (quarter end). |
+| sc | SC | decimal(20,0) | yes | USD thousands | public | all | Total securities. |
+| scaf | SCAF | decimal(20,0) | yes | USD thousands | public | all | Available-for-sale securities, fair value. |
+| scaa | SCAA | decimal(20,0) | yes | USD thousands | public | all | Available-for-sale securities, amortized cost. Null before 2012 for savings institutions that filed the thrift report. |
+| schf | SCHF | decimal(20,0) | yes | USD thousands | public | all | Held-to-maturity securities, fair value. Null before 2012 for savings institutions that filed the thrift report. |
+| scha | SCHA | decimal(20,0) | yes | USD thousands | public | all | Held-to-maturity securities, amortized cost. |
+| schtmres | SCHTMRES | decimal(20,0) | yes | USD thousands | public | all | Credit loss allowance on held-to-maturity securities. |
+| sceqfv | SCEQFV | decimal(20,0) | yes | USD thousands | public | all | Equity securities at fair value. |
+| bro | BRO | decimal(20,0) | yes | USD thousands | public | all | Brokered deposits. |
+
+### Rules
+
+| Rule | Column | Kind | Params | Severity | Description |
+| --- | --- | --- | --- | --- | --- |
+| cert_castable | cert | castable |  | reject | cert must be a valid int when present. |
+| sc_castable | sc | castable |  | reject | sc must be a valid decimal(20,0) when present. |
+| scaf_castable | scaf | castable |  | reject | scaf must be a valid decimal(20,0) when present. |
+| scaa_castable | scaa | castable |  | reject | scaa must be a valid decimal(20,0) when present. |
+| schf_castable | schf | castable |  | reject | schf must be a valid decimal(20,0) when present. |
+| scha_castable | scha | castable |  | reject | scha must be a valid decimal(20,0) when present. |
+| schtmres_castable | schtmres | castable |  | reject | schtmres must be a valid decimal(20,0) when present. |
+| sceqfv_castable | sceqfv | castable |  | reject | sceqfv must be a valid decimal(20,0) when present. |
+| bro_castable | bro | castable |  | reject | bro must be a valid decimal(20,0) when present. |
+| repdte_format | repdte | date_format | {"format": "%Y%m%d"} | reject | Report date must be formatted YYYYMMDD and be a real date. |
+| cert_not_null | cert | not_null |  | reject | Certificate number must be present. |
+| repdte_not_null | repdte | not_null |  | reject | Report date must be present. |
+
+### Invariants
+
+| Invariant | Description | SQL hint |
+| --- | --- | --- |
+| securities_components_tie | In silver, total securities (SC) equals available-for-sale fair value (SCAF) plus held-to-maturity amortized cost (SCHA) minus held-to-maturity credit loss allowance (SCHTMRES, null counted as 0) plus equity securities at fair value (SCEQFV, null counted as 0) within 10 USD thousand where SC, SCAF and SCHA are non-null, and equals SC in marts.fct_bank_quarter for the same key. US branches of foreign banks (null EQTOT) file a different report without this split and are left out. | `SELECT * FROM silver.fdic_securities WHERE sc IS NOT NULL AND scaf IS NOT NULL AND scha IS NOT NULL AND abs(sc - (scaf + scha - coalesce(schtmres, 0) + coalesce(sceqfv, 0))) > 10` |
+| row_count_reconciliation | For every ingested securities partition in the latest successful run, rows reported by the source equal rows landed in bronze equal silver plus quarantine rows. | `SELECT * FROM bronze.ingest_manifest WHERE dataset = 'securities' AND expected_rows <> bronze_rows` |
+
 ## sec_facts
 
 SEC EDGAR company fundamentals (XBRL companyfacts): one reported value of a curated concept for a company, period and filing. A value is repeated in every later filing that shows it as a comparative, so the same period appears many times with different accn and filed. Only the curated concepts of the seed sec_core_concepts are curated into silver; bronze keeps every fact.

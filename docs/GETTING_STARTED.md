@@ -153,6 +153,7 @@ Run these one or two at a time. Each needs `core`.
 | Pipelines in Airflow (runs ingest, dbt, reconcile, publish) | `... --profile core --profile orchestrate up -d --wait` | http://localhost:8090 (user `AIRFLOW_ADMIN_USER`, password `AIRFLOW_ADMIN_PASSWORD`). DAGs start paused. |
 | Coinbase streaming | `... --profile core --profile stream up -d --build` then `cd dbt` and `dbt build --profiles-dir . --select tag:stream` | none. Stop `spark-stream` before a full `dbt build` on an 8 GB VM |
 | ClickHouse serving copy | `... --profile core --profile serve up -d --wait`, then `pip install -e ".[ops]"` and `python -m ledgerflow.serving rebuild` | http://localhost:8123 |
+| Bank watchlist | `pip install -e ".[watch]"`, then `python -m ledgerflow.watch run` (needs a published FDIC run) | `reports/watch/*.html` |
 | Monitoring | `... --profile core --profile observe up -d --wait` | Grafana http://localhost:3000, Prometheus http://localhost:9090 |
 
 `...` stands for `docker compose --env-file .env -f infra/docker-compose.yml`.

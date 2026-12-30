@@ -101,6 +101,7 @@ Giới hạn máy (RAM 16 GB, 20 nhân): profile docker compose `core` (SeaweedF
 | 9 | Giám sát, cảnh báo, test tích hợp, diễn tập sự cố | Mọi kịch bản đạt, có runbook | $0 |
 | 10 | Phân quyền trên Trino và ClickHouse, dbt docs trên GitHub Pages | Vai trò khác nhau thấy đúng phạm vi dữ liệu | $0 |
 | 11 | Rà soát tài liệu, kiến trúc, hướng dẫn bắt đầu | Người mới chạy được theo hướng dẫn | $0 |
+| 13 | **Hỗ trợ quyết định**: danh sách ngân hàng cần soi mỗi quý, hai phép kiểm tra (điểm đổ vỡ, lỗ ẩn), backtest so với cách đơn giản, niêm phong dự báo | Có câu trả lời "soi bao nhiêu là đủ" bằng số đo; nêu rõ các vụ bỏ lọt | $0 |
 | 12 | (Tùy chọn) AWS: S3 + Glue Catalog cho Iceberg + Athena, Terraform + OIDC | Số đo trên AWS | Hỏi trước, dự kiến < $2 |
 
 Thứ tự ưu tiên nếu thiếu thời gian: 0 → 1 → 2 → 3 là bản tối thiểu đã có giá trị (một domain hoàn chỉnh, có DS + BI).
@@ -136,3 +137,19 @@ Thứ tự ưu tiên nếu thiếu thời gian: 0 → 1 → 2 → 3 là bản t�
 | 9 — Độ tin cậy | Xong 2026-12-29: Prometheus + Grafana + 7 cảnh báo có test, 5 test tích hợp (Postgres, Redpanda), 4/4 kịch bản sự cố đạt; diễn tập phát hiện và sửa lỗi "catalog chết mà báo khỏe" |
 | 10 — Phân quyền | Xong 2026-12-29: 3 vai trò trên Trino, 81 câu lệnh kiểm tra thật, 0 sai lệch; người dùng `bi` chỉ đọc trên ClickHouse; dbt docs trên GitHub Pages |
 | 11 — Tài liệu | Xong 2026-12-29: kiến trúc, hướng dẫn bắt đầu, sửa các lỗi tìm thấy khi rà soát README và PLAN |
+| 13 — Hỗ trợ quyết định | Xong 2026-12-30: thêm 1,033,266 dòng giá trị chứng khoán từ FDIC (đối soát lệch 0) → `fct_bank_solvency` → `ds.bank_watch_scores` (724,432 dòng, 104 quý). Từ 2014, soi 25 ngân hàng mỗi quý bắt được 44/58 vụ đổ vỡ (tỷ lệ đơn giản tốt nhất: 39); soi 100 thì thêm 3 vụ. Mô hình bỏ lọt SVB, phép kiểm tra lỗ ẩn gắn cờ trước 163 ngày; cả hai bỏ lọt Signature và First Republic. Quý 2026-12-29 đã niêm phong |
+
+## 10. Kế hoạch tiếp theo
+
+Nguyên tắc: làm sâu thêm, không thêm công nghệ. Mỗi bước phải trả lời được một câu hỏi mà bước trước còn bỏ ngỏ.
+
+| Bước | Câu hỏi | Việc cần làm | Tiêu chí hoàn thành | Chi phí |
+|---|---|---|---|---|
+| A. Chấm điểm dự báo thật | Danh sách có đúng khi chưa biết trước kết quả không? | Mỗi quý niêm phong một danh sách; thêm lệnh chấm: đối chiếu CSV với mã băm rồi so với danh sách đổ vỡ FDIC | Có bảng thành tích công khai, kể cả lần sai. Đợt niêm phong đầu chấm đủ vào cuối 2027 | $0 |
+| B. Dùng số liệu nộp lần đầu | Backtest đang được lợi bao nhiêu từ số liệu đã sửa? | Lấy bản nộp gốc từ FFIEC nếu tải được miễn phí, so với bản hiện tại, chạy lại backtest | Ghi rõ mức chênh, kể cả khi kết quả kém đi | $0 |
+| C. Điểm mù First Republic | Lỗ ẩn nằm ở khoản vay thì sao? | Ước lượng lỗ của khoản vay lãi suất cố định theo kỳ hạn và biến động lợi suất (đã có dữ liệu Kho bạc) | Đo được số ngân hàng bắt thêm và số cảnh báo sai thêm; không tốt hơn thì ghi lại và bỏ | $0 |
+| D. Thử với người dùng thật | Người ngoài có hiểu và dùng được không? | Mời 2 đến 3 người (kế toán, tín dụng, BI) đọc báo cáo và làm một quyết định mẫu | Ghi lại chỗ họ hiểu sai, sửa báo cáo | $0 |
+| E. Chạy thử trên máy trắng | Hướng dẫn có chạy được không? | Làm theo `GETTING_STARTED.md` trên máy ảo sạch | Người mới ra được danh sách theo hướng dẫn | $0 |
+| F. (Tùy chọn) GĐ 12 trên AWS | Có chạy được trên đám mây không? | Như GĐ 12 | Số đo trên AWS | Hỏi trước, dự kiến < $2 |
+
+Thứ tự đề xuất: C → B → D → E. Bước A chạy song song mỗi quý.

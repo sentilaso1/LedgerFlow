@@ -10,6 +10,8 @@ sources:
     tables:
       - name: fdic_financials
         description: Call report rows, one partition per report date (REPDTE).
+      - name: fdic_securities
+        description: Call report securities fair values, amortized costs and brokered deposits from 1994-03-31 onward, one partition per report date (REPDTE).
       - name: fdic_financials_agg
         description: FDIC's own server-side aggregates per report date, the reference for industry totals.
       - name: fdic_institutions

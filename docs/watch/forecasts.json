@@ -1,0 +1,13 @@
+[
+  {
+    "as_of_date": "2026-12-29",
+    "sealed_at": "2026-12-30T12:16:29+00:00",
+    "banks_scored": 4283,
+    "banks_to_review": 26,
+    "banks_to_monitor": 75,
+    "expected_failures_within_12m": 3.85,
+    "features_snapshot_id": 4204945597901093245,
+    "solvency_snapshot_id": 7161052308631984996,
+    "watchlist_sha256": "eccacc5517d83be650337413c822538d4d0a219f7eba9b7cfe190f5e1753ffe7"
+  }
+]

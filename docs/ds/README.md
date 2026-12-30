@@ -6,6 +6,7 @@ Read the datasheet before you use a table in a model.
 | Datasheet | Tables | Use |
 | --- | --- | --- |
 | [bank_failure_features.md](bank_failure_features.md) | `ds.bank_failure_features` | Predict whether a US bank fails within 12 months. Point in time, labelled, split by time with an embargo |
+| [bank_watch.md](bank_watch.md) | `ds.bank_watch_scores`, `marts.fct_bank_solvency` | Which banks to review first each quarter, with a backtest against simple ratios |
 | [macro_daily.md](macro_daily.md) | `ds.macro_daily`, `ds.bank_failure_features_macro` | Daily Treasury, yield curve and EUR/USD features to join as of a date |
 | [company_fundamentals_pit.md](company_fundamentals_pit.md) | `ds.company_fundamentals_pit`, `marts.fct_financial_fact` | Company financial statement values as known on each month end. Bitemporal, with restatements |
 | [crypto_bars.md](crypto_bars.md) | `marts.fct_crypto_trade`, `ds.crypto_bars_1m`, `ds.crypto_realized_vol` | One minute OHLCV bars, VWAP and realized volatility from Coinbase trades |
@@ -28,4 +29,4 @@ Read the datasheet before you use a table in a model.
 - `notebooks/01_bank_failure_baseline.ipynb`: baseline models for bank failure with time splits and leakage checks.
 - `notebooks/02_macro_ablation.ipynb`: does adding macro features help the bank failure model.
 
-Measured results are in the [README](../../README.md). The macro features did not help.
+Measured results are in the [results page](../RESULTS.md). The macro features did not help.

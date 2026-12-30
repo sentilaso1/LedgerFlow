@@ -19,3 +19,4 @@ dbt/logs/
 
 data/stream/
 reports/runs/
+reports/watch/

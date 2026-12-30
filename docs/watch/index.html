@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LedgerFlow Bank Watchlist &mdash; 2026-12-29</title>
+<style>:root {
+  color-scheme: light dark;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --fg: #0f172a;
+  --muted: #475569;
+  --border: #cbd5e1;
+  --accent-bg: #eff6ff;
+  --c-model: #1d4ed8;
+  --c-eq: #b45309;
+  --c-nca: #0f766e;
+  --badge-review-bg: #fee2e2;
+  --badge-review-fg: #991b1b;
+  --badge-monitor-bg: #fef3c7;
+  --badge-monitor-fg: #92400e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1120;
+    --surface: #111827;
+    --fg: #e2e8f0;
+    --muted: #94a3b8;
+    --border: #334155;
+    --accent-bg: #1e293b;
+    --c-model: #60a5fa;
+    --c-eq: #fbbf24;
+    --c-nca: #2dd4bf;
+    --badge-review-bg: #450a0a;
+    --badge-review-fg: #fecaca;
+    --badge-monitor-bg: #451a03;
+    --badge-monitor-fg: #fde68a;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1080px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+header.hero {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.5rem;
+}
+h1 { font-size: 1.45rem; line-height: 1.3; margin: 0 0 0.5rem; }
+h2 { font-size: 1.15rem; margin: 0 0 0.75rem; }
+h3 { font-size: 0.98rem; margin: 1.1rem 0 0.5rem; }
+section.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+p { margin: 0 0 0.75rem; }
+.meta, .muted { color: var(--muted); font-size: 0.9rem; }
+.table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0.5rem 0 1rem; }
+table { width: 100%; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+th, td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+th { font-weight: 600; background: var(--accent-bg); white-space: nowrap; }
+td.era { white-space: nowrap; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+svg.chart { width: 100%; max-width: 680px; height: auto; display: block; margin: 0.75rem 0; }
+ul.limits { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+ul.limits li { margin-bottom: 0.35rem; }
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.badge-review { background: var(--badge-review-bg); color: var(--badge-review-fg); }
+.badge-monitor { background: var(--badge-monitor-bg); color: var(--badge-monitor-fg); }</style>
+</head>
+<body>
+<main>
+<header class="hero"><h1>Reviewing 25 banks each quarter would have caught 44 of 58 failures since 2014</h1><p class="meta">Public backtest summary &middot; Latest as-of date: 2026-12-29 &middot; Label cutoff: 2026-12-30 &middot; Completed backtest quarters: 100 (707,075 bank-quarters)</p></header><section class="card" id="review-budget"><h2>How many banks to review</h2><p><strong>In 2014-2025, 25 banks per quarter catch 44 of 58 failures; the better single-ratio screen catches 39. Going from 25 to 100 banks costs 3,600 more reviews and catches 3 more.</strong></p><p>Each January the model is trained again, only on outcomes already known by then, and scores the banks of that year. The two single-ratio screens get the same number of reviews. A failure counts as caught when the bank was on the list in at least one quarter of its last 12 months.</p><p>The score is the average of five models, each trained on a different random sample of healthy banks. Taken one at a time they catch between 43 and 46 at 25 banks per quarter, so a difference of a few banks is noise.</p><svg class="chart" viewBox="0 0 680 300" role="img" aria-label="Caught percentage by review budget N in era 2014-2025">
+<title>Caught percentage by N (2014-2025)</title>
+<line x1="52.0" y1="256.0" x2="480.0" y2="256.0" stroke="var(--border)" stroke-width="1" />
+<text x="44.0" y="260.0" text-anchor="end" fill="var(--muted)" font-size="12">0%</text>
+<line x1="52.0" y1="198.0" x2="480.0" y2="198.0" stroke="var(--border)" stroke-width="1" />
+<text x="44.0" y="202.0" text-anchor="end" fill="var(--muted)" font-size="12">25%</text>
+<line x1="52.0" y1="140.0" x2="480.0" y2="140.0" stroke="var(--border)" stroke-width="1" />
+<text x="44.0" y="144.0" text-anchor="end" fill="var(--muted)" font-size="12">50%</text>
+<line x1="52.0" y1="82.0" x2="480.0" y2="82.0" stroke="var(--border)" stroke-width="1" />
+<text x="44.0" y="86.0" text-anchor="end" fill="var(--muted)" font-size="12">75%</text>
+<line x1="52.0" y1="24.0" x2="480.0" y2="24.0" stroke="var(--border)" stroke-width="1" />
+<text x="44.0" y="28.0" text-anchor="end" fill="var(--muted)" font-size="12">100%</text>
+<line x1="52.0" y1="256.0" x2="52.0" y2="261.0" stroke="var(--muted)" stroke-width="1" />
+<text x="52.0" y="276.0" text-anchor="middle" fill="var(--muted)" font-size="12">10</text>
+<line x1="85.8" y1="256.0" x2="85.8" y2="261.0" stroke="var(--muted)" stroke-width="1" />
+<text x="85.8" y="276.0" text-anchor="middle" fill="var(--muted)" font-size="12">25</text>
+<line x1="142.1" y1="256.0" x2="142.1" y2="261.0" stroke="var(--muted)" stroke-width="1" />
+<text x="142.1" y="276.0" text-anchor="middle" fill="var(--muted)" font-size="12">50</text>
+<line x1="254.7" y1="256.0" x2="254.7" y2="261.0" stroke="var(--muted)" stroke-width="1" />
+<text x="254.7" y="276.0" text-anchor="middle" fill="var(--muted)" font-size="12">100</text>
+<line x1="480.0" y1="256.0" x2="480.0" y2="261.0" stroke="var(--muted)" stroke-width="1" />
+<text x="480.0" y="276.0" text-anchor="middle" fill="var(--muted)" font-size="12">200</text>
+<text x="266.0" y="296.0" text-anchor="middle" fill="var(--muted)" font-size="12">Banks reviewed per quarter (N)</text>
+<polyline fill="none" stroke="var(--c-model)" stroke-width="2.4" points="52.0,120.0 85.8,80.0 142.1,68.0 254.7,68.0 480.0,64.0" />
+<circle cx="52.0" cy="120.0" r="3.4" fill="var(--c-model)" />
+<circle cx="85.8" cy="80.0" r="3.4" fill="var(--c-model)" />
+<circle cx="142.1" cy="68.0" r="3.4" fill="var(--c-model)" />
+<circle cx="254.7" cy="68.0" r="3.4" fill="var(--c-model)" />
+<circle cx="480.0" cy="64.0" r="3.4" fill="var(--c-model)" />
+<text x="490.0" y="68.0" fill="var(--c-model)" font-size="12" font-weight="600">Model (82.8%)</text>
+<polyline fill="none" stroke="var(--c-eq)" stroke-width="2.4" stroke-dasharray="6,4" points="52.0,156.0 85.8,116.0 142.1,100.0 254.7,84.0 480.0,68.0" />
+<circle cx="52.0" cy="156.0" r="3.4" fill="var(--c-eq)" />
+<circle cx="85.8" cy="116.0" r="3.4" fill="var(--c-eq)" />
+<circle cx="142.1" cy="100.0" r="3.4" fill="var(--c-eq)" />
+<circle cx="254.7" cy="84.0" r="3.4" fill="var(--c-eq)" />
+<circle cx="480.0" cy="68.0" r="3.4" fill="var(--c-eq)" />
+<text x="490.0" y="84.0" fill="var(--c-eq)" font-size="12" font-weight="600">Lowest equity/assets (81.0%)</text>
+<polyline fill="none" stroke="var(--c-nca)" stroke-width="2.4" stroke-dasharray="2,4" points="52.0,144.0 85.8,100.0 142.1,88.0 254.7,76.0 480.0,68.0" />
+<circle cx="52.0" cy="144.0" r="3.4" fill="var(--c-nca)" />
+<circle cx="85.8" cy="100.0" r="3.4" fill="var(--c-nca)" />
+<circle cx="142.1" cy="88.0" r="3.4" fill="var(--c-nca)" />
+<circle cx="254.7" cy="76.0" r="3.4" fill="var(--c-nca)" />
+<circle cx="480.0" cy="68.0" r="3.4" fill="var(--c-nca)" />
+<text x="490.0" y="100.0" fill="var(--c-nca)" font-size="12" font-weight="600">Highest noncurrent/equity (81.0%)</text>
+</svg><div class="table-wrap"><table><thead><tr><th>Era</th><th class="num">N</th><th class="num">Quarters</th><th class="num">Failed</th><th class="num">Caught</th><th class="num">Caught %</th><th class="num">Lowest equity</th><th class="num">Noncurrent / equity</th><th class="num">Distinct flagged</th><th class="num">Reviews</th><th class="num">Extra reviews / bank</th><th class="num">Median lead (d)</th></tr></thead><tbody><tr><td class="era">2001-2006</td><td class="num">10</td><td class="num">24</td><td class="num">24</td><td class="num">8</td><td class="num">33.3%</td><td class="num">6 (25.0%)</td><td class="num">4 (16.7%)</td><td class="num">108</td><td class="num">240</td><td class="num">—</td><td class="num">150</td></tr><tr><td class="era">2001-2006</td><td class="num">25</td><td class="num">24</td><td class="num">24</td><td class="num">11</td><td class="num">45.8%</td><td class="num">6 (25.0%)</td><td class="num">9 (37.5%)</td><td class="num">245</td><td class="num">600</td><td class="num">120.0</td><td class="num">132</td></tr><tr><td class="era">2001-2006</td><td class="num">50</td><td class="num">24</td><td class="num">24</td><td class="num">13</td><td class="num">54.2%</td><td class="num">6 (25.0%)</td><td class="num">10 (41.7%)</td><td class="num">439</td><td class="num">1,200</td><td class="num">300.0</td><td class="num">179</td></tr><tr><td class="era">2001-2006</td><td class="num">100</td><td class="num">24</td><td class="num">24</td><td class="num">15</td><td class="num">62.5%</td><td class="num">7 (29.2%)</td><td class="num">11 (45.8%)</td><td class="num">753</td><td class="num">2,400</td><td class="num">600.0</td><td class="num">271</td></tr><tr><td class="era">2001-2006</td><td class="num">200</td><td class="num">24</td><td class="num">24</td><td class="num">16</td><td class="num">66.7%</td><td class="num">9 (37.5%)</td><td class="num">13 (54.2%)</td><td class="num">1,381</td><td class="num">4,800</td><td class="num">2,400.0</td><td class="num">303</td></tr><tr><td class="era">2007-2013</td><td class="num">10</td><td class="num">28</td><td class="num">509</td><td class="num">133</td><td class="num">26.1%</td><td class="num">116 (22.8%)</td><td class="num">125 (24.6%)</td><td class="num">188</td><td class="num">280</td><td class="num">—</td><td class="num">54</td></tr><tr><td class="era">2007-2013</td><td class="num">25</td><td class="num">28</td><td class="num">509</td><td class="num">250</td><td class="num">49.1%</td><td class="num">243 (47.7%)</td><td class="num">248 (48.7%)</td><td class="num">369</td><td class="num">700</td><td class="num">3.6</td><td class="num">80</td></tr><tr><td class="era">2007-2013</td><td class="num">50</td><td class="num">28</td><td class="num">509</td><td class="num">345</td><td class="num">67.8%</td><td class="num">337 (66.2%)</td><td class="num">336 (66.0%)</td><td class="num">563</td><td class="num">1,400</td><td class="num">7.4</td><td class="num">122</td></tr><tr><td class="era">2007-2013</td><td class="num">100</td><td class="num">28</td><td class="num">509</td><td class="num">432</td><td class="num">84.9%</td><td class="num">410 (80.6%)</td><td class="num">408 (80.2%)</td><td class="num">869</td><td class="num">2,800</td><td class="num">16.1</td><td class="num">204</td></tr><tr><td class="era">2007-2013</td><td class="num">200</td><td class="num">28</td><td class="num">509</td><td class="num">480</td><td class="num">94.3%</td><td class="num">448 (88.0%)</td><td class="num">454 (89.2%)</td><td class="num">1,334</td><td class="num">5,600</td><td class="num">58.3</td><td class="num">290</td></tr><tr><td class="era">2014-2025</td><td class="num">10</td><td class="num">48</td><td class="num">58</td><td class="num">34</td><td class="num">58.6%</td><td class="num">25 (43.1%)</td><td class="num">28 (48.3%)</td><td class="num">136</td><td class="num">480</td><td class="num">—</td><td class="num">226</td></tr><tr><td class="era">2014-2025</td><td class="num">25</td><td class="num">48</td><td class="num">58</td><td class="num">44</td><td class="num">75.9%</td><td class="num">35 (60.3%)</td><td class="num">39 (67.2%)</td><td class="num">297</td><td class="num">1,200</td><td class="num">72.0</td><td class="num">282</td></tr><tr><td class="era">2014-2025</td><td class="num">50</td><td class="num">48</td><td class="num">58</td><td class="num">47</td><td class="num">81.0%</td><td class="num">39 (67.2%)</td><td class="num">42 (72.4%)</td><td class="num">532</td><td class="num">2,400</td><td class="num">400.0</td><td class="num">291</td></tr><tr><td class="era">2014-2025</td><td class="num">100</td><td class="num">48</td><td class="num">58</td><td class="num">47</td><td class="num">81.0%</td><td class="num">43 (74.1%)</td><td class="num">45 (77.6%)</td><td class="num">1,002</td><td class="num">4,800</td><td class="num">—</td><td class="num">298</td></tr><tr><td class="era">2014-2025</td><td class="num">200</td><td class="num">48</td><td class="num">58</td><td class="num">48</td><td class="num">82.8%</td><td class="num">47 (81.0%)</td><td class="num">47 (81.0%)</td><td class="num">1,790</td><td class="num">9,600</td><td class="num">4,800.0</td><td class="num">298</td></tr></tbody></table></div></section><section class="card" id="run-risk-lens"><h2>What the model cannot see</h2><p><strong>SILICON VALLEY BANK was ranked 3,371 of 4,813 by the model 71 days before it failed. After its bond losses that capital did not show, equity was -0.38% of assets, and the second check flagged it. Neither check flagged SIGNATURE BANK or FIRST REPUBLIC BANK.</strong></p><p>The model learned from failures caused by bad loans. A deposit run is different: a bank can report good loans and profits while its bonds are worth less than its books say. Losses on bonds held to maturity are disclosed but not taken out of equity. The second check takes them out. It flags a bank when what is left is 2% of assets or less and at least half of its deposits are uninsured. Small banks that do not report uninsured deposits cannot be checked.</p><h3>Failed bank case studies (last quarter before failure)</h3><div class="table-wrap"><table><thead><tr><th>Bank</th><th class="num">Cert</th><th>Last as-of</th><th>Failure date</th><th class="num">Lead (d)</th><th class="num">Model rank</th><th class="num">Equity / assets</th><th class="num">Adj. equity / assets</th><th class="num">Uninsured dep.</th><th>Run-risk</th><th>First run-risk date</th></tr></thead><tbody><tr><td>SILICON VALLEY BANK</td><td class="num">24735</td><td>2022-12-29</td><td>2023-03-10</td><td class="num">71</td><td class="num">3,371 / 4,813</td><td class="num">7.20%</td><td class="num">-0.38%</td><td class="num">86.8%</td><td>yes</td><td>2022-09-28</td></tr><tr><td>SIGNATURE BANK</td><td class="num">57053</td><td>2022-12-29</td><td>2023-03-12</td><td class="num">73</td><td class="num">2,604 / 4,813</td><td class="num">6.72%</td><td class="num">6.05%</td><td class="num">91.0%</td><td>no</td><td>never</td></tr><tr><td>FIRST REPUBLIC BANK</td><td class="num">59017</td><td>2023-03-31</td><td>2023-05-01</td><td class="num">31</td><td class="num">3,473 / 4,771</td><td class="num">8.20%</td><td class="num">5.96%</td><td class="num">67.7%</td><td>no</td><td>never</td></tr><tr><td>REPUBLIC BANK</td><td class="num">27332</td><td>2024-03-30</td><td>2024-04-26</td><td class="num">27</td><td class="num">5 / 4,658</td><td class="num">1.78%</td><td class="num">-2.69%</td><td class="num">51.5%</td><td>yes</td><td>2022-09-28</td></tr></tbody></table></div><h3>Run-risk flag volume and outcomes by year</h3><div class="table-wrap"><table><thead><tr><th>Year</th><th class="num">Assessable banks</th><th class="num">Flagged banks</th><th class="num">Failed within 12m</th><th class="num">Failed within 24m</th></tr></thead><tbody><tr><td>2001</td><td class="num">9,191</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2002</td><td class="num">8,929</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2003</td><td class="num">8,722</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2004</td><td class="num">8,590</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2005</td><td class="num">8,456</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2006</td><td class="num">8,383</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2007</td><td class="num">8,230</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2008</td><td class="num">8,060</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2009</td><td class="num">7,745</td><td class="num">2</td><td class="num">2</td><td class="num">2</td></tr><tr><td>2010</td><td class="num">7,432</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2011</td><td class="num">7,116</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2012</td><td class="num">7,279</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2013</td><td class="num">7,053</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2014</td><td class="num">6,782</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2015</td><td class="num">6,486</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2016</td><td class="num">6,164</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2017</td><td class="num">5,898</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2018</td><td class="num">5,658</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2019</td><td class="num">5,404</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2020</td><td class="num">5,167</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2021</td><td class="num">5,000</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr><tr><td>2022</td><td class="num">4,838</td><td class="num">13</td><td class="num">1</td><td class="num">2</td></tr><tr><td>2023</td><td class="num">4,700</td><td class="num">9</td><td class="num">1</td><td class="num">1</td></tr><tr><td>2024</td><td class="num">4,580</td><td class="num">3</td><td class="num">1</td><td class="num">1</td></tr><tr><td>2025</td><td class="num">4,483</td><td class="num">4</td><td class="num">0</td><td class="num">—</td></tr></tbody></table></div></section><section class="card" id="trust-and-limits"><h2>How far to trust it</h2><h3>Observed 12-month failure frequency by score band</h3><div class="table-wrap"><table><thead><tr><th>Score band</th><th class="num">Bank-quarters (n)</th><th class="num">Failures</th><th class="num">Mean score</th><th class="num">Observed 12m rate</th></tr></thead><tbody><tr><td>[0, 0.0005)</td><td class="num">587,050</td><td class="num">110</td><td class="num">0.019%</td><td class="num">0.019%</td></tr><tr><td>[0.0005, 0.002)</td><td class="num">85,268</td><td class="num">119</td><td class="num">0.089%</td><td class="num">0.140%</td></tr><tr><td>[0.002, 0.01)</td><td class="num">20,605</td><td class="num">156</td><td class="num">0.417%</td><td class="num">0.757%</td></tr><tr><td>[0.01, 0.05)</td><td class="num">7,351</td><td class="num">295</td><td class="num">2.273%</td><td class="num">4.013%</td></tr><tr><td>[0.05, 0.2)</td><td class="num">3,609</td><td class="num">485</td><td class="num">10.618%</td><td class="num">13.439%</td></tr><tr><td>[0.2, 0.5)</td><td class="num">2,138</td><td class="num">545</td><td class="num">32.609%</td><td class="num">25.491%</td></tr><tr><td>[0.5, 1]</td><td class="num">1,054</td><td class="num">574</td><td class="num">67.139%</td><td class="num">54.459%</td></tr></tbody></table></div><h3>Expected versus actual failures (last quarter of each year)</h3><div class="table-wrap"><table><thead><tr><th>Year</th><th>As-of date</th><th class="num">Banks</th><th class="num">Expected (sum of scores)</th><th class="num">Actual 12m failures</th></tr></thead><tbody><tr><td>2001</td><td>2001-12-29</td><td class="num">9,818</td><td class="num">7.59</td><td class="num">11</td></tr><tr><td>2002</td><td>2002-12-29</td><td class="num">9,525</td><td class="num">7.63</td><td class="num">3</td></tr><tr><td>2003</td><td>2003-12-29</td><td class="num">9,347</td><td class="num">7.15</td><td class="num">4</td></tr><tr><td>2004</td><td>2004-12-29</td><td class="num">9,134</td><td class="num">5.50</td><td class="num">0</td></tr><tr><td>2005</td><td>2005-12-29</td><td class="num">8,964</td><td class="num">4.00</td><td class="num">0</td></tr><tr><td>2006</td><td>2006-12-29</td><td class="num">8,848</td><td class="num">3.56</td><td class="num">3</td></tr><tr><td>2007</td><td>2007-12-29</td><td class="num">8,658</td><td class="num">5.34</td><td class="num">25</td></tr><tr><td>2008</td><td>2008-12-29</td><td class="num">8,465</td><td class="num">17.33</td><td class="num">140</td></tr><tr><td>2009</td><td>2009-12-29</td><td class="num">8,145</td><td class="num">71.86</td><td class="num">157</td></tr><tr><td>2010</td><td>2010-12-29</td><td class="num">7,822</td><td class="num">122.35</td><td class="num">92</td></tr><tr><td>2011</td><td>2011-12-29</td><td class="num">7,505</td><td class="num">107.17</td><td class="num">51</td></tr><tr><td>2012</td><td>2012-12-29</td><td class="num">7,258</td><td class="num">50.59</td><td class="num">24</td></tr><tr><td>2013</td><td>2013-12-29</td><td class="num">6,970</td><td class="num">26.23</td><td class="num">18</td></tr><tr><td>2014</td><td>2014-12-29</td><td class="num">6,664</td><td class="num">14.57</td><td class="num">8</td></tr><tr><td>2015</td><td>2015-12-29</td><td class="num">6,343</td><td class="num">9.03</td><td class="num">5</td></tr><tr><td>2016</td><td>2016-12-29</td><td class="num">6,051</td><td class="num">6.18</td><td class="num">8</td></tr><tr><td>2017</td><td>2017-12-29</td><td class="num">5,804</td><td class="num">4.47</td><td class="num">0</td></tr><tr><td>2018</td><td>2018-12-29</td><td class="num">5,544</td><td class="num">3.41</td><td class="num">4</td></tr><tr><td>2019</td><td>2019-12-29</td><td class="num">5,322</td><td class="num">3.24</td><td class="num">4</td></tr><tr><td>2020</td><td>2020-12-29</td><td class="num">5,096</td><td class="num">3.12</td><td class="num">0</td></tr><tr><td>2021</td><td>2021-12-29</td><td class="num">4,979</td><td class="num">1.90</td><td class="num">0</td></tr><tr><td>2022</td><td>2022-12-29</td><td class="num">4,813</td><td class="num">2.76</td><td class="num">5</td></tr><tr><td>2023</td><td>2023-12-29</td><td class="num">4,685</td><td class="num">3.36</td><td class="num">2</td></tr><tr><td>2024</td><td>2024-12-29</td><td class="num">4,588</td><td class="num">3.08</td><td class="num">2</td></tr><tr><td>2025</td><td>2025-12-29</td><td class="num">4,452</td><td class="num">3.83</td><td class="num">7</td></tr></tbody></table></div><h3>Failures missed since 2014 (neither top 25 nor run-risk flag)</h3><div class="table-wrap"><table><thead><tr><th>Bank</th><th class="num">Cert</th><th>State</th><th>Last as-of</th><th>Failure date</th><th class="num">Model rank</th><th class="num">Equity / assets</th><th class="num">Noncurrent / assets</th><th class="num">ROA</th></tr></thead><tbody><tr><td>ALLENDALE COUNTY BANK</td><td class="num">15062</td><td>SC</td><td>2014-03-31</td><td>2014-04-25</td><td class="num">49 (best 49)</td><td class="num">0.78%</td><td class="num">2.06%</td><td class="num">-5.31%</td></tr><tr><td>FREEDOM STATE BANK</td><td class="num">12483</td><td>OK</td><td>2014-03-31</td><td>2014-06-27</td><td class="num">1,426 (best 1,426)</td><td class="num">8.73%</td><td class="num">1.85%</td><td class="num">0.40%</td></tr><tr><td>FRONTIER BANK FSB</td><td class="num">34738</td><td>CA</td><td>2014-09-28</td><td>2014-11-07</td><td class="num">30 (best 30)</td><td class="num">1.74%</td><td class="num">4.38%</td><td class="num">-6.14%</td></tr><tr><td>HOMETOWN NATIONAL BANK</td><td class="num">35156</td><td>WA</td><td>2015-09-28</td><td>2015-10-02</td><td class="num">26 (best 26)</td><td class="num">1.97%</td><td class="num">0.45%</td><td class="num">-13.69%</td></tr><tr><td>WASHINGTON FED BK FOR SVG</td><td class="num">30570</td><td>IL</td><td>2017-09-28</td><td>2017-12-15</td><td class="num">1,654 (best 1,654)</td><td class="num">12.55%</td><td class="num">0.00%</td><td class="num">1.41%</td></tr><tr><td>ENLOE STATE BANK</td><td class="num">10716</td><td>TX</td><td>2019-03-31</td><td>2019-05-31</td><td class="num">152 (best 152)</td><td class="num">8.83%</td><td class="num">0.00%</td><td class="num">1.21%</td></tr><tr><td>SIGNATURE BANK</td><td class="num">57053</td><td>NY</td><td>2022-12-29</td><td>2023-03-12</td><td class="num">2,604 (best 968)</td><td class="num">6.72%</td><td class="num">0.16%</td><td class="num">1.17%</td></tr><tr><td>FIRST REPUBLIC BANK</td><td class="num">59017</td><td>CA</td><td>2023-03-31</td><td>2023-05-01</td><td class="num">3,473 (best 3,473)</td><td class="num">8.20%</td><td class="num">0.05%</td><td class="num">0.85%</td></tr><tr><td>HEARTLAND TRI-STATE BANK</td><td class="num">25851</td><td>KS</td><td>2023-06-29</td><td>2023-07-28</td><td class="num">3,556 (best 1,817)</td><td class="num">5.95%</td><td class="num">0.11%</td><td class="num">0.86%</td></tr><tr><td>FIRST NB OF LINDSAY</td><td class="num">4134</td><td>OK</td><td>2024-09-28</td><td>2024-10-18</td><td class="num">370 (best 370)</td><td class="num">9.25%</td><td class="num">1.07%</td><td class="num">1.29%</td></tr><tr><td>PULASKI SAVINGS BANK</td><td class="num">28611</td><td>IL</td><td>2024-12-29</td><td>2025-01-17</td><td class="num">359 (best 359)</td><td class="num">10.16%</td><td class="num">0.00%</td><td class="num">-0.59%</td></tr><tr><td>SANTA ANNA NATIONAL BANK</td><td class="num">5520</td><td>TX</td><td>2025-03-31</td><td>2025-06-27</td><td class="num">1,035 (best 1,035)</td><td class="num">5.97%</td><td class="num">0.26%</td><td class="num">1.55%</td></tr><tr><td>UNITED FIDELITY BANK FSB</td><td class="num">29566</td><td>IN</td><td>2025-12-29</td><td>2026-11-27</td><td class="num">423 (best 423)</td><td class="num">9.89%</td><td class="num">0.32%</td><td class="num">-0.19%</td></tr></tbody></table></div><h3>Limits</h3><ul class="limits"><li>The expected number of failures lags when a crisis starts: at the end of 2008 the scores added up to 17, and 140 banks failed in the next 12 months. Use the ranking, not the count, when conditions change.</li><li>Model against the better single ratio at 25 banks, by period: 2001-2006: 11 against 9; 2007-2013: 250 against 248; 2014-2025: 44 against 39.</li><li>Call report values are as amended today in public FDIC releases, not as first filed.</li><li>The run-risk rule was designed after the 2023 regional bank failures and rests on few historical failures.</li><li>Public quarterly ratios do not see unbooked fair-value losses on loan portfolios or deposit concentration by industry, venture client base, or depositor relationship.</li><li>Failures caused by internal fraud or falsified statements are not visible in reported accounting ratios prior to discovery.</li><li>This report is an analytical screening backtest; it is not a supervisory rating and not investment advice.</li></ul></section>
+</main>
+</body>
+</html>

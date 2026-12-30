@@ -24,9 +24,9 @@ p = pathlib.Path('/tmp/ledgerflow-build'); \
 doc = tomllib.loads((p / 'pyproject.toml').read_text(encoding='utf-8')); \
 proj = doc['project']; \
 opt = proj['optional-dependencies']; \
-reqs = list(proj.get('dependencies', [])) + [ \
-    r for extra in ('ingest', 'ops') for r in opt[extra] if not r.strip().startswith('ledgerflow[') \
-]; \
+reqs = list(dict.fromkeys(list(proj.get('dependencies', [])) + [ \
+    r for extra in ('ingest', 'ops', 'watch') for r in opt[extra] if not r.strip().startswith('ledgerflow[') \
+])); \
 (p / 'requirements-ledgerflow.txt').write_text('\n'.join(reqs) + '\n', encoding='utf-8')" \
     && /opt/venvs/ledgerflow/bin/pip install --no-cache-dir -r /tmp/ledgerflow-build/requirements-ledgerflow.txt \
     && python -m venv /opt/venvs/dbt \

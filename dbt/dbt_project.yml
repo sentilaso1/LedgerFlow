@@ -17,6 +17,10 @@ vars:
   # (due 30-35 days after quarter end; FDIC publishes later; 90 is a conservative "surely public by").
   report_availability_lag_days: 90
   failure_label_horizon_days: 365
+  # US rules treat a bank with tangible equity of 2% of assets or less as critically undercapitalized.
+  run_risk_capital_pct: 2
+  # Most deposits can leave without insurance.
+  run_risk_uninsured_pct: 50
   # ds.company_fundamentals_pit: a filing is treated as public the day after its filing date; a value whose
   # period ended more than this many days before the as_of_date is considered stale and not carried forward.
   sec_availability_lag_days: 1

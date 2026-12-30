@@ -69,3 +69,69 @@ models:
               arguments:
                 to: ref('dim_institution')
                 field: institution_sk
+
+  - name: fct_bank_solvency
+    description: >
+      Mark-to-market solvency and deposit run-risk indicators per institution per quarterly call report
+      from 1994-03-31 onward (when securities fair-value disclosures begin). Money columns are USD
+      thousands; derived percentage columns are double. Unrealized losses on available-for-sale
+      securities are already reflected in GAAP equity (eqtot), whereas unrealized losses on
+      held-to-maturity securities are only disclosed and are subtracted in adjusted_equity.
+    meta:
+      owner: data-platform
+      consumer: banking and solvency analysts tracking unrealized securities losses, mark-to-market capital, and uninsured-deposit run risk
+      freshness: new quarter published by FDIC about 60 to 90 days after quarter end; rebuilt after each ingestion run
+    columns:
+      - name: cert
+        description: FDIC certificate number identifying the institution.
+        data_tests: [not_null]
+      - name: repdte
+        description: Report date of the call report (quarter end), 1994-03-31 onward.
+        data_tests: [not_null]
+      - name: as_of_date
+        description: Conservative date from which the call report is treated as public (repdte plus report_availability_lag_days).
+        data_tests: [not_null]
+      - name: name
+        description: Institution name as of the report date.
+      - name: stalp
+        description: Two-letter state abbreviation of the institution headquarters.
+      - name: asset
+        description: Total assets in USD thousands.
+      - name: eqtot
+        description: Total GAAP equity capital including noncontrolling interests, in USD thousands.
+      - name: dep
+        description: Total deposits in USD thousands.
+      - name: depuninsured
+        description: Estimated uninsured deposits in USD thousands as reported on the call report.
+      - name: uninsured_deposits_pct
+        description: Estimated uninsured deposits as a percentage of total deposits; NULL when depuninsured is null or 0 (not reported by small banks).
+      - name: sc
+        description: Total securities in USD thousands.
+      - name: scaf
+        description: Available-for-sale securities at fair value, in USD thousands.
+      - name: scaa
+        description: Available-for-sale securities at amortized cost, in USD thousands (null before 2012 for thrift report filers).
+      - name: schf
+        description: Held-to-maturity securities at fair value, in USD thousands (null before 2012 for thrift report filers).
+      - name: scha
+        description: Held-to-maturity securities at amortized cost, in USD thousands.
+      - name: bro
+        description: Brokered deposits in USD thousands.
+      - name: afs_unrealized_loss
+        description: Unrealized loss on available-for-sale securities (scaa - scaf, positive = loss), in USD thousands.
+      - name: htm_unrealized_loss
+        description: Unrealized loss on held-to-maturity securities (scha - schf, positive = loss; 0 when scha = 0; NULL when schf is null or schf = 0 while scha > 0), in USD thousands.
+      - name: adjusted_equity
+        description: Total equity minus unrealized held-to-maturity securities loss (eqtot - htm_unrealized_loss), in USD thousands.
+      - name: equity_to_assets_pct
+        description: Total GAAP equity as a percentage of total assets (double).
+      - name: adjusted_equity_to_assets_pct
+        description: Held-to-maturity mark-to-market adjusted equity as a percentage of total assets (double; NULL when adjusted_equity is null).
+      - name: htm_loss_to_equity_pct
+        description: Held-to-maturity unrealized loss as a percentage of total GAAP equity (double; NULL when eqtot <= 0).
+      - name: run_risk_flag
+        description: True when adjusted_equity_to_assets_pct <= run_risk_capital_pct and uninsured_deposits_pct >= run_risk_uninsured_pct; false otherwise (including when not assessable).
+        data_tests: [not_null]
+      - name: run_risk_assessable
+        description: True when both adjusted_equity_to_assets_pct and uninsured_deposits_pct are non-null.
+        data_tests: [not_null]

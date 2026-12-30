@@ -22,6 +22,7 @@ EXPECTED_DAG_IDS = {
     "ledgerflow_macro",
     "ledgerflow_sec",
     "ledgerflow_serving",
+    "ledgerflow_watch",
     "ledgerflow_crypto",
     "ledgerflow_stream_health",
     "ledgerflow_maintenance",
@@ -93,8 +94,25 @@ def test_retries_only_where_safe(dag_bag: Any) -> None:
     assert "ingest" not in crypto_dag.task_dict
     assert all(task.retries == 0 for task in crypto_dag.tasks if task.task_id != "start_run")
 
-    for extra_id in ("ledgerflow_stream_health", "ledgerflow_maintenance"):
+    for extra_id in (
+        "ledgerflow_serving",
+        "ledgerflow_watch",
+        "ledgerflow_stream_health",
+        "ledgerflow_maintenance",
+    ):
         assert all(task.retries == 0 for task in dag_bag.dags[extra_id].tasks)
+
+
+def test_watch_dag_chain_and_paths(dag_bag: Any) -> None:
+    """The watch DAG runs `run >> check` writing to `/opt/ledgerflow/reports/watch`."""
+    dag = dag_bag.dags["ledgerflow_watch"]
+    run_task = dag.get_task("run")
+    check_task = dag.get_task("check")
+    assert set(dag.task_dict) == {"run", "check"}
+    assert set(run_task.downstream_task_ids) == {"check"}
+    assert "--out-dir /opt/ledgerflow/reports/watch" in run_task.bash_command
+    assert "--public-dir /opt/ledgerflow/reports/watch/public" in run_task.bash_command
+    assert "ledgerflow.watch check" in check_task.bash_command
 
 
 def test_params_env_isolation_and_jinja_syntax(dag_bag: Any) -> None:

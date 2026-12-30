@@ -129,6 +129,13 @@ loads a disposable ClickHouse copy from the published snapshots, compares it wit
 `serving.*` views. The read-only user `bi` sees only `serving`.
 Details: [serving/clickhouse.md](serving/clickhouse.md), [ADR 0005](adr/0005-clickhouse-serving-layer.md).
 
+## Decision path
+
+`python -m ledgerflow.watch run` (DAG `ledgerflow_watch`) reads the published snapshots of the bank features, solvency
+and failures, scores every quarter since 2001 with models that only know earlier outcomes, and writes
+`ds.bank_watch_scores`, a private watchlist and a public backtest. `check` fails when the scores are older than the published data.
+Details: [ds/bank_watch.md](ds/bank_watch.md), [ADR 0006](adr/0006-bank-watchlist-two-checks.md).
+
 ## Observability
 
 The exporter turns the Postgres `ops` tables, Trino reachability, Iceberg `stream.*` state and the Redpanda topic

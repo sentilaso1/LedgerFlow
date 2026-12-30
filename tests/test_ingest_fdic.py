@@ -51,8 +51,29 @@ def test_lexical_values_stay_strings():
     assert raw == {"a": "0.4123092911110595", "b": "232953", "c": None, "d": "1.50"}
 
 
+def test_page_url_with_fields_and_unchanged_without():
+    fin_url = fd.page_url(fd.SPECS["financials"], 10_000, extra_filter="REPDTE:20240331")
+    assert fin_url == (
+        "https://api.fdic.gov/banks/financials?"
+        "limit=10000&offset=10000&sort_by=CERT&sort_order=ASC&filters=REPDTE%3A20240331"
+    )
+    assert fd.page_url(fd.SPECS["failures"], 0) == (
+        "https://api.fdic.gov/banks/failures?limit=10000&offset=0&sort_by=CERT&sort_order=ASC"
+    )
+    sec_url = fd.page_url(fd.SPECS["securities"], 0, extra_filter="REPDTE:20220930")
+    assert sec_url == (
+        "https://api.fdic.gov/banks/financials?"
+        "limit=10000&offset=0&sort_by=CERT&sort_order=ASC"
+        "&filters=REPDTE%3A20220930"
+        "&fields=CERT%2CREPDTE%2CSC%2CSCAF%2CSCAA%2CSCHF%2CSCHA%2CSCHTMRES%2CSCEQFV%2CBRO"
+    )
+    assert fd.SPECS["securities"].table == "bronze.fdic_securities"
+    assert fd.ALL_DATASETS[-1] == "securities"
+    assert fd.SECURITIES_FIRST_REPDTE == "19940331"
+
+
 def test_fixtures_are_real_fdic_responses():
-    for name in ("financials", "institutions", "history", "failures", "financials_agg"):
+    for name in ("financials", "securities", "institutions", "history", "failures", "financials_agg"):
         meta = load(name)["meta"]
         assert int(meta["total"]) > 0 and meta["index"]["name"]
 
@@ -171,3 +192,159 @@ def test_key_set_difference_only_warns_for_uniform_datasets(caplog):
         data = fd.fetch_dataset(FakeClient([page]), fd.SPECS["failures"])
     assert data.union_keys() == ["ID", "X", "Y"]
     assert "key set differs" in caplog.text
+
+
+class FakeLanding:
+    def __init__(self):
+        self.pages = []
+        self.jsons = {}
+
+    def put_page(self, dataset, partition, number, gz_body, *, ext="json"):
+        self.pages.append((dataset, partition, number, ext))
+
+    def put_json(self, key, doc):
+        self.jsons[key] = doc
+
+
+class FakeBronze:
+    def __init__(self, manifests=None):
+        self.manifests = list(manifests or [])
+        self.partitions = {}
+
+    def manifest_rows(self):
+        return list(self.manifests)
+
+    def append_manifest(self, row):
+        self.manifests.append(row)
+
+    def replace_partition(self, name, arrow, col, val):
+        self.partitions[(name, col, val)] = arrow
+        return arrow.num_rows
+
+    def replace_all(self, name, arrow):
+        self.partitions[(name, None, None)] = arrow
+        return arrow.num_rows
+
+
+def _securities_page(repdte: str, index: str = "risview_20261119164126"):
+    base = load("securities")
+    rec = dict(base["data"][0]["data"])
+    rec["REPDTE"] = repdte
+    rec["ID"] = f"{rec['CERT']}_{repdte}"
+    return {"meta": {"total": "1", "index": {"name": index}}, "data": [{"data": rec, "score": "0"}]}
+
+
+def test_securities_start_date_filter():
+    from ledgerflow.ingest.__main__ import Runner
+
+    agg_rows = [
+        {"REPDTE": "19840331", "count": "1", "_index": "risview_20261119164126"},
+        {"REPDTE": "19931231", "count": "1", "_index": "risview_20261119164126"},
+        {"REPDTE": "19940331", "count": "1", "_index": "risview_20261119164126"},
+        {"REPDTE": "20220930", "count": "1", "_index": "risview_20261119164126"},
+    ]
+    client = FakeClient([_securities_page("19940331"), load("securities")])
+    landing, bronze = FakeLanding(), FakeBronze()
+    runner = Runner(None, "run-sec", client=client, landing=landing, bronze=bronze)  # type: ignore[arg-type]
+
+    runner.run_partitioned("securities", agg_rows, "19840331", "99991231", workers=1, force=False)
+
+    assert len(client.urls) == 2
+    assert "REPDTE%3A19940331" in client.urls[0]
+    assert "REPDTE%3A20220930" in client.urls[1]
+    assert set(bronze.partitions) == {
+        ("bronze.fdic_securities", "repdte", "19940331"),
+        ("bronze.fdic_securities", "repdte", "20220930"),
+    }
+    tbl = bronze.partitions[("bronze.fdic_securities", "repdte", "20220930")]
+    assert tbl["schf"].to_pylist() == ["77367000"]
+    assert tbl["scha"].to_pylist() == ["93292000"]
+
+    # Range strictly before 19940331 loads nothing for securities without error.
+    pre94_client = FakeClient([])
+    pre94_runner = Runner(
+        None,  # type: ignore[arg-type]
+        "run-pre94",
+        client=pre94_client,
+        landing=FakeLanding(),
+        bronze=FakeBronze(),
+    )
+    pre94_runner.run_partitioned("securities", agg_rows, "19840331", "19931231", workers=1, force=False)
+    assert pre94_client.urls == []
+    assert pre94_runner.stats["securities"].failed == 0
+
+
+def test_securities_skip_logic_keys_on_securities_partition():
+    from ledgerflow.ingest.__main__ import Runner
+
+    idx = "risview_20261119164126"
+    agg_rows = [{"REPDTE": "20220930", "count": "1", "_index": idx}]
+    # An ok manifest for ("financials", "repdte=20220930") must NOT cause "securities" to skip.
+    bronze = FakeBronze(
+        manifests=[
+            {
+                "dataset": "financials",
+                "partition": "repdte=20220930",
+                "source_index": idx,
+                "expected_rows": 1,
+                "status": "ok",
+                "finished_at": datetime(2026, 1, 1, 1, tzinfo=timezone.utc),
+            }
+        ]
+    )
+
+    c1 = FakeClient([load("securities")])
+    r1 = Runner(None, "r1", client=c1, landing=FakeLanding(), bronze=bronze)  # type: ignore[arg-type]
+    r1.run_partitioned("securities", agg_rows, "20220930", "20220930", workers=1, force=False)
+    assert r1.stats["securities"].skipped == 0
+    assert r1.stats["securities"].bronze == 1
+    assert len(c1.urls) == 1
+    assert any(
+        m["dataset"] == "securities" and m["partition"] == "repdte=20220930" and m["status"] == "ok"
+        for m in bronze.manifests
+    )
+
+    # Now ("securities", "repdte=20220930") is recorded ok: next run skips unless forced.
+    c2 = FakeClient([])
+    r2 = Runner(None, "r2", client=c2, landing=FakeLanding(), bronze=bronze)  # type: ignore[arg-type]
+    r2.run_partitioned("securities", agg_rows, "20220930", "20220930", workers=1, force=False)
+    assert r2.stats["securities"].skipped == 1
+    assert r2.stats["securities"].bronze == 0
+    assert c2.urls == []
+
+    c3 = FakeClient([load("securities")])
+    r3 = Runner(None, "r3", client=c3, landing=FakeLanding(), bronze=bronze)  # type: ignore[arg-type]
+    r3.run_partitioned("securities", agg_rows, "20220930", "20220930", workers=1, force=True)
+    assert r3.stats["securities"].skipped == 0
+    assert r3.stats["securities"].bronze == 1
+
+
+def test_cli_fetches_agg_when_only_securities_requested(monkeypatch):
+    from ledgerflow.ingest import __main__ as ingest_main
+
+    idx = "risview_20261119164126"
+    agg_payload = {
+        "meta": {"total": "1", "index": {"name": idx}},
+        "data": [{"data": {"REPDTE": "20220930", "count": "1"}}],
+    }
+    client = FakeClient([agg_payload, load("securities")])
+    landing, bronze = FakeLanding(), FakeBronze()
+
+    monkeypatch.setattr(ingest_main, "load_settings", lambda: None)
+    orig_runner = ingest_main.Runner
+    monkeypatch.setattr(
+        ingest_main,
+        "Runner",
+        lambda settings, run_id, source="fdic": orig_runner(
+            settings, run_id, client=client, source=source, landing=landing, bronze=bronze
+        ),
+    )
+
+    rc = ingest_main.main(
+        ["fdic", "--datasets", "securities", "--repdte-from", "20220930", "--repdte-to", "20220930"]
+    )
+    assert rc == 0
+    assert len(client.urls) == 2
+    assert "agg_by=REPDTE" in client.urls[0]
+    assert "fields=CERT%2CREPDTE" in client.urls[1]
+    assert ("bronze.fdic_securities", "repdte", "20220930") in bronze.partitions
