@@ -5,7 +5,7 @@
   "features_snapshot_id": 4204945597901093245,
   "solvency_snapshot_id": 7161052308631984996,
   "failures_snapshot_id": 6506186280186272275,
-  "scored_at": "2026-12-30T15:38:50.961903+00:00",
+  "scored_at": "2026-12-30T15:47:47.631274+00:00",
   "backtest": {
     "label_cutoff_date": "2026-12-30",
     "complete_quarters": 100,

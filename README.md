@@ -25,9 +25,10 @@ Tested on every quarter since 2001. Each January the model learns only from outc
 | How early is the warning? | Median 282 days before the failure (2014 on, 25 banks) |
 | What does the model miss? | Deposit runs. It ranked Silicon Valley Bank 3,371 of 4,813, safer than most, 71 days before it failed |
 | Can that be covered? | Partly. A second check takes bond losses that are disclosed but not booked out of equity. It flagged Silicon Valley Bank 163 days ahead, and missed Signature and First Republic. Adding estimated loan losses [was tested and rejected](docs/experiments/2026-12-30-hidden-loan-losses.md): one more catch, about 100 more false alarms |
+| What if rates rise or depositors leave? | A calculator answers for one bank. With 40% of uninsured deposits leaving it explains all three failures of spring 2023, but [152 to 294 other banks per quarter look the same](docs/experiments/2026-12-30-rate-and-run-scenarios.md), so it is not used as a warning |
 
 The second check was designed after 2023, so its past hits are not proof. To test the list on the future, each quarter's
-version is fingerprinted in [docs/watch/forecasts.json](docs/watch/forecasts.json) before the outcomes exist. The public page names
+version is fingerprinted in [docs/watch/forecasts.json](docs/watch/forecasts.json) before the outcomes exist. The [track record](https://sentilaso1.github.io/LedgerFlow/bank-watch/track-record.html) scores it a year later, by rules fixed in advance. The public page names
 only banks that have already failed; the current list stays with whoever runs the platform. Method and limits:
 [docs/ds/bank_watch.md](docs/ds/bank_watch.md).
 

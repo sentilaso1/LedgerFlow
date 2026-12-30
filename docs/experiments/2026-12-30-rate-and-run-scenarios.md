@@ -57,3 +57,35 @@ Washington Mutual and IndyMac, the page states whether the scenario called it, a
 2. In every quarter of 2022 to 2024, at most 25 banks that are not on the review list have a breaking point below 40%.
 3. Banks below 40% failed within 12 months more often than the other assessed banks since 2014, and at least one of the failures was missed by
    both existing checks.
+
+---
+
+# Result (computed 2026-12-30, after the text above was pushed in commit `3a29501`)
+
+**A calculator, not a warning: two of three marks for a warning failed.** The watchlist flags nobody because of this.
+
+| Mark | Needed | Measured | |
+| --- | --- | --- | --- |
+| Rate step: predicted rise in bond losses in 2022 | within one third | $522B against $682B real, ratio 0.77 (`D` = 2.98 from 2013) | pass |
+| 1. Failures of spring 2023 with a breaking point below 40% | at least 2 of 3 | 3 of 3 | pass |
+| 2. Other banks below 40%, not on the review list, per quarter 2022 to 2024 | at most 25 | 152 to 294 | **fail** |
+| 3. Fail more often than other banks, since 2014 | higher | 5 of 1,033 (0.48%) against 54 of 6,859 (0.79%) | **fail** |
+
+| Bank | Last public report | Uninsured deposits | Breaking point | What stops it |
+| --- | --- | ---: | ---: | --- |
+| Silicon Valley Bank | 2022-09-30 | 87% | 25.5% | equity, once kept bonds are sold |
+| Signature | 2022-09-30 | 91% | 39.1% | cash and bonds used up |
+| First Republic | 2022-12-31 | 68% | 26.1% | cash and bonds used up |
+| Washington Mutual, IndyMac | 2008 | | not assessed | the fair value of bonds held to maturity is not reported |
+
+## What it means
+
+- The arithmetic explains 2023, including Signature and First Republic, which both existing checks missed.
+- It does not single them out. Hundreds of banks could not pay 40% of their uninsured deposits from cash and bonds, and nearly all were
+  fine. The filings do not show which depositors would leave together, or how much a bank could borrow at short
+  notice.
+- Signature is called by a hair (39.1% against 40%). With a line of 35% it would be a miss.
+- 2008 could not be replayed: neither of the two banks chosen in advance reports what the method needs. They were not replaced by easier cases.
+- The rate step was too low in 2022: real losses were 31% larger than predicted. The calculator says so.
+
+Rerun: `python scripts/experiments/rate_and_run_scenarios.py`.

@@ -164,10 +164,10 @@ def _hidden_loss_outcome_text(bt: BacktestResult) -> str:
         return ""
     hidden, visible, _ = bt.hidden_loss_since_2014
     return (
-        f"Among flagged banks since 2014 with regulatory capital above 5%, it mattered whether the weakness was hidden. Where "
-        f"reported equity still looked fine (above 2%), {hidden.failed} of {hidden.banks} failed within 12 months. Where reported "
-        f"equity was already 2% or less, {visible.failed} of {visible.banks} did. These are too few banks for a rate, and the chance "
-        f"does not see this risk at all, so a low chance does not cancel a flag. Ask the bank where it would get cash if "
+        f"A flag means little equity after bond losses and many uninsured deposits, whether or not reported equity shows it. Since 2014, "
+        f"among flagged banks with regulatory capital above 5%, {hidden.failed} of {hidden.banks} failed within 12 months where "
+        f"reported equity still looked fine (above 2%), and {visible.failed} of {visible.banks} where it was already 2% or less. That is "
+        f"too few to rely on, in either direction. The chance does not see this risk at all, so a low chance does not cancel a flag. Ask the bank where it would get cash if "
         f"depositors left."
     )
 
@@ -181,7 +181,7 @@ def _next_year_text(result: WatchResult) -> str:
     return (
         f"The estimates for the {result.banks_scored or 0:,} banks scored on {result.as_of_date.isoformat()} add up to "
         f"{result.expected_failures:.1f} failures in the next 12 months. Do not plan with this number: for {recent[0].year} to "
-        f"{recent[-1].year} the yearly estimates were off by {miss:.1f} on average (together {sum(y.expected_failures for y in recent):.0f} "
+        f"{recent[-1].year} the estimates made at each year end were off by {miss:.1f} on average (together {sum(y.expected_failures for y in recent):.0f} "
         f"expected, {sum(y.actual_failures for y in recent)} happened), and they were far too low when the 2008 crisis started."
     )
 
@@ -258,7 +258,7 @@ def _render_last_era_svg(era_rows: Sequence[EraTopNRow]) -> str:
         ("Model", "var(--c-model)", "", [r.caught_pct for r in rows]),
         ("Lowest equity/assets", "var(--c-eq)", "6,4", [r.low_equity_caught_pct for r in rows]),
         (
-            "Highest noncurrent/equity",
+            "Most bad assets/equity",
             "var(--c-nca)",
             "2,4",
             [r.high_noncurrent_to_equity_caught_pct for r in rows],
@@ -326,7 +326,12 @@ def _lookup_html(result: WatchResult) -> str:
         return ""
     bands = [[100 * b.low, 100 * b.high, None if b.observed_rate is None else 100 * b.observed_rate]
              for b in result.backtest.score_bands]
-    data = json.dumps({**result.lookup, "bands": bands}, separators=(",", ":")).replace("<", "\\u003c")
+    extra = {
+        "bands": bands,
+        "report_date": (result.as_of_date - timedelta(days=REPORTING_LAG_DAYS)).isoformat(),
+        "flag_history": [[r.label, r.banks, r.failed] for r in result.backtest.hidden_loss_since_2014],
+    }
+    data = json.dumps({**result.lookup, **extra}, separators=(",", ":")).replace("<", "\\u003c")
     return (
         '<section class="card" id="find-a-bank">'
         "<h2>Find one bank</h2>"
@@ -345,8 +350,9 @@ _LOOKUP_JS = r"""
   var data = JSON.parse(document.getElementById('bank-data').textContent);
   var box = document.getElementById('bank-query'), out = document.getElementById('bank-answer');
   var total = data.banks.length;
-  var labels = ['Equity / assets', 'Equity after bond losses / assets', 'Regulatory capital', 'Bad assets / assets',
-                'Uninsured share of all its deposits'];
+  var labels = ['Equity / assets', 'The same after bond losses that equity leaves out', 'Regulatory capital / assets',
+                'Bad assets (seriously late, not earning interest, or repossessed) / assets',
+                'Uninsured share of all deposits at the bank (not yours)'];
   var notes = ['higher is safer', 'higher is safer', 'higher is safer; above 5% counts as well capitalized', 'lower is safer',
                'lower is safer in a deposit run'];
   function el(tag, text, cls) {
@@ -357,32 +363,101 @@ _LOOKUP_JS = r"""
     return k === null ? 'size not reported' : k >= 1e6 ? '$' + (k / 1e6).toFixed(1) + 'B in assets' : '$' + (k / 1e3).toFixed(0) + 'M in assets';
   }
   function small(v) { return v >= 1 ? v.toFixed(1) : v >= 0.1 ? v.toFixed(2) : v.toFixed(3); }
+  function flagCase(b) {
+    var h = data.flag_history, strong = b[10] !== null && b[10] > 5, visible = b[8] !== null && b[8] <= 2;
+    if (h.length < 3) return '';
+    var row = h[strong ? (visible ? 1 : 0) : 2];
+    return 'Banks like this one since 2014 (flagged, ' + row[0] + '): ' + row[2] + ' of ' + row[1] +
+      ' failed within 12 months. That is too few to rely on, in either direction. Ask the bank where it would get cash if depositors left.';
+  }
+  function dollars(k) {
+    return k >= 1e6 ? '$' + (k / 1e6).toFixed(1) + 'B' : k >= 1e3 ? '$' + (k / 1e3).toFixed(1) + 'M' : '$' + Math.round(k) + 'K';
+  }
+  // Same rules as ledgerflow/watch/scenario.py
+  function scenario(f, points, sharePct) {
+    var drop = Math.min(1, Math.max(0, points * data.scenario.duration / 100));
+    var cash = f[0], afs = f[1] * (1 - drop), htm = f[2] * (1 - drop), hidden = f[3] + f[2] * drop, equity = f[4] - f[1] * drop;
+    var assets = f[5], unins = f[6], out = unins * sharePct / 100, free = cash + afs;
+    var trapped = 100 * (equity - hidden) / assets <= data.scenario.equity_line;
+    return {
+      out: out, cash: cash, afs: afs, htm: htm, hidden: hidden, trapped: trapped,
+      before: 100 * f[4] / assets, equity: 100 * equity / assets, after: 100 * (equity - hidden) / assets,
+      sellsKept: out > free && htm > 0, borrow: Math.max(0, out - free - htm),
+      breaking: Math.min(1, Math.max(0, (trapped ? free : free + htm) / unins)), byEquity: trapped && htm > 0
+    };
+  }
+  window.ledgerflowScenario = scenario;
+  function calculator(b) {
+    var f = data.scenario && data.scenario.banks[String(b[0])], box = el('div');
+    box.appendChild(el('h3', 'What if rates rise or depositors leave?'));
+    if (!f) { box.appendChild(el('p', 'Not possible: the bank does not report every figure this needs.')); return box; }
+    function slider(id, text, max, step, value) {
+      var p = el('p'), label = el('label'), shown = el('strong'), input = el('input');
+      label.htmlFor = id; label.appendChild(document.createTextNode(text + ' ')); label.appendChild(shown);
+      input.type = 'range'; input.id = id; input.min = 0; input.max = max; input.step = step; input.value = value;
+      p.appendChild(label); p.appendChild(el('br')); p.appendChild(input); box.appendChild(p);
+      return { input: input, shown: shown };
+    }
+    var rate = slider('rate-rise', 'Interest rates rise by', 4, 0.5, 0), share = slider('deposits-leave', 'Uninsured deposits that leave:', 100, 5, data.scenario.outflow);
+    var result = el('div'); result.id = 'scenario-result'; result.setAttribute('aria-live', 'polite'); box.appendChild(result);
+    function update() {
+      var pts = Number(rate.input.value), pc = Number(share.input.value), s = scenario(f, pts, pc), text;
+      rate.shown.textContent = pts + (pts === 1 ? ' point' : ' points'); share.shown.textContent = pc + '%';
+      result.textContent = '';
+      if (s.out <= s.cash) text = 'The bank can pay ' + dollars(s.out) + ' from its cash of ' + dollars(s.cash) + '.';
+      else if (!s.sellsKept && s.borrow === 0) text = 'The bank pays out ' + dollars(s.out) + ': all its cash, and ' + dollars(s.out - s.cash) +
+        ' from selling bonds it holds for sale.';
+      else text = 'The bank must pay out ' + dollars(s.out) + '. Cash and bonds held for sale give ' + dollars(s.cash + s.afs) + '.' +
+        (s.sellsKept ? ' It has to sell bonds it meant to keep, which puts ' + (s.hidden > 0 ? 'losses of ' + dollars(s.hidden) + ' into its books.' : 'no loss into its books.') : '') +
+        (s.borrow > 0 ? ' That is not enough: it must borrow ' + dollars(s.borrow) + ' or sell loans.' : '');
+      result.appendChild(el('p', text));
+      var eq = s.sellsKept ? s.after : s.equity;
+      result.appendChild(el('p', 'Equity goes from ' + s.before.toFixed(1) + '% to ' + eq.toFixed(1) + '% of assets.' +
+        (eq <= data.scenario.equity_line ? ' That is ' + data.scenario.equity_line + '% or less: very little is left.' : '')));
+      if (s.equity <= data.scenario.equity_line) {
+        result.appendChild(el('p', 'Equity is already ' + data.scenario.equity_line + '% or less before anyone leaves, so equity is the first question here. ' +
+          (s.breaking >= 1 ? 'Cash and bonds held for sale would cover all uninsured deposits.' :
+            'Cash and bonds held for sale cover ' + Math.round(100 * s.breaking) + '% of uninsured deposits.')));
+      } else result.appendChild(el('p', s.breaking >= 1 ? 'With this rise in rates, all uninsured deposits could leave before the bank must borrow or runs short of equity.' :
+        'Breaking point with this rise in rates: when ' + Math.round(100 * s.breaking) + '% of uninsured deposits leave, ' +
+        (s.byEquity ? 'it has to sell bonds at a loss that takes equity to ' + data.scenario.equity_line + '% or less.' : 'its cash and bonds are used up.')));
+    }
+    rate.input.addEventListener('input', update); share.input.addEventListener('input', update); update();
+    box.appendChild(el('p', 'This is arithmetic, not a forecast. It leaves out credit lines, bonds already pledged and new deposits, which are not public. ' +
+      'The start value of 40% is the 30-day rate in the Basel rule for uninsured company deposits; Silicon Valley Bank lost about a quarter of all its deposits in one day. ' +
+      'Bond losses from a rise in rates can be about a third larger than shown. Since 2014, banks with a breaking point below 40% did not fail more often than others ' +
+      '(5 of 1,033 against 54 of 6,859), so use this for a question to the bank, not as a warning.', 'muted'));
+    return box;
+  }
   function show(b) {
     var card = el('div'), rank = b[5], chance = b[6], flag = b[7], band = null;
     data.bands.forEach(function (x) { if (chance >= x[0] && (chance < x[1] || x[1] === 100)) band = x; });
-    var where = rank <= 25 || flag ? 'On the review list' : rank <= 100 ? 'On the monitor list' : 'Not on the list';
+    var where = rank <= 25 || flag ? 'On the list of banks to review first' : rank <= 100 ? 'On the list of banks to watch' :
+      'Not on the list of banks to review or watch';
     card.appendChild(el('h3', b[1] + ', ' + b[2] + ' (certificate ' + b[0] + ', ' + money(b[3]) + ')'));
+    card.appendChild(el('p', 'Figures from the bank\u2019s report for ' + data.report_date + '.', 'muted'));
     card.appendChild(el('p', where + '. Rank ' + rank.toLocaleString('en-US') + ' of ' + total.toLocaleString('en-US') +
-      ', where 1 is the riskiest. Estimated chance of failing within 12 months: ' + small(chance) + '%, about 1 in ' +
+      ', where 1 is the riskiest. The chance says more than the rank. Estimated chance of failing within 12 months: ' + small(chance) + '%, about 1 in ' +
       Math.max(1, Math.round(100 / Math.max(chance, 0.0001))).toLocaleString('en-US') + '.' +
-      (band && band[2] !== null ? ' Of past banks with an estimate between ' + band[0] + '% and ' + band[1] + '%, ' +
-        small(band[2]) + '% failed.' : '')));
+      (band && band[2] !== null ? ' Of past bank reports with an estimate between ' + band[0] + '% and ' + band[1] + '%, ' +
+        small(band[2]) + '% were followed by a failure within 12 months.' : '')));
     var after = b[9], unins = b[12];
     card.appendChild(el('p', flag ? 'Hidden-loss check: flagged. Little equity is left after bond losses and at least half of the deposits ' +
-      'are uninsured. The chance above does not include this. See the note on flagged banks below.' :
+      'are uninsured. The chance above does not include this. ' + flagCase(b) :
       after === null || unins === null ? 'Hidden-loss check: not possible, the bank does not report the figures.' :
       after <= 2 ? 'Hidden-loss check: not flagged, because under half of the deposits are uninsured. The low equity is still a warning.' :
-      'Hidden-loss check: not flagged.'));
+      'Hidden-loss check (bond losses that equity leaves out): not flagged.'));
     var wrap = el('div', undefined, 'table-wrap'), table = el('table'), head = el('tr'), med = data.medians[b[4]];
-    ['Figure', 'This bank', 'Typical bank of its size', 'How to read it'].forEach(function (h) { head.appendChild(el('th', h)); });
+    ['Figure', 'This bank', 'Middle bank of its size group', 'How to read it'].forEach(function (h) { head.appendChild(el('th', h)); });
     table.appendChild(head);
     labels.forEach(function (label, i) {
       var tr = el('tr'); tr.appendChild(el('td', label)); tr.appendChild(el('td', pct(b[8 + i])));
       tr.appendChild(el('td', med ? pct(med[i]) : '-')); tr.appendChild(el('td', notes[i])); table.appendChild(tr);
     });
     wrap.appendChild(table); card.appendChild(wrap);
+    card.appendChild(calculator(b));
     card.appendChild(el('p', 'A low chance does not protect a deposit. FDIC insurance covers up to $250,000 per depositor, per bank, ' +
-      'per ownership category. This page does not know your accounts.'));
+      'per ownership category; accounts of one company usually count together. This page does not know your accounts.'));
     return card;
   }
   box.addEventListener('input', function () {
@@ -560,6 +635,7 @@ td.low { color: var(--badge-review-fg); font-weight: 600; }
 svg.chart { width: 100%; max-width: 680px; height: auto; display: block; margin: 0.75rem 0; }
 ul.limits { margin: 0.5rem 0 0; padding-left: 1.25rem; }
 ul.limits li { margin-bottom: 0.35rem; }
+input[type="range"] { width: min(100%, 28rem); }
 input[type="search"] {
   width: min(100%, 28rem);
   font: inherit;
@@ -688,7 +764,7 @@ def render(result: WatchResult, public: bool = True) -> str:
             f"<td>{_esc(mb.stalp)}</td>"
             f"<td>{_esc(mb.as_of_date.isoformat())}</td>"
             f"<td>{_esc(mb.label_faildate.isoformat())}</td>"
-            f'<td class="num">{mb.score_rank:,} (best {mb.best_score_rank:,})</td>'
+            f'<td class="num">{mb.score_rank:,} (best in its last 12 months {mb.best_score_rank:,})</td>'
             f'<td class="num">{_esc(_fmt_pct(mb.equity_to_assets_pct, 2))}</td>'
             f'<td class="num">{_esc(_fmt_pct(mb.noncurrent_assets_to_assets_pct, 2))}</td>'
             f'<td class="num">{_esc(_fmt_pct(mb.roa, 2))}</td>'
@@ -717,7 +793,7 @@ def render(result: WatchResult, public: bool = True) -> str:
         "<thead><tr>"
         "<th>Period</th><th class=\"num\">Banks reviewed per quarter</th><th class=\"num\">Quarters</th>"
         "<th class=\"num\">Failed</th><th class=\"num\">Caught</th><th class=\"num\">Caught %</th>"
-        "<th class=\"num\">Caught by lowest equity</th><th class=\"num\">Caught by most bad loans to equity</th>"
+        "<th class=\"num\">Caught by lowest equity</th><th class=\"num\">Caught by most bad assets to equity</th>"
         "<th class=\"num\">Different banks listed</th><th class=\"num\">Reviews</th>"
         "<th class=\"num\">Added reviews per added catch, against the row above</th><th class=\"num\">Days from first listing to failure, median</th>"
         "</tr></thead>"
@@ -727,7 +803,8 @@ def render(result: WatchResult, public: bool = True) -> str:
         '<section class="card" id="next-12-months">'
         "<h2>The next 12 months</h2>"
         f"<p>{_esc(_next_year_text(result))}</p>"
-        "<p>This quarter's list names banks that are still open, so it is not published. Its fingerprint was "
+        "<p>This quarter's list names banks that are still open, so it is not published. A fingerprint of the file (SHA-256, a number that "
+        "changes when any character changes) was "
         f'<a href="{PUBLIC_SITE}forecasts.json">published</a> before the outcomes are known, and the public '
         '<a href="https://github.com/sentilaso1/LedgerFlow/commits/main/docs/watch/forecasts.json">history of that file</a> shows '
         "when. A year later the list is scored against the failures: "
@@ -743,6 +820,12 @@ def render(result: WatchResult, public: bool = True) -> str:
         "maturity are disclosed but not taken out of equity. The hidden-loss check takes them out. It flags a bank "
         "when what is left is 2% of assets or less and at least half of its deposits are uninsured. Small "
         "banks that do not report uninsured deposits cannot be checked.</p>"
+        "<p><strong>What if depositors had simply left?</strong> In a replay where 40% of uninsured deposits leave, the last public "
+        "reports of Silicon Valley Bank, Signature and First Republic all show a bank that must borrow or sell bonds at a loss it cannot "
+        "take. But in every quarter of 2022 to 2024 between 152 and 294 other banks looked the same, and since 2014 such banks did not fail "
+        "more often than others (5 of 1,033 against 54 of 6,859). So this is a calculator in the private report, not a warning "
+        '(<a href="https://github.com/sentilaso1/LedgerFlow/blob/main/docs/experiments/2026-12-30-rate-and-run-scenarios.md">method and '
+        "result</a>).</p>"
         "<h3>Failed bank case studies (last report before failure)</h3>"
         '<div class="table-wrap"><table>'
         "<thead><tr>"
@@ -797,7 +880,7 @@ def render(result: WatchResult, public: bool = True) -> str:
         "<thead><tr>"
         "<th>Bank</th><th class=\"num\">Cert</th><th>State</th><th>Report public by</th>"
         "<th>Failure date</th><th class=\"num\">Model rank</th>"
-        "<th class=\"num\">Equity / assets</th><th class=\"num\">Noncurrent / assets</th>"
+        "<th class=\"num\">Equity / assets</th><th class=\"num\">Bad assets / assets</th>"
         "<th class=\"num\">ROA</th>"
         "</tr></thead>"
         f"{_tbody(missed_rows_html, 9, 'None')}"
@@ -839,7 +922,7 @@ def render(result: WatchResult, public: bool = True) -> str:
             change_txt = _fmt_rank_change(row.get("rank_change"), row.get("new_on_list"))
             standout = row.get("standout")
             standout_txt = "none" if _is_missing(standout) or not standout else str(standout)
-            standout_txt = standout_txt.replace("Adjusted equity/assets", "Equity after bond losses")
+            standout_txt = standout_txt.replace("Adjusted equity/assets", "Equity after bond losses").replace("Noncurrent assets", "Bad assets")
             capital = (result.regulatory_capital or {}).get(int(row["cert"]))
             capital_low = " low" if not _is_missing(capital) and capital <= WELL_CAPITALIZED_PCT else ""
             watch_rows_html.append(

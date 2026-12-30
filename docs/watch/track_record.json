@@ -10,6 +10,7 @@
       "expected_failures": 3.85,
       "expected_low": 1,
       "expected_high": 8,
+      "final_after": "2028-01-28",
       "failed": [],
       "caught": 0
     }

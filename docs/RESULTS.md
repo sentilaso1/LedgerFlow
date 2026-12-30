@@ -331,3 +331,15 @@ The setup guide was run on empty machines, from `git clone` to the bank watchlis
 | First Airflow run on an empty lake | `ledgerflow_fdic`, then `ledgerflow_macro`: both green in 21 min, and the table built from both was published |
 
 What broke and what a newcomer still misread: [user-trials/2026-12-30-fresh-install.md](user-trials/2026-12-30-fresh-install.md).
+
+## Scoring sealed lists, and scenarios (measured 2026-12-30)
+
+| Check | Result |
+| --- | --- |
+| Scoring rules replayed on 48 past quarters | Same totals as the backtest: 58 failures, 45 on the review list, 44 / 39 / 35 for model and simple ratios; 0 label differences |
+| First sealed list (2026-12-29) | Open until 2027-12-29, 3.9 failures expected, no result yet |
+| Scenario, 40% of uninsured deposits leave | Calls all three failures of spring 2023, but also 152 to 294 other banks per quarter; such banks failed less often than others. Kept as a calculator, rejected as a warning |
+| Rate step tested on 2022 | Predicted $522B more bond losses, real $682B |
+
+Rules and results: [scoring](experiments/2026-12-30-scoring-the-sealed-list.md), [scenarios](experiments/2026-12-30-rate-and-run-scenarios.md),
+[three readers](user-trials/2026-12-30-three-readers.md).

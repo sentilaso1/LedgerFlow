@@ -21,6 +21,7 @@ FAILURES_TABLE = "marts.fct_bank_failure"
 WATCH_NAMESPACE = "ds"
 WATCH_SCORES_TABLE = "ds.bank_watch_scores"
 
+BANK_QUARTER_TABLE = "marts.fct_bank_quarter"
 REQUIRED_PUBLICATIONS: tuple[str, ...] = (FEATURES_TABLE, SOLVENCY_TABLE, FAILURES_TABLE)
 
 FEATURES_SELECTED_FIELDS: tuple[str, ...] = (
@@ -294,6 +295,32 @@ def load_published_failures(
         .to_pandas()
     )
     return frame, run.started_at.date()
+
+
+def load_scenario_frame(
+    report_date: date, *, ops_store: OpsStore | None = None, catalog: Any | None = None
+) -> pd.DataFrame | None:
+    """Cash, bonds, equity and uninsured deposits per bank at `report_date`; None when cash is not published."""
+    import pandas as pd
+    from pyiceberg.expressions import EqualTo
+
+    ops = ops_store if ops_store is not None else PostgresOpsStore.from_env()
+    pubs = ops.get_current_publications()
+    if BANK_QUARTER_TABLE not in pubs:
+        return None
+    cat = catalog if catalog is not None else _default_catalog()
+    at_date = EqualTo("repdte", report_date.isoformat())
+
+    def read(table: str, fields: tuple[str, ...]) -> pd.DataFrame:
+        scan = cat.load_table(table).scan(
+            snapshot_id=int(pubs[table].snapshot_id), selected_fields=fields, row_filter=at_date
+        )
+        return scan.to_arrow().to_pandas()
+
+    bonds = read(SOLVENCY_TABLE, ("cert", "scaf", "schf", "htm_unrealized_loss", "eqtot", "asset", "depuninsured"))
+    cash = read(BANK_QUARTER_TABLE, ("cert", "chbal"))
+    merged = bonds.merge(cash, on="cert", how="left", validate="one_to_one")
+    return merged.apply(pd.to_numeric, errors="coerce")
 
 
 def build_watch_scores_frame(

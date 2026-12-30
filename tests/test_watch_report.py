@@ -242,4 +242,4 @@ def test_flag_history_shows_both_sides() -> None:
     out = report.render(
         dataclasses.replace(base, backtest=dataclasses.replace(base.backtest, hidden_loss_since_2014=rows)), public=True
     )
-    assert "2 of 7 failed within 12 months" in out and "0 of 7 did" in out
+    assert "2 of 7 failed within 12 months" in out and "0 of 7 where it was already 2% or less" in out

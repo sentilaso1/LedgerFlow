@@ -145,14 +145,14 @@ Nguyên tắc: làm sâu thêm, không thêm công nghệ. Mỗi bước phải 
 
 | Bước | Câu hỏi | Việc cần làm | Tiêu chí hoàn thành | Chi phí |
 |---|---|---|---|---|
-| A. Chấm điểm dự báo thật | Danh sách có đúng khi chưa biết trước kết quả không? | Mỗi quý niêm phong một danh sách; thêm lệnh chấm: đối chiếu CSV với mã băm rồi so với danh sách đổ vỡ FDIC | Có bảng thành tích công khai, kể cả lần sai. Đợt niêm phong đầu chấm đủ vào cuối 2027 | $0 |
+| A. Chấm điểm dự báo thật | Danh sách có đúng khi chưa biết trước kết quả không? | **Lệnh chấm xong 2026-12-30** (`python -m ledgerflow.watch score`, [luật chốt trước](docs/experiments/2026-12-30-scoring-the-sealed-list.md)); chạy lại 48 quý cũ khớp backtest tuyệt đối. Còn lại: mỗi quý niêm phong một danh sách rồi chấm | Có bảng thành tích công khai, kể cả lần sai. Đợt niêm phong đầu chấm đủ vào cuối 2027 | $0 |
 | B. Dùng số liệu nộp lần đầu | Backtest đang được lợi bao nhiêu từ số liệu đã sửa? | **Xong 2026-12-30.** FFIEC không giữ bản gốc; dùng bản sao sớm của Chicago Fed cho 7 quý 2003–2006 ([thí nghiệm](docs/experiments/2026-12-30-first-filed-values.md)) | Top 25 trùng 22,3; bỏ báo cáo cuối trước khi sập thì còn 33/58 (từ 44). Từ 2014 không có bản gốc miễn phí | $0 |
 | C. Điểm mù First Republic | Lỗ ẩn nằm ở khoản vay thì sao? | **Xong 2026-12-30, không đưa vào sản phẩm.** Công thức và tiêu chí được công khai trước khi tính ([thí nghiệm](docs/experiments/2026-12-30-hidden-loan-losses.md)) | Bắt thêm First Republic trước 215 ngày, nhưng thêm tới 82 cảnh báo một quý (tối đa cho phép 25) và tương quan với số công bố chỉ 0.31 (cần 0.5) | $0 |
-| D. Thử với người dùng thật | Người ngoài có hiểu và dùng được không? | Mời 2 đến 3 người (kế toán, tín dụng, BI) đọc báo cáo và làm một quyết định mẫu | Ghi lại chỗ họ hiểu sai, sửa báo cáo | $0 |
+| D. Thử với người dùng | Người ngoài có hiểu và dùng được không? | **Xong bằng agent 2026-12-30** (theo yêu cầu, agent đóng vai kế toán, tín dụng, BI; hai vòng, [chi tiết](docs/user-trials/2026-12-30-three-readers.md)). Đây không phải phản hồi của người thật | Đã ghi chỗ hiểu sai và sửa báo cáo; thêm ô tra một ngân hàng | $0 |
 | E. Chạy thử trên máy trắng | Hướng dẫn có chạy được không? | **Xong 2026-12-30.** Bản cũ không chạy được tới danh sách; sửa 5 lỗi và thêm lệnh `python -m ledgerflow.quickstart` ([chi tiết](docs/user-trials/2026-12-30-fresh-install.md)) | Ubuntu trắng: 22–25 phút; Windows, bản clone mới: 47 phút; danh sách trùng từng byte với bản niêm phong. Tự chạy lại mỗi tháng trên GitHub | $0 |
 | F. (Tùy chọn) GĐ 12 trên AWS | Có chạy được trên đám mây không? | Như GĐ 12 | Số đo trên AWS | Hỏi trước, dự kiến < $2 |
 
-Thứ tự đề xuất: D (B, C và E đã xong). Bước A chạy song song mỗi quý.
+B, C, D, E đã xong. Bước A lặp lại mỗi quý. Việc tiếp theo nằm ở mục 11, chặng 2.
 
 ## 11. Kế hoạch dài hạn (viết 2026-12-30)
 
@@ -165,7 +165,7 @@ hướng đi. Thời gian là ước lượng cho việc làm ngoài giờ. Các
 | Chặng | Người dùng quyết định được gì | Việc chính | Xong khi | Điều chưa biết, phải tìm hiểu trước |
 |---|---|---|---|---|
 | 1. Tin được (quý 1/2027) | Danh sách này đáng tin đến đâu? | So số liệu nộp lần đầu với bản đã sửa (mục 10, B); thử hướng dẫn trên máy trắng (E); lệnh chấm dự báo (A) | Biết backtest được lợi bao nhiêu từ số đã sửa | Có tải được bản nộp gốc miễn phí không |
-| 2. Kịch bản (quý 2/2027) | Nếu lãi suất tăng hoặc tiền gửi bị rút, ngân hàng nào thiếu vốn hoặc tiền mặt trước? | Người dùng tự đổi giả định; dùng phần lỗ trái phiếu đã có số công bố | Phát lại được 2008 và 2023; nêu rõ vụ nào vẫn lọt | Tỷ lệ tiền gửi bị rút bao nhiêu là hợp lý |
+| 2. Kịch bản (quý 2/2027; **bản đầu xong 2026-12-30**, [kết quả](docs/experiments/2026-12-30-rate-and-run-scenarios.md)) | Nếu lãi suất tăng hoặc tiền gửi bị rút, ngân hàng nào thiếu vốn hoặc tiền mặt trước? | Người dùng tự đổi giả định; dùng phần lỗ trái phiếu đã có số công bố | Phát lại được 2008 và 2023; nêu rõ vụ nào vẫn lọt | Tỷ lệ tiền gửi bị rút bao nhiêu là hợp lý |
 | 3. Cảnh báo sớm hơn (quý 3/2027) | Ngân hàng nào sắp yếu đi, khi vẫn còn thời gian hành động? | Dự đoán tụt vốn hoặc thua lỗ trong 4 quý tới; thử thêm thất nghiệp, giá nhà, tiền gửi theo chi nhánh | Tốt hơn cách đơn giản, nếu không thì bỏ | "Yếu đi" định nghĩa thế nào cho đúng việc người dùng cần |
 | 4. Người dùng thật (quý 4/2027) | Người ngoài có tự ra quyết định được không? | Trang tra cứu; báo khi thứ hạng đổi mạnh; mời 3 đến 5 người dùng thử (mục 10, D) | Có người quay lại dùng ở quý sau | Ai chịu dùng thử, họ cần dạng nào |
 | 5. Doanh nghiệp (2028) | Công ty nào nên đọc kỹ báo cáo trước khi tin số? | Dự đoán việc phải sửa báo cáo tài chính, từ dữ liệu SEC đã có | Có backtest riêng, so với cách đơn giản | Phân biệt sai sót nghiêm trọng với điều chỉnh thông thường |

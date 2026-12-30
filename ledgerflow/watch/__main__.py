@@ -6,12 +6,12 @@ import argparse
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from ledgerflow.ops.store import OpsStore
-from ledgerflow.watch import backtest, model, report, seal, store, track, watchlist
+from ledgerflow.watch import backtest, model, report, scenario, seal, store, track, watchlist
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -103,6 +103,11 @@ def _run_pipeline(
         print(f"[watch] wrote {store.WATCH_SCORES_TABLE} rows={written:,} ({time.monotonic() - t0:.1f}s)")
 
     t0 = time.monotonic()
+    lookup = watchlist.lookup_payload(scored_df)
+    report_date = latest_as_of - timedelta(days=report.REPORTING_LAG_DAYS)
+    figures = store.load_scenario_frame(report_date, ops_store=ops_store, catalog=catalog)
+    if figures is not None:
+        lookup["scenario"] = scenario.payload(figures)
     watch_result = report.WatchResult(
         as_of_date=latest_as_of,
         scored_rows=len(scored_df),
@@ -115,7 +120,7 @@ def _run_pipeline(
         watchlist=watch_df,
         banks_scored=len(all_banks),
         expected_failures=float(scored_df.loc[scored_df["as_of_date"] == latest_as_of, "score"].sum()),
-        lookup=watchlist.lookup_payload(scored_df),
+        lookup=lookup,
         regulatory_capital=dict(zip(all_banks["fdic_cert"], all_banks["regulatory_capital_pct"], strict=True)),
     )
 

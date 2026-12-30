@@ -57,8 +57,18 @@ Caught = the bank was on the list in at least one quarter of its last 12 months.
 
 ## Forward test
 
-`run --seal` stores the SHA-256 of the quarter's list in `docs/watch/forecasts.json` once, without naming a bank. Keep the CSV:
-after a year it can be checked against the fingerprint and scored.
+`run --seal` stores the SHA-256 of the quarter's list and of the table of all scored banks in `docs/watch/forecasts.json`, once, without
+naming a bank. Keep both CSV files. `score` checks them against the fingerprints and compares them with the failures the FDIC
+reports since then, by [rules written before the first outcome](../experiments/2026-12-30-scoring-the-sealed-list.md). It writes the public
+[track record](https://sentilaso1.github.io/LedgerFlow/bank-watch/track-record.html), which names failed banks only. Replayed on 48 past
+quarters the rules give the backtest's totals.
+
+## What-if calculator
+
+The private report has a search box for one bank, with a calculator: rates rise by so much, so many uninsured deposits leave. It says what the
+bank pays from cash, which bonds it has to sell, what that does to equity, and where it breaks. It explains all three failures of spring 2023
+but cannot tell them from hundreds of banks that were fine, so it flags nobody
+([method and result](../experiments/2026-12-30-rate-and-run-scenarios.md)).
 
 ## Run it
 
@@ -67,6 +77,7 @@ The FDIC pipeline must have published first.
 ```bash
 pip install -e ".[watch]"
 python -m ledgerflow.watch run --seal     # reports/watch (private, not in git) and docs/watch (public)
+python -m ledgerflow.watch score         # sealed lists against the failures since then
 python -m ledgerflow.watch check          # fails when the scores are older than the published data
 ```
 

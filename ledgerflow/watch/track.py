@@ -54,6 +54,7 @@ class QuarterResult:
     expected_failures: float
     expected_low: int
     expected_high: int
+    final_after: str
     failed: tuple[FailedBank, ...]
 
     @property
@@ -146,6 +147,7 @@ def score_quarter(banks: pd.DataFrame, failures: pd.DataFrame, as_of: date, know
         expected_failures=round(float(chances.sum()), 2),
         expected_low=low,
         expected_high=high,
+        final_after=(window_ends + timedelta(days=SETTLE_DAYS)).isoformat(),
         failed=tuple(failed),
     )
 
@@ -214,8 +216,8 @@ def to_public_dict(quarters: list[QuarterResult], problems: list[str]) -> dict[s
 def _quarter_text(q: QuarterResult) -> str:
     if q.status == "open":
         return (
-            f"Open until {q.window_ends}. {len(q.failed)} failures known by {q.failures_known_through}. "
-            "Failures can still be added, so this is not a result."
+            f"Open. {len(q.failed)} failures known by {q.failures_known_through}. Failures count until {q.window_ends}, and the "
+            f"result is final when data loaded after {q.final_after} is in. Until then this is not a result."
         )
     hit = q.expected_low <= len(q.failed) <= q.expected_high
     count = "inside" if hit else "outside"
@@ -225,7 +227,31 @@ def _quarter_text(q: QuarterResult) -> str:
     )
 
 
-def render(quarters: list[QuarterResult], problems: list[str]) -> str:
+def _check_html(public_dir: Path | None) -> str:
+    """How an outsider can check a sealed list without seeing it."""
+    entries = seal.read_forecasts(public_dir) if public_dir is not None else []
+    rows = "".join(
+        f"<tr><td>{html.escape(e['as_of_date'])}</td><td>{html.escape(name)}</td><td><code>{html.escape(e[key])}</code></td></tr>"
+        for e in reversed(entries)
+        for name, key in (("banks to review and watch", "watchlist_sha256"), ("all banks scored", "all_banks_sha256"))
+        if key in e
+    )
+    if not rows:
+        return ""
+    return (
+        "<section><h2>Check it yourself</h2><p>The lists name banks that are still open, so they stay private and there is no date "
+        "for publishing them. You do not have to trust that: the lists are made from public data by public code. "
+        '<a href="https://github.com/sentilaso1/LedgerFlow#run-it">One command</a> rebuilds them, and the SHA-256 of your '
+        "file should equal the one below. On 2026-12-30 an "
+        '<a href="https://github.com/sentilaso1/LedgerFlow/actions/workflows/fresh-install.yml">empty machine at GitHub</a> '
+        "did that and got the same fingerprint for the review list. After the FDIC corrects old reports, a new run can differ.</p>"
+        '<div class="wrap"><table><thead><tr><th>List of</th><th>File</th><th>SHA-256</th></tr></thead>'
+        f"<tbody>{rows}</tbody></table></div><p>A fingerprint shows that a list did not change. It does not show that the list is "
+        "good, or that the method was chosen without knowing past failures.</p></section>"
+    )
+
+
+def render(quarters: list[QuarterResult], problems: list[str], public_dir: Path | None = None) -> str:
     """Public page. It names failed banks only."""
     e = html.escape
     parts = []
@@ -238,9 +264,11 @@ def render(quarters: list[QuarterResult], problems: list[str]) -> str:
         ) or '<tr><td colspan="7">None so far</td></tr>'
         parts.append(
             f"<section><h2>List of {q.as_of_date}</h2><p><strong>{e(_quarter_text(q))}</strong></p>"
-            f"<p>{q.banks_scored:,} banks scored, {q.banks_to_review} on the review list. The estimates add up to "
+            f"<p>{q.banks_scored:,} banks scored, {q.banks_to_review} on the review list: the 25 riskiest by the model, and any other bank "
+            f"flagged by the hidden-loss check. The estimates add up to "
             f"{q.expected_failures:.1f} failures; if each bank failed independently, 95% of the time the count would be "
-            f"{q.expected_low} to {q.expected_high}.</p>"
+            f"{q.expected_low} to {q.expected_high}. Banks do not fail independently, and in a crisis such a count is far too low, so "
+            "do not plan with it.</p>"
             '<div class="wrap"><table><thead><tr><th>Failed bank</th><th>Cert</th><th>Failed on</th>'
             "<th>Days after the list</th><th>Rank</th><th>Estimated chance</th><th>Where it was</th></tr></thead>"
             f"<tbody>{rows}</tbody></table></div></section>"
@@ -250,7 +278,7 @@ def render(quarters: list[QuarterResult], problems: list[str]) -> str:
     summary = summarize(quarters)
     total = summary["final_quarters"]
     parts.append(
-        f"<section><h2>All final quarters together</h2><p><strong>{e(summary['conclusion'])}</strong></p>"
+        f"<section><h2>All quarters with a final result together</h2><p><strong>{e(summary['conclusion'])}</strong></p>"
         f"<p>Failed banks: {total['failed_banks']}. On the review list: {total['caught']}. With 25 reviews each: model "
         f"{total['model_top_25']}, lowest equity {total['lowest_equity_25']}, most bad assets to equity "
         f"{total['most_bad_assets_25']}.</p></section>"
@@ -261,13 +289,13 @@ def render(quarters: list[QuarterResult], problems: list[str]) -> str:
         ":root{color-scheme:light dark}body{font:15px/1.55 system-ui,sans-serif;max-width:860px;margin:0 auto;"
         "padding:1.5rem 1rem 3rem}h1{font-size:1.45rem}h2{font-size:1.15rem}section{border-top:1px solid #8886;"
         "padding-top:.5rem;margin-top:1.25rem}.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;"
-        "font-size:.9rem}th,td{text-align:left;padding:.4rem .6rem;border-bottom:1px solid #8886}</style></head><body>"
+        "font-size:.9rem}code{overflow-wrap:anywhere}th,td{text-align:left;padding:.4rem .6rem;border-bottom:1px solid #8886}</style></head><body>"
         "<h1>Did the sealed lists catch the banks that failed?</h1>"
         "<p>Every quarter's list is fixed before its outcomes are known. Its fingerprint is public, so a later change would "
         "show. A year later the list is compared with the failures the FDIC reports, by rules "
         '<a href="https://github.com/sentilaso1/LedgerFlow/blob/main/docs/experiments/2026-12-30-scoring-the-sealed-list.md">'
         "written before the first outcome</a>. Misses are shown like catches. Banks that did not fail are not named.</p>"
-        f"{''.join(parts)}"
+        f"{_check_html(public_dir)}{''.join(parts)}"
         '<p><a href="index.html">Backtest on past failures</a></p></body></html>\n'
     )
 
@@ -277,5 +305,5 @@ def write_public(public_dir: Path, quarters: list[QuarterResult], problems: list
     data, page = public_dir / TRACK_RECORD_JSON, public_dir / TRACK_RECORD_HTML
     payload = json.dumps(to_public_dict(quarters, problems), indent=2) + "\n"
     data.write_text(payload, encoding="utf-8", newline="\n")
-    page.write_text(render(quarters, problems), encoding="utf-8", newline="\n")
+    page.write_text(render(quarters, problems, public_dir), encoding="utf-8", newline="\n")
     return data, page
