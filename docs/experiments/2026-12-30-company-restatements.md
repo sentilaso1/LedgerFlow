@@ -43,3 +43,43 @@ All must hold. Otherwise nothing is built.
 1. The model's lists contain at least 25% more changed reports than those of the best single figure, 2016 to 2024 together.
 2. At least 15% of its listings were changed later.
 3. It finds more than the best single figure in at least 7 of the 9 years.
+
+---
+
+# Result (computed 2026-12-30, after the text above was pushed in commit `051de72`)
+
+**Not built: mark 2 was missed by a hair, 14.7% against 15%.** The signal is real, and this is the most promising of the open questions.
+
+| Mark | Needed | Measured | |
+| --- | --- | --- | --- |
+| 1. More changed reports than the best single figure (latest filing) | at least 25% more | 204 against 104, 96% more | pass |
+| 2. Listings changed later | at least 15% | 14.7% (204 of 1,391 with a known outcome) | **fail** |
+| 3. Years with more than the best single figure | at least 7 of 9 | 8 of 9 (2016: 14 each) | pass |
+
+| Method, 200 reports a year, 2016 to 2024 | Changed later | Share of listings with a known outcome |
+| --- | ---: | ---: |
+| Model | 204 | 14.7% |
+| Latest filing | 104 | 8.1% |
+| Earlier changes | 94 | 5.8% |
+| Smallest assets | 87 | 6.1% |
+| Any report | 1,639 of 43,681 | 3.75% |
+
+## What it means
+
+- A report on the model's list was changed later about 4 times as often as an average one. It still finds only 204 of 1,639 changed reports.
+- With 1,391 listings, 14.7% could as well be 13% or 16.5%. The test cannot tell it from the mark. That is no reason to call it a pass: the mark was set
+  for exactly this moment.
+- 9.6% of reports have an unknown outcome, and among the listed ones 23%: no later 10-K came within two years. For a reader that may be
+  the worse news, and it is not counted here.
+- 147 of 2,821 later changes of 5% or more looked like typing errors and were not counted.
+- The industry is today's, not that of the filing day.
+
+## Before a second test
+
+The outcome mixes corrected errors with new accounting rules applied to old years. Companies must announce a report that can no longer be relied on (form 8-K,
+item 4.02). With those notices the outcome would be what the reader fears. That is new data, so it is a new question with its own marks, not another try at this
+one.
+
+The number of reports and of changes per year was recounted with separate SQL: no differences in any of the nine years.
+
+Rerun: `python scripts/experiments/company_restatements.py`.

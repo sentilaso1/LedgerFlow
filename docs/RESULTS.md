@@ -354,3 +354,8 @@ with changes over a year and the state of neighbouring banks caught 109, with 8.
 
 Since 2014, 2 of 1,098 jumps into the riskiest tenth were followed by a failure (0.18%), against 0.13% for banks at the same rank that did not
 jump. [No alert was built](experiments/2026-12-30-rank-jumps.md).
+
+## Company profits that are changed later (first test, measured 2026-12-30)
+
+Of 200 annual reports listed per year from 2016 to 2024, 14.7% had their net income changed by at least 5% within two years, against 8.1% for the best single
+figure and 3.75% for all reports. The mark was 15%, so [nothing was built yet](experiments/2026-12-30-company-restatements.md).
