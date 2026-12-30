@@ -49,3 +49,32 @@ jobs:
         run: |
           cd newcomer/ledgerflow
           docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile bi logs --tail=100
+
+  airflow:
+    # The first pipeline run on an empty lake: only the bank data exists, so tables shared with other domains must wait.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      COMPOSE: docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile orchestrate
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Start core and Airflow
+        run: |
+          cp .env.example .env
+          $COMPOSE up -d --wait
+      - name: Unpause the bank pipeline and wait for its first run
+        run: |
+          $COMPOSE exec -T airflow-scheduler airflow dags unpause ledgerflow_fdic
+          for i in $(seq 1 100); do
+            sleep 25
+            state=$($COMPOSE exec -T airflow-scheduler airflow dags list-runs ledgerflow_fdic -o json 2>/dev/null \
+              | python3 -c 'import json,sys; t=sys.stdin.read(); r=json.loads(t[t.index("["):]); print(r[0]["state"] if r else "none")' || echo unknown)
+            echo "$i $state"
+            case "$state" in success) exit 0 ;; failed) exit 1 ;; esac
+          done
+          exit 1
+      - name: What was published
+        if: always()
+        run: |
+          $COMPOSE exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select domain, status, error from ops.pipeline_runs" -c "select table_name, row_count from ops.current_publications order by 1"'
+          $COMPOSE exec -T airflow-scheduler airflow tasks states-for-dag-run ledgerflow_fdic "$($COMPOSE exec -T airflow-scheduler airflow dags list-runs ledgerflow_fdic -o json 2>/dev/null | python3 -c 'import json,sys; t=sys.stdin.read(); print(json.loads(t[t.index("["):])[0]["run_id"])')" || true
