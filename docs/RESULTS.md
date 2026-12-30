@@ -317,3 +317,17 @@ the pipelines write. `python scripts/verify_roles.py` ran 81 real statements as 
 | Decision value | Since 2014, 25 reviews per quarter catch 44 of 58 failures; the better single ratio catches 39. Without the last report before each failure: 33 against 28 |
 
 Method, full table and limits: [ds/bank_watch.md](ds/bank_watch.md).
+
+## Clean machine results (measured 2026-12-30)
+
+The setup guide was run on empty machines, from `git clone` to the bank watchlist.
+
+| Check | Result |
+| --- | --- |
+| Old guide, as written | Stopped before the watchlist; Superset exited; the first Airflow run on an empty lake could not have built one table |
+| New guide, GitHub Ubuntu machine | 22 to 25 min, watchlist and 14 of 14 dashboard charts, 5 of 5 KPIs equal to Trino |
+| New guide, Windows laptop, fresh copy and empty storage | 47 min, of which 37 min download |
+| Same list everywhere | sha256 of the CSV equal to the list sealed earlier that day, on all three runs |
+| First Airflow run on an empty lake | `ledgerflow_fdic`, then `ledgerflow_macro`: both green in 21 min, and the table built from both was published |
+
+What broke and what a newcomer still misread: [user-trials/2026-12-30-fresh-install.md](user-trials/2026-12-30-fresh-install.md).

@@ -4,7 +4,8 @@ For a new user on Windows or Linux. Steps 1 to 5 take you from nothing to this q
 optional.
 
 The Linux commands of steps 2 to 5 and 7 are run word for word on an empty Ubuntu machine by the
-[fresh-install](../.github/workflows/fresh-install.yml) workflow. The Windows commands do the same but are not tested that way.
+[fresh-install](../.github/workflows/fresh-install.yml) workflow. The Windows commands of steps 2 to 5 were
+run once by hand from a fresh copy; they are not tested automatically.
 
 ## 1. Prerequisites
 
@@ -14,12 +15,24 @@ The Linux commands of steps 2 to 5 and 7 are run word for word on an empty Ubunt
 | Python | 3.12 recommended (the project needs 3.11 or newer; CI uses 3.12). On Debian or Ubuntu also `sudo apt install python3-venv` |
 | Git | to clone the repository |
 | RAM | 16 GB on the host. The results in the README were measured on a 16 GB laptop with Docker limited to 10 GB. The `core` stack alone has container limits of 7.5 GB (Trino 4 GB, object store 2 GB, catalog 1 GB, Postgres 0.5 GB). With 8 GB given to Docker, run `core` only and stop other stacks |
-| Disk | Not measured for the whole lake. Known sizes: the FDIC download is 1.41 GB over the API, and the two SEC archives are 1.43 GB and 1.59 GB (kept in `data/`, which git ignores). Add Docker images. Check your space with `docker system df` |
+| Disk | About 10 GB free for steps 1 to 5 (images 4.4 GB, bank data 3.3 GB, Python packages 1 GB). Each optional stack adds more: Airflow 4.5 GB, Superset 1.3 GB, the SEC archives 3 GB |
 | Network | Outbound HTTPS to the public sources. The FDIC API limits the request rate, so the first load takes minutes |
 
-On Windows, give Docker enough memory. With the WSL 2 backend this is `memory=` in `%UserProfile%\.wslconfig`.
-Keep the repository files in LF line endings (the repository has `.gitattributes` for this), because shell scripts run
-inside containers.
+Before you start on Windows:
+
+1. Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/),
+   [Python 3.12](https://www.python.org/downloads/windows/) and [Git](https://git-scm.com/downloads/win).
+2. Give Docker memory: create the text file `%UserProfile%\.wslconfig` with these two lines (use `8GB` if other programs
+   need the rest). If the file exists, keep its other lines.
+
+   ```
+   [wsl2]
+   memory=10GB
+   ```
+
+3. In PowerShell run `wsl --shutdown`. This stops every running container and WSL window. Then start Docker Desktop and wait
+   until it says that the engine is running. It must be running for every step below.
+4. Keep the laptop from going to sleep during step 5.
 
 ## 2. Get the code and install Python packages
 
@@ -45,7 +58,8 @@ pip install -e ".[dev,ingest,watch]"
 py -3.12 -m venv .venv-dbt; .venv-dbt\Scripts\python -m pip install -r dbt\requirements-dbt.txt
 ```
 
-If you open a new terminal later, go to the folder and activate `.venv` again.
+If PowerShell refuses to run `Activate.ps1`, allow it for this window only and repeat that line:
+`Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned`. When activation worked, the prompt starts with `(.venv)`.
 
 ## 3. Set up `.env`
 
@@ -59,8 +73,8 @@ Copy-Item .env.example .env      # Windows
 ```
 
 - `.env.example` lists every variable. `.env` is ignored by git. Never commit it.
-- The example values are enough for steps 4 and 5.
-- Change the passwords and keys before you share a machine or open any port.
+- The example values are enough for every step here. All ports accept connections from this computer only.
+- Change the passwords and keys before you let other people or machines connect.
 - Needed later, not for the first run:
   - `SEC_CONTACT_EMAIL`: the SEC requires a contact address in the request header. Use your own.
   - `SUPERSET_SECRET_KEY`, `SUPERSET_ADMIN_PASSWORD`: for the dashboards.
@@ -87,16 +101,38 @@ Ports: Trino 8080, object store 8333 (master UI 9333), catalog 8181, Postgres 54
 python -m ledgerflow.quickstart
 ```
 
-One command for Linux and Windows. It loads every FDIC bank report since 1984, builds and tests the models, compares the row counts with the source,
-publishes the tables only if every check passed, scores all banks and writes the list. The last line tells you which file to open:
+One command, the same on Linux and Windows. It loads every FDIC bank report since 1984, builds and tests the models,
+compares the row counts with the source, publishes the tables only if every check passed, scores all banks and writes the
+list. The last line tells you which file to open:
 
 - `reports/watch/watchlist_<date>.html`: the banks to look at first, how far to trust the list, and what it cannot see.
 - `reports/watch/all_banks_<date>.csv`: the same figures for every bank.
 
-TIMING_PLACEHOLDER
+Measured on 2026-12-30, from an empty folder to the finished list:
 
-If a step fails, the message names it. Run the same command again: data that is already loaded is not downloaded twice.
-These files name operating banks. Keep them to yourself: the list is a screening aid, not a verdict on any bank.
+| Machine | Steps 2 to 4 | Loading | Building, checking, scoring | Total |
+| --- | --- | --- | --- | --- |
+| GitHub's Ubuntu machine (two runs) | 1.5 min | 13 to 14 min | 6.5 to 8 min | 22 to 25 min, with the dashboards of step 7 |
+| Windows 11 laptop, home internet, Docker images already present | 4 min | 37 min | 6 min | 47 min |
+
+Every run produced the same list, byte for byte.
+
+The list covers the newest quarter whose reports the FDIC has published for long enough (90 days after the quarter ends).
+
+**If it stops, or you come back after a restart**, open a terminal in the `ledgerflow` folder and run these again. Data that
+is already loaded is not downloaded twice; a second full run took 11 minutes.
+
+```powershell
+.venv\Scripts\Activate.ps1      # Linux: source .venv/bin/activate
+docker compose --env-file .env -f infra/docker-compose.yml --profile core up -d --wait
+python -m ledgerflow.quickstart
+```
+
+A message at the end names the step that failed. Loading prints a line per quarter. Scoring the banks prints
+nothing for about five minutes; that is normal.
+
+**Who may see it.** Share it with the people who help you decide, together with its section on limits. Do not publish it:
+it names operating banks, and a rank is a reason to read a bank's reports, not a verdict on that bank.
 
 ## 6. More data
 

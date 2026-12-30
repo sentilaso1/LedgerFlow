@@ -149,10 +149,10 @@ Nguyên tắc: làm sâu thêm, không thêm công nghệ. Mỗi bước phải 
 | B. Dùng số liệu nộp lần đầu | Backtest đang được lợi bao nhiêu từ số liệu đã sửa? | **Xong 2026-12-30.** FFIEC không giữ bản gốc; dùng bản sao sớm của Chicago Fed cho 7 quý 2003–2006 ([thí nghiệm](docs/experiments/2026-12-30-first-filed-values.md)) | Top 25 trùng 22,3; bỏ báo cáo cuối trước khi sập thì còn 33/58 (từ 44). Từ 2014 không có bản gốc miễn phí | $0 |
 | C. Điểm mù First Republic | Lỗ ẩn nằm ở khoản vay thì sao? | **Xong 2026-12-30, không đưa vào sản phẩm.** Công thức và tiêu chí được công khai trước khi tính ([thí nghiệm](docs/experiments/2026-12-30-hidden-loan-losses.md)) | Bắt thêm First Republic trước 215 ngày, nhưng thêm tới 82 cảnh báo một quý (tối đa cho phép 25) và tương quan với số công bố chỉ 0.31 (cần 0.5) | $0 |
 | D. Thử với người dùng thật | Người ngoài có hiểu và dùng được không? | Mời 2 đến 3 người (kế toán, tín dụng, BI) đọc báo cáo và làm một quyết định mẫu | Ghi lại chỗ họ hiểu sai, sửa báo cáo | $0 |
-| E. Chạy thử trên máy trắng | Hướng dẫn có chạy được không? | Làm theo `GETTING_STARTED.md` trên máy ảo sạch | Người mới ra được danh sách theo hướng dẫn | $0 |
+| E. Chạy thử trên máy trắng | Hướng dẫn có chạy được không? | **Xong 2026-12-30.** Bản cũ không chạy được tới danh sách; sửa 5 lỗi và thêm lệnh `python -m ledgerflow.quickstart` ([chi tiết](docs/user-trials/2026-12-30-fresh-install.md)) | Ubuntu trắng: 22–25 phút; Windows, bản clone mới: 47 phút; danh sách trùng từng byte với bản niêm phong. Tự chạy lại mỗi tháng trên GitHub | $0 |
 | F. (Tùy chọn) GĐ 12 trên AWS | Có chạy được trên đám mây không? | Như GĐ 12 | Số đo trên AWS | Hỏi trước, dự kiến < $2 |
 
-Thứ tự đề xuất: E → D (B và C đã xong). Bước A chạy song song mỗi quý.
+Thứ tự đề xuất: D (B, C và E đã xong). Bước A chạy song song mỗi quý.
 
 ## 11. Kế hoạch dài hạn (viết 2026-12-30)
 

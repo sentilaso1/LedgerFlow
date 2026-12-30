@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
         started = True
         step = "ingest"
         steps.run(
-            "Load every FDIC bank report since 1984 (about 10 to 20 minutes the first time)",
+            "Load every FDIC bank report since 1984 (13 to 37 minutes the first time)",
             [sys.executable, "-m", "ledgerflow.ingest", DOMAIN, *this_run],
         )
         step = "dbt"
@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
         started = False
         step = "watchlist"
         steps.run(
-            "Score every bank and write the watchlist (about 3 minutes)",
+            "Score every bank and write the watchlist (about 5 minutes, without output)",
             [sys.executable, "-m", "ledgerflow.watch", "run", "--public-dir", "reports/watch/public"],
         )
     except (subprocess.CalledProcessError, KeyboardInterrupt) as exc:

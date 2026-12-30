@@ -93,18 +93,21 @@ See [ADR 0002](docs/adr/0002-real-public-data-only.md) for access status and rej
 
 ## Run it
 
-Requirements and Windows notes are in [Getting started](docs/GETTING_STARTED.md).
+From an empty folder to this quarter's bank watchlist in about 25 minutes on a GitHub Ubuntu machine, 47 on a Windows laptop at home.
+[Getting started](docs/GETTING_STARTED.md) has the Windows commands and what to install first.
 
 ```bash
-cp .env.example .env                        # then set your own passwords
-pip install -e ".[dev,ingest]"
-make dbt-venv                               # dbt has its own environment
+git clone https://github.com/sentilaso1/LedgerFlow ledgerflow && cd ledgerflow
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev,ingest,watch]"
+python3 -m venv .venv-dbt && .venv-dbt/bin/python -m pip install -r dbt/requirements-dbt.txt
+cp .env.example .env
 docker compose --env-file .env -f infra/docker-compose.yml --profile core up -d --wait
-python -m ledgerflow.ingest fdic            # all FDIC datasets; reruns skip unchanged partitions
-cd dbt && ../.venv-dbt/bin/dbt build --profiles-dir . --select staging.fdic+ --exclude bank_failure_features_macro && cd ..
-# phase 2 notebook
-pip install -e ".[ds]" && jupyter nbconvert --to notebook --execute --inplace notebooks/01_bank_failure_baseline.ipynb
+python -m ledgerflow.quickstart             # load, build, test, publish, score
 ```
+
+A [monthly workflow](.github/workflows/fresh-install.yml) runs the guide's own commands on an empty machine. The first clean runs, on
+Linux and on Windows, produced the same list as the author's machine, byte for byte.
 
 ## Develop
 
