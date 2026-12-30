@@ -66,7 +66,8 @@ def main() -> None:
             print(f"  {label}: not found")
             continue
         r = row.iloc[0]
-        print(f"  {label}: parent in FDIC data {r.namehcr or 'none'!r}, SEC filers with that name {r.filer}")
+        found = f"SEC filers with that name {r.filer}" if r.parent else "nothing to compare"
+        print(f"  {label}: parent in FDIC data {r.namehcr or 'none'!r}, {found}")
 
 
 if __name__ == "__main__":

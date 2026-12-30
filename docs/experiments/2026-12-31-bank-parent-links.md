@@ -25,8 +25,13 @@ possible, not what is right.
 | Failed bank | Parent in the FDIC data | What a link would have shown |
 | --- | --- | --- |
 | Silicon Valley Bank | SVB Financial Group | One SEC company, found by name |
-| Signature, First Republic | none | Nothing: the FDIC data name no parent, and no SEC company fits |
-| Washington Mutual, IndyMac | none | Nothing. IndyMac Bancorp is in the SEC list, so the parent existed, but the FDIC field is empty |
+| First Republic | none | Nothing by parent name. The bank itself is in the SEC list, without financial data |
+| Signature | none | Nothing by parent name. A "Signature Bank Corp" is in the SEC list; whether it is the same bank was not checked |
+| Washington Mutual | none | Nothing by parent name. Its parent is in the SEC list under a later name, Maverick Merger Sub 2 |
+| IndyMac | none | Nothing by parent name. IndyMac Bancorp is in the SEC list |
+
+Correction, same day: the first version said that no SEC company fits Signature or First Republic. That was not checked: the script had nothing to compare, because the
+parent field is empty. Looking the names up directly gave the rows above.
 
 Of the 577 failures since 2001, 422 still carry a parent name and all have a county. For the five best known cases the name is there once. A replay of 2008 or 2023 would need
 parents from another source.
