@@ -27,3 +27,6 @@ python -m ledgerflow.contracts             # regenerate the dictionary
 - Never fabricate numbers in docs; only record measured results.
 - Real public data only; no synthetic data.
 - Invalid rows go to quarantine with a reason; never drop them silently.
+- When a result is complete enough for someone to use, run a user trial before calling it done: an independent agent plays a user,
+  sees only what that user would see, makes a decision and says what it relied on and what confused it. Check its claims against the
+  data, fix what misled it, record it in `docs/user-trials/`. Steps: PLAN.md section 11. Never present it as feedback from real users.

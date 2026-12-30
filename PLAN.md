@@ -153,3 +153,57 @@ Nguyên tắc: làm sâu thêm, không thêm công nghệ. Mỗi bước phải 
 | F. (Tùy chọn) GĐ 12 trên AWS | Có chạy được trên đám mây không? | Như GĐ 12 | Số đo trên AWS | Hỏi trước, dự kiến < $2 |
 
 Thứ tự đề xuất: B → D → E (C đã xong). Bước A chạy song song mỗi quý.
+
+## 11. Kế hoạch dài hạn (viết 2026-12-30)
+
+**Đích đến:** một hệ thống cảnh báo sớm rủi ro tài chính mà người dùng dựa vào được để quyết định, có thành tích dự báo công khai,
+kể cả những lần sai.
+
+Đây là phương hướng, không phải thiết kế. Chặng đang làm cần rõ đến công thức; chặng kế tiếp cần rõ câu hỏi; các chặng xa chỉ cần
+hướng đi. Thời gian là ước lượng cho việc làm ngoài giờ. Các bước ở mục 10 nằm trong chặng 1 và 4.
+
+| Chặng | Người dùng quyết định được gì | Việc chính | Xong khi | Điều chưa biết, phải tìm hiểu trước |
+|---|---|---|---|---|
+| 1. Tin được (quý 1/2027) | Danh sách này đáng tin đến đâu? | So số liệu nộp lần đầu với bản đã sửa (mục 10, B); thử hướng dẫn trên máy trắng (E); lệnh chấm dự báo (A) | Biết backtest được lợi bao nhiêu từ số đã sửa | Có tải được bản nộp gốc miễn phí không |
+| 2. Kịch bản (quý 2/2027) | Nếu lãi suất tăng hoặc tiền gửi bị rút, ngân hàng nào thiếu vốn hoặc tiền mặt trước? | Người dùng tự đổi giả định; dùng phần lỗ trái phiếu đã có số công bố | Phát lại được 2008 và 2023; nêu rõ vụ nào vẫn lọt | Tỷ lệ tiền gửi bị rút bao nhiêu là hợp lý |
+| 3. Cảnh báo sớm hơn (quý 3/2027) | Ngân hàng nào sắp yếu đi, khi vẫn còn thời gian hành động? | Dự đoán tụt vốn hoặc thua lỗ trong 4 quý tới; thử thêm thất nghiệp, giá nhà, tiền gửi theo chi nhánh | Tốt hơn cách đơn giản, nếu không thì bỏ | "Yếu đi" định nghĩa thế nào cho đúng việc người dùng cần |
+| 4. Người dùng thật (quý 4/2027) | Người ngoài có tự ra quyết định được không? | Trang tra cứu; báo khi thứ hạng đổi mạnh; mời 3 đến 5 người dùng thử (mục 10, D) | Có người quay lại dùng ở quý sau | Ai chịu dùng thử, họ cần dạng nào |
+| 5. Doanh nghiệp (2028) | Công ty nào nên đọc kỹ báo cáo trước khi tin số? | Dự đoán việc phải sửa báo cáo tài chính, từ dữ liệu SEC đã có | Có backtest riêng, so với cách đơn giản | Phân biệt sai sót nghiêm trọng với điều chỉnh thông thường |
+| 6. Nối rủi ro (sau 2028) | Một ngân hàng gãy thì ai bị ảnh hưởng? | Nối ngân hàng, công ty mẹ niêm yết và kinh tế địa phương | Giải thích lại được một đợt khủng hoảng cũ | Nguồn miễn phí nào nối được các bên |
+
+Lỗ ẩn trong khoản vay đã thử và không đạt (mục 10, C), nên chặng 2 không được coi ước lượng đó là số liệu. Chỉ thử lại khi có cách
+ước lượng mới, chỉnh theo giá trị khoản vay đã công bố, và tiêu chí được chốt trước.
+
+### Trước mỗi chặng: 5 câu phải trả lời
+
+1. Ai dùng kết quả này, để quyết định việc gì?
+2. Dữ liệu có thật, miễn phí và đủ lịch sử không?
+3. Người trong ngành đang tính việc này thế nào?
+4. Cách đơn giản nhất để so sánh là gì?
+5. Kết quả thế nào thì làm tiếp, thế nào thì bỏ? Ghi và đẩy lên trước khi tính.
+
+Sau đó thử nhanh trên một phần dữ liệu. Có tín hiệu mới xây hoàn chỉnh.
+
+### Sau mỗi kết quả dùng được: thử với vai người dùng
+
+Khi một kết quả đủ hoàn thiện để người khác dùng (báo cáo, bảng, dashboard, trang tra cứu), một agent độc lập đóng vai người dùng thử nó
+trước khi coi là xong.
+
+1. **Chọn vai** hợp với kết quả: người giữ quỹ của một công ty, chuyên viên tín dụng, người phân tích BI, data scientist.
+2. **Chỉ đưa thứ người dùng thật nhìn thấy**, cùng một việc phải quyết định. Không đưa code, không giải thích thêm, không nói kết quả mong đợi.
+3. **Agent phải trả lời:** quyết định là gì; dựa vào con số nào, ở đâu; tin đến mức nào; điều gì khó hiểu hoặc dễ hiểu sai; còn thiếu gì để quyết định.
+4. **Đối chiếu** từng nhận định với dữ liệu. Nhận định sai do trình bày là lỗi của sản phẩm: sửa rồi thử lại bằng một agent mới.
+5. **Ghi lại** ở `docs/user-trials/`: vai, việc được giao, nhận định, chỗ hiểu sai, đã sửa gì. Không ghi tên ngân hàng đang hoạt động.
+
+Đạt khi agent ra được quyết định có căn cứ, dẫn đúng số và nêu đúng giới hạn. Đây là thử nghiệm bằng agent, không thay được người thật ở chặng 4 và
+không được ghi là phản hồi của người dùng.
+
+### Mỗi quý
+
+Chạy pipeline khi FDIC có số mới, niêm phong danh sách mới, chấm danh sách cũ khi đã đủ 12 tháng, ghi cả lần sai.
+
+### Nguyên tắc
+
+- Mỗi lần một chặng. Không tốt hơn cách đơn giản thì ghi lại và bỏ.
+- Chỉ thêm công nghệ khi đang vướng thật. Giữ chi phí gần $0.
+- Không công khai nhận định rủi ro kèm tên ngân hàng đang hoạt động.
