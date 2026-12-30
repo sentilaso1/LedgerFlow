@@ -384,7 +384,7 @@ _LOOKUP_JS = r"""
       out: out, cash: cash, afs: afs, htm: htm, hidden: hidden, trapped: trapped,
       before: 100 * f[4] / assets, equity: 100 * equity / assets, after: 100 * (equity - hidden) / assets,
       sellsKept: out > free && htm > 0, borrow: Math.max(0, out - free - htm),
-      breaking: Math.min(1, Math.max(0, (trapped ? free : free + htm) / unins)), byEquity: trapped && htm > 0
+      usable: trapped ? free : free + htm, breaking: Math.min(1, Math.max(0, (trapped ? free : free + htm) / unins)), byEquity: trapped && htm > 0
     };
   }
   window.ledgerflowScenario = scenario;
@@ -397,7 +397,9 @@ _LOOKUP_JS = r"""
   }
   function whoFirst(box) {
     if (!data.scenario) return;
-    box.appendChild(el('h3', 'Which banks run short first?'));
+    box.appendChild(el('h3', 'If uninsured depositors leave, where do cash and bonds run out first?'));
+    box.appendChild(el('p', 'This is not a ranking of risk. Since 2014 banks high in this table did not fail more often than others. ' +
+      'It shows whom to ask about credit lines, because how much each bank could borrow is not public.'));
     var rate = slider(box, 'all-rate-rise', 'Interest rates rise by', 4, 0.5, 0);
     var share = slider(box, 'all-deposits-leave', 'Uninsured deposits that leave:', 100, 5, data.scenario.outflow);
     var out = el('div'), byCert = {}; out.id = 'who-first-result'; box.appendChild(out);
@@ -411,21 +413,19 @@ _LOOKUP_JS = r"""
         if (s.breaking < pc / 100) rows.push([byCert[c], s]);
       });
       rows.sort(function (x, y) { return x[1].breaking - y[1].breaking || x[0][0] - y[0][0]; });
-      out.appendChild(el('p', rows.length.toLocaleString('en-US') + ' of ' + total.toLocaleString('en-US') + ' banks would have to borrow or run short of equity. ' +
-        (rows.length ? 'The first ' + Math.min(25, rows.length) + ', by the share of uninsured deposits that can leave before that:' : '')));
+      out.appendChild(el('p', rows.length.toLocaleString('en-US') + ' of ' + total.toLocaleString('en-US') + ' banks that report every figure this needs would have to borrow or run short of equity. ' +
+        (rows.length ? 'Below are the ' + Math.min(25, rows.length) + ' that get there with the fewest withdrawals.' : '')));
       if (!rows.length) return;
       var wrap = el('div', undefined, 'table-wrap'), table = el('table'), head = el('tr');
-      ['Bank', 'Breaking point', 'What stops it', 'Must borrow', 'Uninsured share of deposits', 'Model rank'].forEach(function (h) { head.appendChild(el('th', h)); });
+      ['Bank (FDIC certificate)', 'Can lose this share of uninsured deposits', 'Then', 'Must borrow in this case', 'Uninsured share of deposits', 'Chance of failing in 12 months'].forEach(function (h) { head.appendChild(el('th', h)); });
       table.appendChild(head);
       rows.slice(0, 25).forEach(function (r) {
         var b = r[0], s = r[1], tr = el('tr');
-        [b[1] + ', ' + b[2], Math.round(100 * s.breaking) + '%', s.byEquity ? 'equity: bond losses' : 'cash and bonds used up',
-          s.borrow > 0 ? dollars(s.borrow) : 'nothing', pct(b[12], 0), b[5].toLocaleString('en-US')].forEach(function (v) { tr.appendChild(el('td', v)); });
+        [b[1] + ', ' + b[2] + ' (' + b[0] + ')', Math.round(100 * s.breaking) + '%', s.byEquity ? 'bond losses take its equity' : 'cash and bonds are used up',
+          s.borrow > 0 ? dollars(s.borrow) : 'nothing', pct(b[12], 0), small(b[6]) + '%'].forEach(function (v) { tr.appendChild(el('td', v)); });
         table.appendChild(tr);
       });
       wrap.appendChild(table); out.appendChild(wrap);
-      out.appendChild(el('p', 'Being high here is not a warning. How much each bank could borrow is not public, so the table cannot say which of them would cope. ' +
-        'Since 2014 banks with a breaking point below 40% did not fail more often than others.', 'muted'));
     }
     rate.input.addEventListener('input', update); share.input.addEventListener('input', update); update();
   }
@@ -435,6 +435,9 @@ _LOOKUP_JS = r"""
     if (!f) { box.appendChild(el('p', 'Not possible: the bank does not report every figure this needs.')); return box; }
     var rate = slider(box, 'rate-rise', 'Interest rates rise by', 4, 0.5, 0);
     var share = slider(box, 'deposits-leave', 'Uninsured deposits that leave:', 100, 5, data.scenario.outflow);
+    var own = el('p'), ownLabel = el('label', 'Your own deposit there, in dollars (optional, stays on this page): '), mine = el('input');
+    ownLabel.htmlFor = 'own-deposit'; mine.type = 'number'; mine.id = 'own-deposit'; mine.min = 0; mine.step = 'any';
+    own.appendChild(ownLabel); own.appendChild(mine); box.appendChild(own);
     var result = el('div'); result.id = 'scenario-result'; result.setAttribute('aria-live', 'polite'); box.appendChild(result);
     function update() {
       var pts = Number(rate.input.value), pc = Number(share.input.value), s = scenario(f, pts, pc), text;
@@ -448,7 +451,8 @@ _LOOKUP_JS = r"""
         (s.borrow > 0 ? ' That is not enough: it must borrow ' + dollars(s.borrow) + ' or sell loans.' : '');
       result.appendChild(el('p', text));
       var eq = s.sellsKept ? s.after : s.equity;
-      result.appendChild(el('p', 'Equity goes from ' + s.before.toFixed(1) + '% to ' + eq.toFixed(1) + '% of assets.' +
+      result.appendChild(el('p', (s.before.toFixed(1) === eq.toFixed(1) ? 'Equity stays at ' + eq.toFixed(1) + '% of assets: there are no bond losses large enough to show.' :
+        'Equity goes from ' + s.before.toFixed(1) + '% to ' + eq.toFixed(1) + '% of assets.') +
         (eq <= data.scenario.equity_line ? ' That is ' + data.scenario.equity_line + '% or less: very little is left.' : '')));
       if (s.equity <= data.scenario.equity_line) {
         result.appendChild(el('p', 'Equity is already ' + data.scenario.equity_line + '% or less before anyone leaves, so equity is the first question here. ' +
@@ -457,11 +461,17 @@ _LOOKUP_JS = r"""
       } else result.appendChild(el('p', s.breaking >= 1 ? 'With this rise in rates, all uninsured deposits could leave before the bank must borrow or runs short of equity.' :
         'Breaking point with this rise in rates: when ' + Math.round(100 * s.breaking) + '% of uninsured deposits leave, ' +
         (s.byEquity ? 'it has to sell bonds at a loss that takes equity to ' + data.scenario.equity_line + '% or less.' : 'its cash and bonds are used up.')));
+      var deposit = Number(mine.value) / 1000;
+      if (deposit > 0) result.appendChild(el('p', s.usable <= 0 ? 'The bank has no cash or bonds it could use to pay your deposit.' : deposit > s.usable ?
+        'Your deposit of ' + dollars(deposit) + ' is more than the ' + dollars(s.usable) + ' the bank can raise from cash and bonds. Ask how fast it could pay you, and with what.' :
+        'Your deposit of ' + dollars(deposit) + ' alone is ' + (100 * deposit / s.usable < 1 ? 'less than 1' : Math.round(100 * deposit / s.usable)) + '% of the ' + dollars(s.usable) +
+        ' the bank can raise from cash and bonds.'));
     }
-    rate.input.addEventListener('input', update); share.input.addEventListener('input', update); update();
+    rate.input.addEventListener('input', update); share.input.addEventListener('input', update); mine.addEventListener('input', update); update();
     box.appendChild(el('p', 'This is arithmetic, not a forecast. It leaves out credit lines, bonds already pledged and new deposits, which are not public. ' +
-      'The start value of 40% is the 30-day rate in the Basel rule for uninsured company deposits; Silicon Valley Bank lost about a quarter of all its deposits in one day. ' +
-      'Bond losses from a rise in rates can be about a third larger than shown. Since 2014, banks with a breaking point below 40% did not fail more often than others ' +
+      'The start value of 40% is the share that the international bank rules (Basel) assume leaves within 30 days for uninsured company deposits; Silicon Valley Bank lost about a quarter of all its deposits in one day. ' +
+      'Bond losses from a rise in rates can be about a third larger than shown. If your deposit is backed by pledged securities, as is common for public money, ' +
+      'ask for the list and today\u2019s value. Since 2014, banks with a breaking point below 40% did not fail more often than others ' +
       '(5 of 1,033 against 54 of 6,859), so use this for a question to the bank, not as a warning.', 'muted'));
     return box;
   }
@@ -673,6 +683,7 @@ svg.chart { width: 100%; max-width: 680px; height: auto; display: block; margin:
 ul.limits { margin: 0.5rem 0 0; padding-left: 1.25rem; }
 ul.limits li { margin-bottom: 0.35rem; }
 input[type="range"] { width: min(100%, 28rem); }
+input[type="number"] { font: inherit; padding: 0.4rem; width: min(100%, 12rem); }
 input[type="search"] {
   width: min(100%, 28rem);
   font: inherit;
@@ -840,7 +851,7 @@ def render(result: WatchResult, public: bool = True) -> str:
         '<section class="card" id="next-12-months">'
         "<h2>The next 12 months</h2>"
         f"<p>{_esc(_next_year_text(result))}</p>"
-        "<p>This quarter's list names banks that are still open, so it is not published. A fingerprint of the file (SHA-256, a number that "
+        "<p>This quarter's list names banks that are still open, so it stays private. A fingerprint of the file (SHA-256, a number that "
         "changes when any character changes) was "
         f'<a href="{PUBLIC_SITE}forecasts.json">published</a> before the outcomes are known, and the public '
         '<a href="https://github.com/sentilaso1/LedgerFlow/commits/main/docs/watch/forecasts.json">history of that file</a> shows '
