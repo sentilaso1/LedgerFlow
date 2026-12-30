@@ -1,0 +1,61 @@
+name: fresh-install
+
+# Follows docs/GETTING_STARTED.md on a machine that has never seen this project.
+on:
+  push:
+    branches: [fresh-install]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guide:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Machine
+        run: nproc; free -g; df -h /; python3 --version; docker --version; docker compose version
+      - name: "2. Code and Python packages"
+        run: |
+          git clone --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" ledgerflow && cd ledgerflow
+          python3 -m venv .venv && source .venv/bin/activate
+          pip install -q -e ".[dev,ingest]"
+          python3 -m venv .venv-dbt && .venv-dbt/bin/python -m pip install -q -r dbt/requirements-dbt.txt
+      - name: "3-4. Environment and core stack"
+        run: |
+          cd ledgerflow && source .venv/bin/activate
+          cp .env.example .env
+          time docker compose --env-file .env -f infra/docker-compose.yml --profile core up -d --wait
+          python scripts/smoke_lakehouse.py
+      - name: "5a. First FDIC run"
+        run: |
+          cd ledgerflow && source .venv/bin/activate
+          time python -m ledgerflow.ingest fdic
+      - name: "5b. Build the models"
+        run: |
+          cd ledgerflow/dbt
+          time ../.venv-dbt/bin/dbt build --profiles-dir . --select staging.fdic+ --exclude bank_failure_features_macro
+      - name: "7a. Bank watchlist, as written"
+        id: watch
+        continue-on-error: true
+        run: |
+          cd ledgerflow && source .venv/bin/activate
+          pip install -q -e ".[watch]"
+          python -m ledgerflow.watch run
+      - name: "7b. Airflow, as written"
+        continue-on-error: true
+        run: |
+          cd ledgerflow
+          docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile orchestrate up -d --wait
+      - name: "6. Dashboards, as written"
+        continue-on-error: true
+        run: |
+          cd ledgerflow && echo "BI_SCHEMA=marts" >> .env
+          docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile bi up -d --wait
+      - name: State
+        if: always()
+        run: |
+          df -h /; docker stats --no-stream; cd ledgerflow
+          docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile orchestrate --profile bi ps -a
+          docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile orchestrate --profile bi logs --tail=25
