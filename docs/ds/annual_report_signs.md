@@ -10,7 +10,7 @@ Read it as `published.annual_report_signs`: the checked version, open to the `an
 | `cik`, `fiscal_year_end` | Key |
 | `filed_date`, `days_to_filing` | The signs are known from `filed_date` on |
 | `has_earlier_notice`, `notices_5y_before` | Sign 1: a notice in the five years up to the filing day |
-| `report_url`, `last_notice_before_on`, `last_notice_before_url` | The report and the latest notice before it on sec.gov. Read the notice first: it says what was wrong and which periods |
+| `report_url`, `last_notice_before_on`, `last_notice_before_url` | The report and the latest notice before it on sec.gov. Read the notice first: it says what was wrong and which periods. The link is there for a notice of any age; the sign `has_earlier_notice` counts only the last five years |
 | `is_late` | Sign 2: filed more than 105 days after the year end, the longest regular time for the smallest companies |
 | `sign_count` | 0, 1 or 2 |
 | `net_income` | Net income of the fiscal year as first filed, USD |
@@ -25,17 +25,30 @@ Read it as `published.annual_report_signs`: the checked version, open to the `an
 -- this year's reports with a sign; start with those that have both
 select company_name, cik, fiscal_year_end, filed_date, sign_count, days_to_filing, notices_5y_before,
        report_url, last_notice_before_url
-from published.annual_report_signs
+from iceberg.published.annual_report_signs
 where sign_count > 0 and not is_blank_check_company and filed_date >= date '2026-01-01'
 order by sign_count desc, notices_5y_before desc, filed_date desc, cik;
 
 -- how often such reports were withdrawn
 select sign_count, count(*) as reports, count_if(withdrawn_within_2y) as withdrawn,
        round(100.0 * count_if(withdrawn_within_2y) / count(*), 1) as pct
-from published.annual_report_signs
+from iceberg.published.annual_report_signs
 where not is_blank_check_company and filed_date between date '2016-01-01' and date '2024-12-31'
 group by 1 order by 1;
 ```
+
+To compare a recent year with older ones, give every report the same time. This counts notices within one year, for reports that are at least one year old:
+
+```sql
+select year(filed_date) as filed_year, count(*) as reports,
+       round(100e0 * count_if(withdrawn_on <= date_add('year', 1, filed_date)) / count(*), 2) as pct_within_1y
+from iceberg.published.annual_report_signs
+where not is_blank_check_company
+  and filed_date <= (select date_add('year', -1, max(filed_date)) from iceberg.published.annual_report_signs)
+group by 1 order by 1 desc
+```
+
+Years before 2012 hold few reports, because structured data were phased in; do not compare them.
 
 ## What it says, and what it does not
 

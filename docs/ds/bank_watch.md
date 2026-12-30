@@ -47,9 +47,20 @@ One row per bank and quarter, 2001 to now. It has no published view: the watch j
 | `score` | Estimated chance of failing in the next 12 months, 0 to 1 |
 | `score_rank`, `banks_ranked` | 1 is the riskiest, and out of how many |
 | `tier` | `review`, `monitor` or `none`, as above |
-| `run_risk_flag`, `run_risk_assessable` | Hidden-loss check. When it is not assessable, `false` says nothing |
+| `run_risk_flag`, `run_risk_assessable` | Hidden-loss check. `false` never means safe from a run: the check missed Signature and First Republic, and when it is not assessable it says nothing |
 | `trained_before` | The model saw only outcomes closed before this day |
 | `features_snapshot_id`, `solvency_snapshot_id`, `scored_at` | Which version of the inputs was used, and when |
+
+This quarter's list, and how many failures the model expects on it:
+
+```sql
+select count(*) as banks_on_list, round(sum(score), 1) as expected_failures, count_if(run_risk_flag) as hidden_loss_flags
+from iceberg.ds.bank_watch_scores
+where tier = 'review' and as_of_date = (select max(as_of_date) from iceberg.ds.bank_watch_scores)
+```
+
+For an expected number, add up `score`, not a past rate: the rate of a tier changes a lot over time. The sum is rough. From 2014 to 2025 the `review` scores
+added up to 156 bank-quarters followed by a failure and there were 121; for 2021 to 2025, 22 against 21. In a crisis it is far too low (see Limits).
 
 How often did each tier fail within 12 months since 2014?
 
@@ -65,7 +76,7 @@ group by s.tier order by pct desc
 ```
 
 On 2026-12-31 it gives 9.71% for `review` (121 of 1,246), 0.84% for `monitor` (30 of 3,588) and 0.02% for `none` (40 of 256,065). These count bank-quarters: one failed bank
-counts once for each quarter of its last year, so they are not numbers of banks. The hidden-loss check was designed after the failures of 2023, which helps `review` a little.
+counts once for each quarter of its last year, so they are not numbers of banks, and 9.71% of today's list is not a forecast. The hidden-loss check was designed after the failures of 2023, which helps `review` a little.
 
 ## Limits
 

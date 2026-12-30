@@ -19,4 +19,18 @@ a withdrawal is not fraud, and 14.9% is the rate of a group. The 2025 share was 
 | Two columns were not described | Added |
 | No way to open the notice, so no way to see which figures are bad | Links to the report, the latest notice before it and the withdrawal |
 
-Not solved: no filter for funds, and the period a notice concerns is only in its text. The datasheet was not read again after these changes.
+Not solved: no filter for funds, and the period a notice concerns is only in its text.
+
+## Second reader, 2026-12-31: a data scientist in the first week, with this datasheet and the bank watchlist one
+
+Again an AI agent, not a real user. It ran every example as the `data_scientist` role and answered three questions correctly: 5.1% of the 2023 reports were withdrawn, 2025 cannot be
+compared yet; about 2 failures are expected among the 26 listed banks, not 2.5 from a past rate; and a bank without the hidden-loss flag is not safe from a run.
+
+| What misled, or was missing | Change |
+| --- | --- |
+| The examples failed when copied: no catalog in the table name | Fixed; all examples in both datasheets were run as written |
+| No fair way to compare an open year with a closed one | Query with one year for every report |
+| The past rate of a tier invites multiplication by the size of today's list | Query that adds up the scores, with how such sums turned out |
+| A notice link can be older than the five years of the sign | Said in the column description |
+
+These last changes were not read again.
