@@ -338,7 +338,7 @@ What broke and what a newcomer still misread: [user-trials/2026-12-30-fresh-inst
 | --- | --- |
 | Scoring rules replayed on 48 past quarters | Same totals as the backtest: 58 failures, 45 on the review list, 44 / 39 / 35 for model and simple ratios; 0 label differences |
 | First sealed list (2026-12-29) | Open until 2027-12-29, 3.9 failures expected, no result yet |
-| Scenario, 40% of uninsured deposits leave | Calls all three failures of spring 2023, but also 152 to 294 other banks per quarter; such banks failed less often than others. Kept as a calculator, rejected as a warning |
+| Scenario, 40% of uninsured deposits leave | Calls all three failures of spring 2023, but also 152 to 294 other banks per quarter; 0.12% of such reports were followed by a failure within a year, against 0.07% of others. Kept as a calculator, rejected as a warning |
 | Rate step tested on 2022 | Predicted $522B more bond losses, real $682B |
 
 Rules and results: [scoring](experiments/2026-12-30-scoring-the-sealed-list.md), [scenarios](experiments/2026-12-30-rate-and-run-scenarios.md),
@@ -346,9 +346,9 @@ Rules and results: [scoring](experiments/2026-12-30-scoring-the-sealed-list.md),
 
 ## Early weakening of sound banks (measured 2026-12-30)
 
-A second model that looks for sound banks about to lose capital caught 94 of 372 since 2014, against 59 for the best single ratio and 72 for
-the failure score. Only 7.0% of its listings came true and 10% was the mark, so [it was not added](experiments/2026-12-30-early-weakening.md). A [second and last try](experiments/2026-12-30-early-weakening-second-try.md)
-with changes over a year and the state of neighbouring banks caught 109, with 8.0% of listings coming true, and was not added either.
+A second model that looks for sound banks about to lose capital caught 99 of 401 since 2014, against 60 for the best single ratio and 74 for
+the failure score. Only 7.4% of its listings came true and 10% was the mark, so [it was not added](experiments/2026-12-30-early-weakening.md). A [second and last try](experiments/2026-12-30-early-weakening-second-try.md)
+with changes over a year and the state of neighbouring banks caught 113, with 8.6% of listings coming true, and was not added either.
 
 ## Alerts on sudden rank jumps (measured 2026-12-30)
 
@@ -357,11 +357,11 @@ jump. [No alert was built](experiments/2026-12-30-rank-jumps.md).
 
 ## Company profits that are changed later (first test, measured 2026-12-30)
 
-Of 200 annual reports listed per year from 2016 to 2024, 14.7% had their net income changed by at least 5% within two years, against 8.1% for the best single
-figure and 3.75% for all reports. The mark was 15%, so [nothing was built yet](experiments/2026-12-30-company-restatements.md).
+Of 200 annual reports listed per year from 2016 to 2024, 15.0% had their net income changed by at least 5% within two years, against 8.5% for the best single
+figure and 4.01% for all reports. The mark was 15%. This is too close to build on, so [it waits for new filings](experiments/2026-12-30-company-restatements.md).
 
 ## Annual reports the company itself withdraws (measured 2026-12-30)
 
 4.04% of annual reports from 2016 to 2024 were followed within two years by a notice that earlier figures can no longer be relied on. Among the 200 a year from the
 companies with most earlier notices it was 11.2%, among the 200 latest filings 12.7%, and on a model's lists 13.9%. The model adds too
-little, so [the two simple signs are the result](experiments/2026-12-30-nonreliance-notices.md): 19.4% with both signs, 3.2% with neither.
+little, so [the two simple signs are the result](experiments/2026-12-30-nonreliance-notices.md): 14.9% of reports with both signs were withdrawn, 3.0% with neither.

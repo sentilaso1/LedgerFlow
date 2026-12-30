@@ -46,6 +46,7 @@ def main() -> None:
     cutoff = failures.faildate.max()
     dates = failures.groupby("cert").faildate.apply(list).to_dict()
     s["failed"] = [any(d < x <= d + YEAR for x in dates.get(c, ())) for c, d in zip(s.cert, s.as_of_date, strict=True)]
+    every_quarter = s  # the review list counts in quarters that are still open, too
     s = s[s.as_of_date + YEAR <= cutoff]
     rate, alerts, new = {}, {}, {}
     for period, (a, b) in PERIODS.items():
@@ -59,11 +60,13 @@ def main() -> None:
         near = pd.concat(neighbours)
         rate[period] = (jumps.failed.mean(), near.failed.mean())
         alerts[period] = len(jumps) / p.as_of_date.nunique()
-        caught = 0
+        caught, jumped = 0, set(jumps.cert)
         for cert, days in dates.items():
             for x in days:
-                year = p[(p.cert == cert) & (p.as_of_date < x) & (p.as_of_date >= x - YEAR)] if cert in set(jumps.cert) else p[:0]
-                caught += bool(year.jump.any() and not year.listed.any())
+                if cert in jumped:
+                    year = every_quarter[(every_quarter.cert == cert) & (every_quarter.as_of_date < x) & (every_quarter.as_of_date >= x - YEAR)]
+                    in_period = year.jump & year.as_of_date.dt.year.between(a, b)
+                    caught += bool(in_period.any() and not year.listed.any())
         new[period] = caught
         first = jumps.as_of_date.dt.quarter == 1
         print(f"{period}: {len(jumps):,} jumps ({alerts[period]:.1f} per quarter; {first.mean():.0%} dated January to March), "

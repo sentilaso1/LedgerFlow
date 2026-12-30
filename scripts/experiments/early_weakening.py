@@ -73,10 +73,18 @@ def outcomes(money: pd.DataFrame) -> pd.DataFrame:
     rest_of_year = np.where(in_year == 3, 0.0, at("netinc", to_december) - ytd)
     m["next4"] = at("netinc", 4) + rest_of_year
     m["last4"] = np.where(in_year == 3, ytd, ytd + at("netinc", -(in_year + 1)) - at("netinc", -4))
+    # income from today to each of the next three reports, for banks whose reports stop before the fourth
+    lost = np.zeros(len(m), dtype=bool)
+    for k in range(1, 4):
+        same_year = in_year + k <= 3
+        so_far = np.where(same_year, at("netinc", k) - ytd, rest_of_year + at("netinc", k))
+        gone = np.isnan(np.stack([at("eqtot", j) for j in range(k + 1, 5)])).all(axis=0)
+        lost |= gone & (so_far <= -0.10 * m.eqtot.to_numpy())
+    m["lost_before_it_stopped"] = lost
     ahead = np.stack([at("rbc1aaj", k) for k in range(1, 5)])
     m["reports_ahead"] = (~np.isnan(np.stack([at("eqtot", k) for k in range(1, 5)]))).sum(axis=0)
     m["low_capital"] = (ahead < 5).any(axis=0)
-    return m.reset_index()[["cert", "q", "eqtot", "next4", "last4", "low_capital", "reports_ahead"]]
+    return m.reset_index()[["cert", "q", "eqtot", "next4", "last4", "low_capital", "reports_ahead", "lost_before_it_stopped"]]
 
 
 def prepare(frame: pd.DataFrame, money: pd.DataFrame) -> pd.DataFrame:
@@ -84,7 +92,7 @@ def prepare(frame: pd.DataFrame, money: pd.DataFrame) -> pd.DataFrame:
     d["q"] = quarter_number(pd.to_datetime(d.feature_report_date))
     d = d.merge(outcomes(money), on=["cert", "q"], how="left", validate="one_to_one")
     d["sound"] = (d.rbc1aaj.astype(float) >= 7) & (d.last4 > 0) & (d.eqtot > 0)
-    loss = d.next4 <= -0.10 * d.eqtot
+    loss = (d.next4 <= -0.10 * d.eqtot) | d.lost_before_it_stopped.eq(True)
     d["y"] = d.low_capital.fillna(False).astype(bool) | loss | d.failed_within_12m.fillna(False).astype(bool)
     d["known"] = d.y | ((d.reports_ahead == 4) & d.next4.notna())
     cutoff = pd.to_datetime(d.label_cutoff_date).max()

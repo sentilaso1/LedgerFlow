@@ -62,14 +62,14 @@ Washington Mutual and IndyMac, the page states whether the scenario called it, a
 
 # Result (computed 2026-12-30, after the text above was pushed in commit `3a29501`)
 
-**A calculator, not a warning: two of three marks for a warning failed.** The watchlist flags nobody because of this.
+**A calculator, not a warning: mark 2 failed clearly, and mark 3 depends on how one counts.** The watchlist flags nobody because of this.
 
 | Mark | Needed | Measured | |
 | --- | --- | --- | --- |
 | Rate step: predicted rise in bond losses in 2022 | within one third | $522B against $682B real, ratio 0.77 (`D` = 2.98 from 2013) | pass |
 | 1. Failures of spring 2023 with a breaking point below 40% | at least 2 of 3 | 3 of 3 | pass |
 | 2. Other banks below 40%, not on the review list, per quarter 2022 to 2024 | at most 25 | 152 to 294 | **fail** |
-| 3. Fail more often than other banks, since 2014 | higher | 5 of 1,033 (0.48%) against 54 of 6,859 (0.79%) | **fail** |
+| 3. Fail more often than other banks, since 2014 | higher | by bank 5 of 1,033 (0.48%) against 54 of 6,859 (0.79%); by report 11 of 9,443 (0.12%) against 167 of 242,915 (0.07%) | **unclear** |
 
 | Bank | Last public report | Uninsured deposits | Breaking point | What stops it |
 | --- | --- | ---: | ---: | --- |
@@ -77,6 +77,11 @@ Washington Mutual and IndyMac, the page states whether the scenario called it, a
 | Signature | 2022-09-30 | 91% | 39.1% | cash and bonds used up |
 | First Republic | 2022-12-31 | 68% | 26.1% | cash and bonds used up |
 | Washington Mutual, IndyMac | 2008 | | not assessed | the fair value of bonds held to maturity is not reported |
+
+**Correction, the same evening.** The first version of this page counted banks only, called mark 3 a fail, and the report said that such banks "did not fail more
+often than others". A review showed that this is misleading: a bank with one quarter below 40% counted as much as one with fifty quarters above. By report they
+failed 1.7 times as often. The rule had not fixed the unit. 9 of the 11 reports are from 2022 and 2023, so it is mostly one episode. The
+decision does not change, because mark 2 fails either way.
 
 ## What it means
 

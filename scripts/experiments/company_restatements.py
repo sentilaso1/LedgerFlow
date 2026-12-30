@@ -39,6 +39,12 @@ QUERIES = {
         select f.cik, f.period_start, f.period_end, f.version_no, f.known_from, f.first_form, cast(f.value as double) as value
         from iceberg.marts.fct_financial_fact f
         where f.concept = 'NetIncomeLoss' and f.unit = 'USD' and {ANNUAL}""",
+    # fct_financial_fact names only the first filing of a value, so a change first shown in a 10-Q would be missed there
+    "ten_k_values": """
+        select distinct cik, period_start, period_end, filed as known_from, cast(value as double) as value
+        from iceberg.silver.sec_facts
+        where concept = 'NetIncomeLoss' and taxonomy = 'us-gaap' and unit = 'USD' and duration_days between 350 and 380
+          and form in ('10-K', '10-K/A')""",
     "annual_filings": """
         select distinct cik, known_from from iceberg.marts.fct_financial_fact where first_form = '10-K' and taxonomy = 'us-gaap'""",
     "first_seen": "select cik, min(known_from) as first_seen from iceberg.marts.fct_financial_fact group by 1",
@@ -95,8 +101,8 @@ def prepare(d: dict[str, pd.DataFrame]) -> pd.DataFrame:
     window = pd.Timedelta(days=730)
     key = ["cik", "period_start", "period_end"]
 
-    later = d["changes"].query("version_no > 1").merge(r[[*key, "filed", "value"]], on=key, suffixes=("", "_first"))
-    later = later[(later.known_from <= later.filed + window) & later.first_form.isin(["10-K", "10-K/A"])]
+    later = d["ten_k_values"].merge(r[[*key, "filed", "value"]], on=key, suffixes=("", "_first"))
+    later = later[(later.known_from > later.filed) & (later.known_from <= later.filed + window)]
     big = (later.value - later.value_first).abs() >= 0.05 * later.value_first.abs()
     big &= later.value != later.value_first
     typing = looks_like_typing(later.value_first.to_numpy(), later.value.to_numpy())

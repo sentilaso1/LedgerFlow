@@ -44,22 +44,25 @@ All must hold. Otherwise the question is closed and nothing is added.
 
 **Better than the first model, but mark 3 failed again. The question is closed and nothing is added.**
 
+**Correction, the same evening.** A review found that the script left out banks whose reports stopped within the year after they had already lost 10% of equity. By the rule they
+did weaken. The numbers here include them. First published: 109 banks and 8.0%, first model 94 and 7.0%. No mark changed.
+
 | Mark | Needed | Measured | |
 | --- | --- | --- | --- |
-| 1. More than the best single ratio, 2014 to 2025 | at least 20% more | 109 against 59 banks | pass |
-| 2. No fewer than the best single ratio, 2007 to 2013 | at least 255 | 324 | pass |
-| 3. Listings followed by weakening, 2014 to 2025 | at least 10% | 8.0% | **fail** |
-| 4. More than the failure score, 2014 to 2025 | at least 10% more | 109 against 72 | pass |
-| 5. Better than the first model, 2014 to 2025 | more than 7.0%, at least 94 banks | 8.0%, 109 banks | pass |
+| 1. More than the best single ratio, 2014 to 2025 | at least 20% more | 113 against 60 banks | pass |
+| 2. No fewer than the best single ratio, 2007 to 2013 | at least 262 | 335 | pass |
+| 3. Listings followed by weakening, 2014 to 2025 | at least 10% | 8.6% | **fail** |
+| 4. More than the failure score, 2014 to 2025 | at least 10% more | 113 against 74 | pass |
+| 5. Better than the first model, 2014 to 2025 | more than the first model's 7.4%, at least its 99 banks | 8.6%, 113 banks | pass |
 
 | Banks caught, share of listings that came true | 2001 to 2006 | 2007 to 2013 | 2014 to 2025 |
 | --- | ---: | ---: | ---: |
-| Second model | 104, 13.3% | 324, 33.5% | 109, 8.0% |
-| First model | 95, 12.3% | 317, 32.3% | 94, 7.0% |
+| Second model | 105, 13.6% | 335, 34.2% | 113, 8.6% |
+| First model | 103, 13.0% | 324, 32.7% | 99, 7.4% |
 
 ## What it means
 
-- Direction and neighbours help a little, in all three periods. They do not change the picture: in calm years 92 of 100 listings are false alarms.
+- Direction and neighbours help a little, in all three periods. They do not change the picture: in calm years 91 of 100 listings are false alarms.
 - The mark was 10% before the first try and it stays 10%. Lowering it now would fit the rule to the result.
 - What could reopen it: outcomes of new quarters, which nobody has seen yet, or a source that knows more than call reports.
 

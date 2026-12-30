@@ -398,7 +398,7 @@ _LOOKUP_JS = r"""
   function whoFirst(box) {
     if (!data.scenario) return;
     box.appendChild(el('h3', 'If uninsured depositors leave, where do cash and bonds run out first?'));
-    box.appendChild(el('p', 'This is not a ranking of risk. Since 2014 banks high in this table did not fail more often than others. ' +
+    box.appendChild(el('p', 'This is not a ranking of risk. Of reports with 40% or less since 2014, about 1 in 860 was followed by a failure within a year, against 1 in 1,450 for the rest. ' +
       'It shows whom to ask about credit lines, because how much each bank could borrow is not public.'));
     var rate = slider(box, 'all-rate-rise', 'Interest rates rise by', 4, 0.5, 0);
     var share = slider(box, 'all-deposits-leave', 'Uninsured deposits that leave:', 100, 5, data.scenario.outflow);
@@ -473,8 +473,8 @@ _LOOKUP_JS = r"""
     box.appendChild(el('p', 'This is arithmetic, not a forecast. It leaves out credit lines, bonds already pledged and new deposits, which are not public. ' +
       'The start value of 40% is the share that the international bank rules (Basel) assume leaves within 30 days for uninsured company deposits; Silicon Valley Bank lost about a quarter of all its deposits in one day. ' +
       'Bond losses from a rise in rates can be about a third larger than shown. If your deposit is backed by pledged securities, as is common for public money, ' +
-      'ask for the list and today\u2019s value. Since 2014, banks with a breaking point below 40% did not fail more often than others ' +
-      '(5 of 1,033 against 54 of 6,859), so use this for a question to the bank, not as a warning.', 'muted'));
+      'ask for the list and today\u2019s value. Since 2014, 11 of 9,443 bank reports with a breaking point below 40% were followed by a failure within a year (0.12%), ' +
+      'against 167 of 242,915 others (0.07%). Nearly all of the 11 belong to spring 2023. So use this for a question to the bank, not as a warning.', 'muted'));
     box.appendChild(el('h4', 'What to ask the bank'));
     var ask = el('ul');
     ['How much can you borrow today, from whom, and how much of that is unused?', 'Which bonds are already pledged, and what is left?',
@@ -880,8 +880,8 @@ def render(result: WatchResult, public: bool = True) -> str:
         "banks that do not report uninsured deposits cannot be checked.</p>"
         "<p><strong>What if depositors had simply left?</strong> In a replay where 40% of uninsured deposits leave, the last public "
         "reports of Silicon Valley Bank, Signature and First Republic all show a bank that must borrow or sell bonds at a loss it cannot "
-        "take. But in every quarter of 2022 to 2024 between 152 and 294 other banks looked the same, and since 2014 such banks did not fail "
-        "more often than others (5 of 1,033 against 54 of 6,859). So this is a calculator in the private report, not a warning "
+        "take. But in every quarter of 2022 to 2024 between 152 and 294 other banks looked the same, and nearly all of them were "
+        "fine: since 2014, 0.12% of such reports were followed by a failure within a year, against 0.07% of the others. So this is a calculator in the private report, not a warning "
         '(<a href="https://github.com/sentilaso1/LedgerFlow/blob/main/docs/experiments/2026-12-30-rate-and-run-scenarios.md">method and '
         "result</a>).</p>"
         "<h3>Failed bank case studies (last report before failure)</h3>"

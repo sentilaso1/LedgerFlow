@@ -16,7 +16,7 @@ Treasury data, exchange rates and live crypto trades run through the same platfo
 
 ## What it lets you decide
 
-Tested on every quarter since 2001. Each January the model learns only from outcomes known by then.
+Bank answers are tested on every quarter since 2001, the last row on annual reports from 2016 to 2024. Each January a model learns only from outcomes known by then.
 
 | Question | Answer from the data |
 | --- | --- |
@@ -25,9 +25,9 @@ Tested on every quarter since 2001. Each January the model learns only from outc
 | How early is the warning? | Median 282 days before the failure (2014 on, 25 banks) |
 | What does the model miss? | Deposit runs. It ranked Silicon Valley Bank 3,371 of 4,813, safer than most, 71 days before it failed |
 | Can that be covered? | Partly. A second check takes bond losses that are disclosed but not booked out of equity. It flagged Silicon Valley Bank 163 days ahead, and missed Signature and First Republic. Adding estimated loan losses [was tested and rejected](docs/experiments/2026-12-30-hidden-loan-losses.md): one more catch, about 100 more false alarms |
-| What if rates rise or depositors leave? | A calculator answers for one bank. With 40% of uninsured deposits leaving it explains all three failures of spring 2023, but [152 to 294 other banks per quarter look the same](docs/experiments/2026-12-30-rate-and-run-scenarios.md), so it is not used as a warning |
-| Can sound banks that are about to weaken be found a year ahead? | Not well enough. Two attempts beat every single ratio, the better one with 109 banks against 59, but [only 8% of its warnings came true](docs/experiments/2026-12-30-early-weakening-second-try.md) and 10% was the mark, so neither was added |
-| Which annual reports will the company itself withdraw? | Two signs help without a model: it withdrew figures in the last five years, and it filed more than 105 days after the year end. [With both, 19.4% were withdrawn within two years; with neither, 3.2%](docs/experiments/2026-12-30-nonreliance-notices.md) |
+| What if rates rise or depositors leave? | A calculator answers for one bank. With 40% of uninsured deposits leaving it explains all three failures of spring 2023, but [152 to 294 other banks per quarter look the same, and nearly all were fine](docs/experiments/2026-12-30-rate-and-run-scenarios.md), so it is not used as a warning |
+| Can sound banks that are about to weaken be found a year ahead? | Not well enough. Two attempts beat every single ratio, the better one with 113 banks against 60, but [only 8.6% of its warnings came true](docs/experiments/2026-12-30-early-weakening-second-try.md) and 10% was the mark, so neither was added |
+| Which annual reports will the company itself withdraw? | Two signs help without a model: it withdrew figures in the last five years, and it filed more than 105 days after the year end. [With both, 14.9% were withdrawn within two years; with neither, 3.0%](docs/experiments/2026-12-30-nonreliance-notices.md) |
 
 The second check was designed after 2023, so its past hits are not proof. To test the list on the future, each quarter's
 version is fingerprinted in [docs/watch/forecasts.json](docs/watch/forecasts.json) before the outcomes exist. The [track record](https://sentilaso1.github.io/LedgerFlow/bank-watch/track-record.html) scores it a year later, by rules fixed in advance. The public page names

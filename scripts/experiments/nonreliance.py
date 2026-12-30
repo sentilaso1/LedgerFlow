@@ -54,10 +54,11 @@ def main() -> None:
     s = s[s.year.isin(YEARS)]
     report(s, {"model": ["model"], "smallest assets": ["small"], "latest filing": ["late"], "earlier changes": ["changes", "small"],
                "earlier notices": ["earlier_notices", "small"]}, "withdrawn")
-    known = s[s.known]
-    notice, late = known.earlier_notices > 0, known.days_to_filing > LONGEST_REGULAR_DAYS
+    notice, late = s.earlier_notices > 0, s.days_to_filing > LONGEST_REGULAR_DAYS
     for name, rows in {"neither sign": ~notice & ~late, "earlier notice": notice, "late": late, "both": notice & late}.items():
-        print(f"  {name:<16} {rows.sum():>7,} reports, {known.y[rows].sum():>5,} withdrawn later = {known.y[rows].mean():.1%}")
+        group = s[rows]
+        print(f"  {name:<16} {len(group):>7,} reports, outcome unknown {1 - group.known.mean():.1%}, {group.y.sum():>5,} withdrawn later = "
+              f"{group.y.sum() / group.known.sum():.1%} of known outcomes, {group.y.mean():.1%} of all")
 
 
 if __name__ == "__main__":

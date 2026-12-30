@@ -38,7 +38,7 @@ If mark 1 or 2 fails, the rank itself already says what there is to say, and the
 | --- | --- | --- | --- |
 | 1. Failure rate of jumps against neighbours in rank, 2007 to 2013 | at least twice | 4.88% against 5.30% | **fail** |
 | 1. The same, 2014 to 2025 | at least twice | 0.18% against 0.13% (2 of 1,098 jumps, 7 of 5,490 neighbours) | **fail** |
-| 2. Failures only a jump caught, 2014 to 2025 | at least 3 | 2 | **fail** |
+| 2. Failures only a jump caught, 2014 to 2025 | at least 3 | 1 (first published as 2: one of the banks was on the review list in a quarter the script had left out) | **fail** |
 | 3. Alerts per quarter, 2014 to 2025 | at most 25 | 23.4 | pass |
 
 In 2001 to 2006 jumps failed less often than their neighbours (1 of 693 against 15 of 3,465). Leaving out January to March changes nothing.

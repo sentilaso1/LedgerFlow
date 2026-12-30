@@ -124,7 +124,8 @@ def main() -> None:
     for low, g in done.groupby("low"):
         rate[low] = g[g.failed12].cert.nunique() / g.cert.nunique()
         print(f"  since 2014, breaking point {'below' if low else 'at or above'} 40%: {g.cert.nunique():,} banks, "
-              f"{g[g.failed12].cert.nunique()} failed within 12 months ({rate[low]:.2%})")
+              f"{g[g.failed12].cert.nunique()} failed within 12 months ({rate[low]:.2%}); by report {g.failed12.sum()} of {len(g):,} "
+              f"({g.failed12.mean():.3%})")
     caught_before = set(done[done.listed & done.failed12].cert)
     new = set(done[done.low & done.failed12].cert) - caught_before
     names = failures.set_index("cert").name

@@ -48,32 +48,36 @@ All must hold. Otherwise the model is not added.
 
 **Not added: mark 3 failed.** The model beats every simple method, but 93 of 100 listings in calm years are false alarms.
 
+**Correction, the same evening.** A review found that the script left out banks whose reports stopped within the year after they had already lost 10% of equity. By the rule they
+did weaken. The numbers here include them. First published: 94 banks and 7.0%. No mark changed.
+
 | Mark | Needed | Measured | |
 | --- | --- | --- | --- |
-| 1. More than the best single ratio, 2014 to 2025 | at least 20% more | 94 against 59 banks, 59% more | pass |
-| 2. No fewer than the best single ratio, 2007 to 2013 | at least 255 | 317 | pass |
-| 3. Listings followed by weakening, 2014 to 2025 | at least 10% | 7.0% | **fail** |
-| 4. More than the failure score, 2014 to 2025 | at least 10% more | 94 against 72, 31% more | pass |
+| 1. More than the best single ratio, 2014 to 2025 | at least 20% more | 99 against 60 banks, 65% more | pass |
+| 2. No fewer than the best single ratio, 2007 to 2013 | at least 262 | 324 | pass |
+| 3. Listings followed by weakening, 2014 to 2025 | at least 10% | 7.4% | **fail** |
+| 4. More than the failure score, 2014 to 2025 | at least 10% more | 99 against 74, 34% more | pass |
 
 Banks caught with 50 listings per quarter, and the share of listings followed by weakening within a year:
 
-| Method | 2001 to 2006 (508 weakened) | 2007 to 2013 (1,941) | 2014 to 2025 (372) |
+| Method | 2001 to 2006 (534 weakened) | 2007 to 2013 (1,957) | 2014 to 2025 (401) |
 | --- | ---: | ---: | ---: |
-| New model | 95, 12.3% | 317, 32.3% | 94, 7.0% |
-| Existing failure score | 61, 6.6% | 271, 27.8% | 72, 5.6% |
-| Most bad assets | 48, 6.3% | 255, 28.2% | 59, 4.7% |
-| Least income | 39, 3.4% | 109, 8.8% | 54, 2.8% |
-| Least capital | 10, 1.0% | 46, 3.8% | 20, 1.2% |
+| New model | 103, 13.0% | 324, 32.7% | 99, 7.4% |
+| Existing failure score | 62, 6.7% | 279, 28.4% | 74, 5.8% |
+| Most bad assets | 48, 6.3% | 262, 28.6% | 60, 4.8% |
+| Least income | 41, 3.6% | 114, 9.1% | 56, 2.9% |
+| Least capital | 11, 1.0% | 46, 3.8% | 23, 1.4% |
 
 ## What it means
 
-- There is a signal. In 2014 to 2025 a sound bank weakened after 0.41% of reports, so a listing is about 17 times as likely as an average one.
-- It is not enough to act on. The list misses three of four banks that weaken, and names 856 different banks to catch 94.
-- Weakening here mostly means a loss: 357 of the 372 banks lost at least 10% of equity, 22 fell below 5% capital and 14 failed. One bank
+- There is a signal. In 2014 to 2025 a sound bank weakened after 0.46% of reports, so a listing is about 16 times as likely as an average one.
+- It is not enough to act on. The list misses three of four banks that weaken, and names 873 different banks to catch 99.
+- Weakening here mostly means a loss: 387 of the 401 banks lost at least 10% of equity, 22 fell below 5% capital and 14 failed. One bank
   can be in more than one group.
 - The existing failure score already finds much of it among sound banks, without being trained for it.
 - 3.5% of the reports in 2014 to 2025 have an unknown outcome and are left out.
 
-The outcomes of 6,000 random reports were recalculated one by one with separate code: no differences.
+The outcomes of 6,000 random reports were recalculated one by one with separate code before the correction: no differences. That check had copied the same reading of the rule, so it could not find
+the error.
 
 Rerun: `python scripts/experiments/early_weakening.py`.

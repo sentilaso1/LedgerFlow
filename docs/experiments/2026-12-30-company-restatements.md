@@ -48,38 +48,44 @@ All must hold. Otherwise nothing is built.
 
 # Result (computed 2026-12-30, after the text above was pushed in commit `051de72`)
 
-**Not built: mark 2 was missed by a hair, 14.7% against 15%.** The signal is real, and this is the most promising of the open questions.
+**All three marks pass, mark 2 by less than one report. Not built yet: this needs a confirmation on new filings.**
 
 | Mark | Needed | Measured | |
 | --- | --- | --- | --- |
-| 1. More changed reports than the best single figure (latest filing) | at least 25% more | 204 against 104, 96% more | pass |
-| 2. Listings changed later | at least 15% | 14.7% (204 of 1,391 with a known outcome) | **fail** |
-| 3. Years with more than the best single figure | at least 7 of 9 | 8 of 9 (2016: 14 each) | pass |
+| 1. More changed reports than the best single figure (latest filing) | at least 25% more | 210 against 109, 93% more | pass |
+| 2. Listings changed later | at least 15% | 15.03% (210 of 1,397 with a known outcome) | pass, barely |
+| 3. Years with more than the best single figure | at least 7 of 9 | 8 of 9 | pass |
 
 | Method, 200 reports a year, 2016 to 2024 | Changed later | Share of listings with a known outcome |
 | --- | ---: | ---: |
-| Model | 204 | 14.7% |
-| Latest filing | 104 | 8.1% |
-| Earlier changes | 94 | 5.8% |
-| Smallest assets | 87 | 6.1% |
-| Any report | 1,639 of 43,681 | 3.75% |
+| Model | 210 | 15.0% |
+| Latest filing | 109 | 8.5% |
+| Earlier changes | 104 | 6.4% |
+| Smallest assets | 93 | 6.5% |
+| Any report | 1,752 of 43,685 | 4.01% |
+
+## Correction, the same evening
+
+The first version of this page said 14.7% and "not built". The script did not follow the rule: it read a table that names only the **first** filing of each
+new value. When a changed profit appeared first in a quarterly report or a proxy statement, the 10-K that repeated it was not counted. A review found this, the script
+now reads every 10-K and 10-K/A, and 113 changed reports were added, none removed. My own recount had used the same table and could not see it.
+
+The correction follows the rule as it was pushed, but it was made after the first result was known, and it moved the result from just below the mark to just
+above it. Both numbers say the same thing: about 15%, give or take 2. A reader should not treat them as different.
 
 ## What it means
 
-- A report on the model's list was changed later about 4 times as often as an average one. It still finds only 204 of 1,639 changed reports.
-- With 1,391 listings, 14.7% could as well be 13% or 16.5%. The test cannot tell it from the mark. That is no reason to call it a pass: the mark was set
-  for exactly this moment.
-- 9.6% of reports have an unknown outcome, and among the listed ones 23%: no later 10-K came within two years. For a reader that may be
+- A report on the model's list was changed later nearly 4 times as often as an average one. It still finds only 210 of 1,752 changed reports.
+- 9.5% of reports have an unknown outcome, and among the listed ones 22%: no later 10-K came within two years. For a reader that may be
   the worse news, and it is not counted here.
-- 147 of 2,821 later changes of 5% or more looked like typing errors and were not counted.
+- 179 later values looked like typing errors and were not counted.
 - The industry is today's, not that of the filing day.
 
-## Before a second test
+## Next
 
-The outcome mixes corrected errors with new accounting rules applied to old years. Companies must announce a report that can no longer be relied on (form 8-K,
-item 4.02). With those notices the outcome would be what the reader fears. That is new data, so it is a new question with its own marks, not another try at this
-one.
+The reports filed in 2025 were not used here. Their two years end in 2027. If the same model, unchanged, reaches 15% on them, it can be built.
 
-The number of reports and of changes per year was recounted with separate SQL: no differences in any of the nine years.
+The outcome also mixes corrected errors with new accounting rules applied to old years. A
+[second test](2026-12-30-nonreliance-notices.md) uses the notices in which companies withdraw their own figures.
 
 Rerun: `python scripts/experiments/company_restatements.py`.

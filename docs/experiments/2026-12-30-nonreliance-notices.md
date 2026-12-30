@@ -58,16 +58,19 @@ All must hold. Otherwise nothing is built.
 The two signs, counted directly. This table was made after the test, to describe it, and passed no mark of its own. 105 days is the longest regular
 time for a 10-K: 90 days for the smallest companies and 15 more after a notice of late filing.
 
-| Report from 2016 to 2024 | Reports | Withdrawn within two years |
-| --- | ---: | ---: |
-| Neither sign | 37,665 | 3.2% |
-| A notice in the five years before | 3,627 | 9.8% |
-| Filed more than 105 days after the year end | 2,363 | 12.1% |
-| Both | 458 | 19.4% |
+| Report from 2016 to 2024 | Reports | Outcome unknown | Withdrawn within two years, of all | Of those with a known outcome |
+| --- | ---: | ---: | ---: | ---: |
+| Neither sign | 40,531 | 7.1% | 3.0% | 3.2% |
+| A notice in the five years before | 4,118 | 11.9% | 8.6% | 9.8% |
+| Filed more than 105 days after the year end | 3,094 | 23.6% | 9.2% | 12.1% |
+| Both | 597 | 23.3% | 14.9% | 19.4% |
+
+The share of all reports is the safer one to quote. A withdrawal is always seen, while a company that stops filing leaves no outcome, so the last column is too
+high.
 
 - Both signs can be looked up on the SEC site in a minute, without a model. The profit, cash flow and balance sheet figures add little on top.
 - Most withdrawn reports, 1,197 of 1,747, had neither sign. Without a sign a report is not cleared.
-- Even with both signs, 4 of 5 were not withdrawn. The signs say "read the notes", not "the numbers are wrong".
+- Even with both signs, at least 4 of 5 were not seen to be withdrawn. The signs say "read the notes", not "the numbers are wrong".
 - In 2020 the SEC gave companies more time because of the pandemic, so "late" means less in that year.
 
 8.4% of the reports have an unknown outcome.
