@@ -20,7 +20,7 @@ Tested on every quarter since 2001. Each January the model learns only from outc
 
 | Question | Answer from the data |
 | --- | --- |
-| How many banks should we review each quarter? | About 25 in calm years: that list held 44 of the 58 banks that failed since 2014. Going to 100 costs 3,600 more reviews and finds 3 more |
+| How many banks should we review each quarter? | About 25 in calm years: that list held 44 of the 58 banks that failed since 2014. Going to 100 costs 3,600 more reviews and finds 3 more. Some of those catches rest on the last report before the failure: [without it, 33 of 58](docs/experiments/2026-12-30-first-filed-values.md) |
 | Is a model better than one ratio? | In calm years yes: 44 against 39. In the 2007 to 2013 crisis hardly: 250 against 248 of 509 |
 | How early is the warning? | Median 282 days before the failure (2014 on, 25 banks) |
 | What does the model miss? | Deposit runs. It ranked Silicon Valley Bank 3,371 of 4,813, safer than most, 71 days before it failed |
@@ -37,7 +37,7 @@ only banks that have already failed; the current list stays with whoever runs th
 | --- | --- |
 | Nothing lost on the way | Source = bronze = silver + quarantine on every run: 128.8 million SEC facts and 1.69 million bank filings, difference 0 |
 | Agrees with the publisher | Row counts, assets and deposits equal FDIC's own totals on all 171 report dates |
-| No knowledge from the future | Every feature carries the date it became usable; dbt tests fail the build otherwise |
+| No knowledge from the future | Every feature carries the date it became usable; dbt tests fail the build otherwise. One known gap: banks correct old reports, and FDIC keeps only the latest version. In seven quarters with early copies, [22 of the top 25 stayed the same](docs/experiments/2026-12-30-first-filed-values.md) |
 | Users never see a bad load | Dashboards read pinned snapshots that move only after all checks pass. Deleting one row blocked publishing |
 | Failures are rehearsed | Four drills with runbooks; one exposed a real blind spot, now fixed |
 

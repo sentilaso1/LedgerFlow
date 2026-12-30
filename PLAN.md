@@ -146,13 +146,13 @@ Nguyên tắc: làm sâu thêm, không thêm công nghệ. Mỗi bước phải 
 | Bước | Câu hỏi | Việc cần làm | Tiêu chí hoàn thành | Chi phí |
 |---|---|---|---|---|
 | A. Chấm điểm dự báo thật | Danh sách có đúng khi chưa biết trước kết quả không? | Mỗi quý niêm phong một danh sách; thêm lệnh chấm: đối chiếu CSV với mã băm rồi so với danh sách đổ vỡ FDIC | Có bảng thành tích công khai, kể cả lần sai. Đợt niêm phong đầu chấm đủ vào cuối 2027 | $0 |
-| B. Dùng số liệu nộp lần đầu | Backtest đang được lợi bao nhiêu từ số liệu đã sửa? | Lấy bản nộp gốc từ FFIEC nếu tải được miễn phí, so với bản hiện tại, chạy lại backtest | Ghi rõ mức chênh, kể cả khi kết quả kém đi | $0 |
+| B. Dùng số liệu nộp lần đầu | Backtest đang được lợi bao nhiêu từ số liệu đã sửa? | **Xong 2026-12-30.** FFIEC không giữ bản gốc; dùng bản sao sớm của Chicago Fed cho 7 quý 2003–2006 ([thí nghiệm](docs/experiments/2026-12-30-first-filed-values.md)) | Top 25 trùng 22,3; bỏ báo cáo cuối trước khi sập thì còn 33/58 (từ 44). Từ 2014 không có bản gốc miễn phí | $0 |
 | C. Điểm mù First Republic | Lỗ ẩn nằm ở khoản vay thì sao? | **Xong 2026-12-30, không đưa vào sản phẩm.** Công thức và tiêu chí được công khai trước khi tính ([thí nghiệm](docs/experiments/2026-12-30-hidden-loan-losses.md)) | Bắt thêm First Republic trước 215 ngày, nhưng thêm tới 82 cảnh báo một quý (tối đa cho phép 25) và tương quan với số công bố chỉ 0.31 (cần 0.5) | $0 |
 | D. Thử với người dùng thật | Người ngoài có hiểu và dùng được không? | Mời 2 đến 3 người (kế toán, tín dụng, BI) đọc báo cáo và làm một quyết định mẫu | Ghi lại chỗ họ hiểu sai, sửa báo cáo | $0 |
 | E. Chạy thử trên máy trắng | Hướng dẫn có chạy được không? | Làm theo `GETTING_STARTED.md` trên máy ảo sạch | Người mới ra được danh sách theo hướng dẫn | $0 |
 | F. (Tùy chọn) GĐ 12 trên AWS | Có chạy được trên đám mây không? | Như GĐ 12 | Số đo trên AWS | Hỏi trước, dự kiến < $2 |
 
-Thứ tự đề xuất: B → D → E (C đã xong). Bước A chạy song song mỗi quý.
+Thứ tự đề xuất: E → D (B và C đã xong). Bước A chạy song song mỗi quý.
 
 ## 11. Kế hoạch dài hạn (viết 2026-12-30)
 

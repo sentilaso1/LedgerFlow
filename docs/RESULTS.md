@@ -314,6 +314,6 @@ the pipelines write. `python scripts/verify_roles.py` ran 81 real statements as 
 | Cross-check | Total securities equal the sum of their parts and the value in the main call report table, for every bank with equity of its own |
 | Gate | The first Airflow run was refused: 17 rows from 4 US branches of foreign banks and one row whose filing is in quarantine broke the new check. The check was scoped to banks with equity, not loosened; the second run published in 3 min 55 s |
 | Scores | 724,432 bank-quarters, 104 quarters, 3.5 min on a laptop |
-| Decision value | Since 2014, 25 reviews per quarter catch 44 of 58 failures; the better single ratio catches 39 |
+| Decision value | Since 2014, 25 reviews per quarter catch 44 of 58 failures; the better single ratio catches 39. Without the last report before each failure: 33 against 28 |
 
 Method, full table and limits: [ds/bank_watch.md](ds/bank_watch.md).

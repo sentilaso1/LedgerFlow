@@ -49,7 +49,9 @@ Caught = the bank was on the list in at least one quarter of its last 12 months.
   First Republic but flagged up to 82 more banks in a quarter ([experiment](../experiments/2026-12-30-hidden-loan-losses.md)).
 - **Not visible in ratios:** fraud, losses on loans that are not marked to market, depositors from one industry.
 - Small banks do not report uninsured deposits, so the second check cannot assess them.
-- Filings are used as amended today, not as first filed, which flatters the backtest.
+- Filings are used as amended today, not as first filed. Weak banks correct more often, mostly downwards. In seven quarters of 2003 to 2006
+  with early copies, the top 25 kept 22.3 banks on average. Since 2014, 33 of 58 failures are still caught when the last report before
+  each failure is ignored ([experiment](../experiments/2026-12-30-first-filed-values.md)).
 - `standout` lists where a bank is among the worst 5% of its size group. It does not explain the score.
 - This is a screening aid. It is not a rating and not investment advice.
 
