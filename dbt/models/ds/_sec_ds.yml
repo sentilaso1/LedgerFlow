@@ -67,7 +67,7 @@ models:
     description: >
       One row per annual report (10-K) with two signs known on the filing day and, where it is known, whether the company
       later told the SEC that its figures should no longer be relied on (8-K item 4.02). Reports from 2016 to 2024 with both
-      signs were withdrawn within two years in 14.9% of cases, with neither in 3.0%. A sign means "read the notes", not "the
+      signs were withdrawn within two years in 15.0% of cases, with neither in 3.0%. A sign means "read the notes", not "the
       numbers are wrong". Evidence docs/experiments/2026-12-30-nonreliance-notices.md.
     meta:
       owner: data-platform
@@ -100,6 +100,8 @@ models:
         description: "Latest item 4.02 notice up to the filing day, however old."
       - name: last_notice_before_url
         description: "That notice on sec.gov."
+      - name: withdrawal_form
+        description: "8-K, or 8-K/A when only an amendment was filed that day; it can amend a notice older than the report. Not a feature."
       - name: withdrawal_url
         description: "The notice of withdrawn_on on sec.gov. Not a feature."
       - name: notices_5y_before

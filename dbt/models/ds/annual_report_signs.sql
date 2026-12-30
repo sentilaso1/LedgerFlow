@@ -15,15 +15,23 @@ with first_filed as (
 ),
 
 reports as (
-    select cik, period_end, filed, net_income, first_accn from first_filed where rn = 1
+    select cik, period_end, filed, net_income, first_accn
+    from (
+        -- a few filings tag two year ends some days apart; the later one is the year the report is about
+        select *, row_number() over (partition by cik, first_accn order by period_end desc) as filing_rn
+        from first_filed
+        where rn = 1
+    )
+    where filing_rn = 1
 ),
 
 notices as (
-    select cik, filed, min(accn) as accn from {{ ref('sec_nonreliance') }} group by 1, 2
+    select cik, filed, min(accn) as accn, min(form) as form from {{ ref('sec_nonreliance') }} group by 1, 2
 ),
 
 data_date as (
-    select greatest((select max(known_from) from {{ ref('fct_financial_fact') }}), (select max(filed) from notices)) as d
+    -- a window is over only when both the filings and the notices are loaded up to its end
+    select least((select max(known_from) from {{ ref('fct_financial_fact') }}), (select max(filed) from notices)) as d
 ),
 
 counted as (
@@ -63,6 +71,7 @@ select
     case when n.notices_5y_before > 0 then 1 else 0 end
         + case when date_diff('day', r.period_end, r.filed) > 105 then 1 else 0 end as sign_count,
     n.withdrawn_on,
+    w.form as withdrawal_form,
     'https://www.sec.gov/Archives/edgar/data/' || cast(cast(r.cik as bigint) as varchar) || '/' || replace(w.accn, '-', '') || '/' as withdrawal_url,
     case
         when n.withdrawn_on is not null then true

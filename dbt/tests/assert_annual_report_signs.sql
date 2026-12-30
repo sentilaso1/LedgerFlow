@@ -3,6 +3,9 @@
 select 'duplicate' as problem, cik, fiscal_year_end
 from {{ ref('annual_report_signs') }} group by 2, 3 having count(*) > 1
 union all
+select 'filing counted twice', cik, max(fiscal_year_end)
+from {{ ref('annual_report_signs') }} group by cik, report_url having count(*) > 1
+union all
 select 'inconsistent', cik, fiscal_year_end
 from {{ ref('annual_report_signs') }}
 where days_to_filing not between 0 and 200

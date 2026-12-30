@@ -489,7 +489,7 @@ def parse_submissions_zip(zip_path: Path) -> SubmissionsData:
 
 def newest_local_archive(landing_dir: Path = DEFAULT_SEC_LANDING_DIR) -> Path:
     """Return the newest `submissions.zip` on disk; the `submissions` dataset downloads it."""
-    folder = landing_dir / SUBMISSIONS_DATASET
+    folder = resolve_landing_dir(landing_dir) / SUBMISSIONS_DATASET
     archives = sorted(p for p in folder.glob(f"*/{SUBMISSIONS_DATASET}.zip") if re.fullmatch(r"\d{8}", p.parent.name))
     if not archives:
         raise SourceError(f"no submissions archive in {folder}; run `ingest sec --datasets submissions` first")

@@ -15,6 +15,7 @@ Read it as `published.annual_report_signs`: the checked version, open to the `an
 | `sign_count` | 0, 1 or 2 |
 | `net_income` | Net income of the fiscal year as first filed, USD |
 | `withdrawn_within_2y`, `withdrawn_on`, `withdrawal_url` | Outcome. `true` as soon as a notice is filed, also while the two years are running. `false` only when they are over and a later 10-K came. Otherwise NULL. **Never a feature** |
+| `withdrawal_form` | 8-K, or 8-K/A when only an amendment was filed that day. An amendment can concern a notice that is older than the report (47 rows). `withdrawn_within_2y` counts both, as in the test |
 | `is_outcome_window_closed` | Whether the two years are over. For a year that is still open, any rate is a floor |
 | `company_name`, `sic_division`, `is_blank_check_company` | From today's SEC company list, not from the filing day |
 
@@ -38,15 +39,17 @@ group by 1 order by 1;
 
 ## What it says, and what it does not
 
-- Reports from 2016 to 2024 with both signs were withdrawn within two years in 14.9% of cases (89 of 597), with neither in 3.0% (1,197 of 40,532). By filing
+- Reports from 2016 to 2024 with both signs were withdrawn within two years in 15.0% of cases (89 of 595), with neither in 3.0% (1,196 of 40,522).
+  The test page says 14.9% of 597, because it still counted a few filings twice. By filing
   year the rate for both signs ran from 5.7% to 25.9%: the groups are small. It is the rate of a group, not the chance of one company
   ([test and limits](../experiments/2026-12-30-nonreliance-notices.md)).
 - Most withdrawn reports had neither sign. No sign is not a clearance.
 - A sign means "read the notes", not "the numbers are wrong", and never "fraud". Do not publish it next to a company's name without that sentence.
 - The notice does not say in this data which period it concerns.
-- **The latest filers are missing.** About 900 reports came more than 200 days after the year end and are not in the table. If a company is not there at all, that is a
-  reason to look, not a good sign.
-- When no later 10-K came the outcome is NULL. Dividing by all reports gives a floor (both signs: 14.9%), dividing by known outcomes gives a ceiling (19.5%). Never divide
+- **The latest filers are missing.** About 900 reports came more than 200 days after the year end and are not in the table. Years are also missing
+  when the net income appeared first in another form, such as a 10-K/A (about 900 years) or a 10-Q (about 500), or was reported under another concept. So a missing company
+  says nothing, neither good nor bad: look the filing up.
+- When no later 10-K came the outcome is NULL. Dividing by all reports gives a floor (both signs: 15.0%), dividing by known outcomes gives a ceiling (19.6%). Never divide
   by `count(withdrawn_within_2y)` for a year that is still open: only the `true` rows are known, so the answer is near 100%.
 - Funds and other special vehicles are in the table. Some blank check companies carry another industry code and are not flagged.
 
