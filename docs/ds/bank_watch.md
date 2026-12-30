@@ -42,6 +42,8 @@ Caught = the bank was on the list in at least one quarter of its last 12 months.
   The ranking held up better than the count.
 - **Deposit runs.** The hidden-loss check flagged Silicon Valley Bank and Republic Bank. It missed Signature and First
   Republic. It was designed after those failures. In 2022 it flagged 13 banks, of which 2 failed within 24 months.
+- **Losses on loans.** An estimate from public maturity data was tested against pass marks fixed in advance and rejected: it caught
+  First Republic but flagged up to 82 more banks in a quarter ([experiment](../experiments/2026-12-30-hidden-loan-losses.md)).
 - **Not visible in ratios:** fraud, losses on loans that are not marked to market, depositors from one industry.
 - Small banks do not report uninsured deposits, so the second check cannot assess them.
 - Filings are used as amended today, not as first filed, which flatters the backtest.

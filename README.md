@@ -24,7 +24,7 @@ Tested on every quarter since 2001. Each January the model learns only from outc
 | Is a model better than one ratio? | In calm years yes: 44 against 39. In the 2007 to 2013 crisis hardly: 250 against 248 of 509 |
 | How early is the warning? | Median 282 days before the failure (2014 on, 25 banks) |
 | What does the model miss? | Deposit runs. It ranked Silicon Valley Bank 3,371 of 4,813, safer than most, 71 days before it failed |
-| Can that be covered? | Partly. A second check takes bond losses that are disclosed but not booked out of equity. It flagged Silicon Valley Bank 163 days ahead, and missed Signature and First Republic |
+| Can that be covered? | Partly. A second check takes bond losses that are disclosed but not booked out of equity. It flagged Silicon Valley Bank 163 days ahead, and missed Signature and First Republic. Adding estimated loan losses [was tested and rejected](docs/experiments/2026-12-30-hidden-loan-losses.md): one more catch, about 100 more false alarms |
 
 The second check was designed after 2023, so its past hits are not proof. To test the list on the future, each quarter's
 version is fingerprinted in [docs/watch/forecasts.json](docs/watch/forecasts.json) before the outcomes exist. The public page names
