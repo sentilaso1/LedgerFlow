@@ -489,7 +489,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--bootstrap",
         default=None,
-        help="Kafka bootstrap servers (default: KAFKA_BOOTSTRAP or localhost:19092)",
+        help="Kafka bootstrap servers (default: KAFKA_BOOTSTRAP or 127.0.0.1:19092)",
     )
     parser.add_argument(
         "--topic",

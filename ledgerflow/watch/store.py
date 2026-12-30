@@ -276,6 +276,26 @@ def load_published_inputs(
     )
 
 
+def load_published_failures(
+    *, ops_store: OpsStore | None = None, catalog: Any | None = None
+) -> tuple[pd.DataFrame, date]:
+    """Published failure records and the day through which they are complete (start of the run that loaded them)."""
+    ops = ops_store if ops_store is not None else PostgresOpsStore.from_env()
+    snapshot_id = resolve_published_snapshots(ops)[FAILURES_TABLE]
+    publication = ops.get_current_publications()[FAILURES_TABLE]
+    run = ops.get_run(publication.run_id)
+    if run is None:
+        raise RuntimeError(f"run {publication.run_id} that published {FAILURES_TABLE} is not in the run log")
+    cat = catalog if catalog is not None else _default_catalog()
+    frame = (
+        cat.load_table(FAILURES_TABLE)
+        .scan(snapshot_id=snapshot_id, selected_fields=FAILURES_SELECTED_FIELDS)
+        .to_arrow()
+        .to_pandas()
+    )
+    return frame, run.started_at.date()
+
+
 def build_watch_scores_frame(
     scored_df: pd.DataFrame,
     *,

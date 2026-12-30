@@ -134,7 +134,7 @@ class LivePoisonDrillBackend:
         *,
         compose: common.ComposeClient,
         warehouse: TrinoWarehouse,
-        kafka_bootstrap: str = "localhost:19092",
+        kafka_bootstrap: str = "127.0.0.1:19092",
     ) -> None:
         self._compose = compose
         self._wh = warehouse

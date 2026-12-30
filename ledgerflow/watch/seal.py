@@ -18,6 +18,29 @@ def file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def read_forecasts(public_dir: Path) -> list[dict[str, Any]]:
+    target = public_dir / FORECASTS_FILE
+    return json.loads(target.read_text(encoding="utf-8")) if target.exists() else []
+
+
+def seal_all_banks(all_banks_path: Path, watchlist_path: Path, public_dir: Path, as_of_date: str, now: str) -> bool:
+    """Add the fingerprint of the table of all scored banks to a sealed quarter, once.
+
+    Refused when the kept watchlist is not the sealed one, so both files come from the same scoring.
+    """
+    entries = read_forecasts(public_dir)
+    for entry in entries:
+        if entry["as_of_date"] != as_of_date or "all_banks_sha256" in entry:
+            continue
+        if entry["watchlist_sha256"] != file_sha256(watchlist_path):
+            return False
+        entry["all_banks_sha256"] = file_sha256(all_banks_path)
+        entry["all_banks_sealed_at"] = now
+        (public_dir / FORECASTS_FILE).write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8", newline="\n")
+        return True
+    return False
+
+
 def seal_forecast(csv_path: Path, public_dir: Path, entry: dict[str, Any]) -> bool:
     """Append `entry` with the CSV fingerprint. A quarter is sealed once: False when it already is."""
     target = public_dir / FORECASTS_FILE

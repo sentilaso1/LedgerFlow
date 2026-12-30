@@ -180,7 +180,7 @@ def test_ecb_end_to_end():
     import trino
 
     conn = trino.dbapi.connect(
-        host="localhost",
+        host="127.0.0.1",
         port=int(os.environ.get("TRINO_PORT", "8080")),
         user="ledgerflow",
         catalog="iceberg",

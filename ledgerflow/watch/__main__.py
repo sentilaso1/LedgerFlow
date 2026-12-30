@@ -1,4 +1,4 @@
-"""CLI: python -m ledgerflow.watch {run,check}."""
+"""CLI: python -m ledgerflow.watch {run,score,check}."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from ledgerflow.ops.store import OpsStore
-from ledgerflow.watch import backtest, model, report, seal, store, watchlist
+from ledgerflow.watch import backtest, model, report, seal, store, track, watchlist
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -29,6 +29,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument(
         "--seal", action="store_true", help="publish the fingerprint of this quarter's watchlist (once per quarter)"
     )
+
+    p_score = sub.add_parser("score", help="compare every sealed watchlist with the failures that followed")
+    p_score.add_argument("--lists-dir", type=Path, default=Path("reports/watch"))
+    p_score.add_argument("--public-dir", type=Path, default=Path("docs/watch"))
 
     sub.add_parser(
         "check",
@@ -110,6 +114,8 @@ def _run_pipeline(
         backtest=bt,
         watchlist=watch_df,
         banks_scored=len(all_banks),
+        expected_failures=float(scored_df.loc[scored_df["as_of_date"] == latest_as_of, "score"].sum()),
+        lookup=watchlist.lookup_payload(scored_df),
         regulatory_capital=dict(zip(all_banks["fdic_cert"], all_banks["regulatory_capital_pct"], strict=True)),
     )
 
@@ -150,7 +156,32 @@ def _run_pipeline(
             print(f"[watch] sealed {as_of_tag} in {public_dir / seal.FORECASTS_FILE}")
         else:
             print(f"[watch] {as_of_tag} was already sealed; the first fingerprint stays")
+        all_banks_path = out_dir / f"all_banks_{as_of_tag}.csv"
+        if seal.seal_all_banks(all_banks_path, private_csv_path, public_dir, as_of_tag, entry["sealed_at"]):
+            print(f"[watch] sealed the table of all scored banks for {as_of_tag}")
     return 0
+
+
+def _score_sealed(
+    lists_dir: Path, public_dir: Path, *, ops_store: OpsStore | None, catalog: Any | None
+) -> int:
+    failures, known_through = store.load_published_failures(ops_store=ops_store, catalog=catalog)
+    quarters, problems = track.score_sealed(lists_dir, public_dir, failures, known_through)
+    for q in quarters:
+        print(
+            f"[watch] {q.as_of_date} {q.status}: failed={len(q.failed)} caught={q.caught} "
+            f"expected={q.expected_failures:.1f} ({q.expected_low} to {q.expected_high}), "
+            f"window ends {q.window_ends}, failures known through {q.failures_known_through}"
+        )
+    for problem in problems:
+        print(f"[watch] {problem}", file=sys.stderr)
+    if quarters or problems:
+        print(f"[watch] {track.summarize(quarters)['conclusion']}")
+        data, page = track.write_public(public_dir, quarters, problems)
+        print(f"[watch] wrote {data}, {page}")
+    else:
+        print("[watch] no sealed list yet: python -m ledgerflow.watch run --seal")
+    return 1 if problems else 0
 
 
 def main(
@@ -180,6 +211,9 @@ def main(
                 catalog=catalog,
                 scored_at=scored_at,
             )
+
+        if args.command == "score":
+            return _score_sealed(args.lists_dir, args.public_dir, ops_store=ops_store, catalog=catalog)
 
         t0 = time.monotonic()
         status = store.check_watch_scores(ops_store=ops_store, catalog=catalog)

@@ -528,7 +528,7 @@ class TrinoConnector:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--host", default=os.getenv("TRINO_HOST", "localhost"))
+    parser.add_argument("--host", default=os.getenv("TRINO_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.getenv("TRINO_PORT", "8080")))
     parser.add_argument("--offline", action="store_true", help="check rules.json against the matrix; no Trino")
     parser.add_argument("--rules", type=Path, default=RULES_PATH, help="rules.json for --offline")

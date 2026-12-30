@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import json
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -18,6 +19,7 @@ FLAGGED_BY_TEXT = {
 }
 REPORTING_LAG_DAYS = 90
 CAPITAL_FLOOR_PCT = 2.0
+PUBLIC_SITE = "https://sentilaso1.github.io/LedgerFlow/bank-watch/"
 
 # Privacy rule: when `public` is True, no operating bank's name or FDIC cert may appear anywhere
 # in the rendered HTML (nor in `backtest.json`); only failed banks may be named.
@@ -38,6 +40,8 @@ class WatchResult:
     watchlist: Any = ()
     banks_scored: int | None = None
     regulatory_capital: Mapping[int, float] | None = None  # leverage ratio by FDIC certificate
+    expected_failures: float | None = None  # sum of the latest quarter's chances
+    lookup: Mapping[str, Any] | None = None  # every scored bank, for the private one-bank search
 
     def to_public_dict(self) -> dict[str, Any]:
         """Public JSON-serializable dictionary containing zero operating-bank identifiers."""
@@ -105,7 +109,7 @@ def _fmt_rank_change(change: Any, new_on_list: Any) -> str:
         text = "same"
     else:
         text = f"{abs(delta):,} place{'' if abs(delta) == 1 else 's'} {'riskier' if delta > 0 else 'safer'}"
-    return f"{text}, new on list" if is_new else text
+    return f"{text}, was not on this list" if is_new else text
 
 
 def _hidden_loss_text(row: Mapping[str, Any]) -> str:
@@ -116,8 +120,8 @@ def _hidden_loss_text(row: Mapping[str, Any]) -> str:
     if _is_missing(adjusted) or _is_missing(uninsured):
         return "not checked: figures not reported"
     if float(adjusted) <= CAPITAL_FLOOR_PCT:
-        return "low equity, but under half of deposits uninsured"
-    return "no flag"
+        return "not flagged: under half of deposits uninsured. The low equity is still a warning"
+    return "not flagged"
 
 
 def _past_rate(score: float, bt: BacktestResult) -> float | None:
@@ -151,6 +155,34 @@ def _thin_equity_text(bt: BacktestResult) -> str:
         f"{lead} Since 2014, of {strong.banks:,} banks with equity of 2% or less and regulatory capital above 5%, "
         f"{strong.failed} failed within 12 months. With regulatory capital of 5% or less, {weak.failed} of "
         f"{weak.banks:,} did. Price losses still matter if a bank has to sell its bonds, as in a deposit run."
+    )
+
+
+def _hidden_loss_outcome_text(bt: BacktestResult) -> str:
+    """What the flag has meant so far, and what to do when it disagrees with the model's chance."""
+    if len(bt.hidden_loss_since_2014) < 3:
+        return ""
+    hidden, visible, _ = bt.hidden_loss_since_2014
+    return (
+        f"Among flagged banks since 2014 with regulatory capital above 5%, it mattered whether the weakness was hidden. Where "
+        f"reported equity still looked fine (above 2%), {hidden.failed} of {hidden.banks} failed within 12 months. Where reported "
+        f"equity was already 2% or less, {visible.failed} of {visible.banks} did. These are too few banks for a rate, and the chance "
+        f"does not see this risk at all, so a low chance does not cancel a flag. Ask the bank where it would get cash if "
+        f"depositors left."
+    )
+
+
+def _next_year_text(result: WatchResult) -> str:
+    """This quarter's expected number of failures with how far such numbers were off."""
+    recent = [y for y in result.backtest.yearly_expected_actual if y.year >= 2014]
+    if result.expected_failures is None or not recent:
+        return ""
+    miss = sum(abs(y.expected_failures - y.actual_failures) for y in recent) / len(recent)
+    return (
+        f"The estimates for the {result.banks_scored or 0:,} banks scored on {result.as_of_date.isoformat()} add up to "
+        f"{result.expected_failures:.1f} failures in the next 12 months. Do not plan with this number: for {recent[0].year} to "
+        f"{recent[-1].year} the yearly estimates were off by {miss:.1f} on average (together {sum(y.expected_failures for y in recent):.0f} "
+        f"expected, {sum(y.actual_failures for y in recent)} happened), and they were far too low when the 2008 crisis started."
     )
 
 
@@ -281,11 +313,100 @@ def _render_last_era_svg(era_rows: Sequence[EraTopNRow]) -> str:
         last_pct = _fmt_pct(vals[-1], 1)
         parts.append(
             f'<text x="{right + 10:.1f}" y="{label_y + 4:.1f}" fill="{color}" '
-            f'font-size="12" font-weight="600">{_esc(label)} ({_esc(last_pct)})</text>'
+            f'font-size="12" font-weight="600">{_esc(label)}: {_esc(last_pct)} at {n_max}</text>'
         )
 
     parts.append("</svg>")
     return "\n".join(parts)
+
+
+def _lookup_html(result: WatchResult) -> str:
+    """Search box that answers for one bank in words. Private report only: it holds every operating bank."""
+    if not result.lookup:
+        return ""
+    bands = [[100 * b.low, 100 * b.high, None if b.observed_rate is None else 100 * b.observed_rate]
+             for b in result.backtest.score_bands]
+    data = json.dumps({**result.lookup, "bands": bands}, separators=(",", ":")).replace("<", "\\u003c")
+    return (
+        '<section class="card" id="find-a-bank">'
+        "<h2>Find one bank</h2>"
+        '<p><label for="bank-query">Name or FDIC certificate number</label><br>'
+        '<input id="bank-query" type="search" autocomplete="off" placeholder="for example 11519"></p>'
+        '<div id="bank-answer" aria-live="polite"></div>'
+        "<noscript><p>The search needs JavaScript. The file all_banks has the same banks.</p></noscript>"
+        f'<script type="application/json" id="bank-data">{data}</script>'
+        f"<script>{_LOOKUP_JS}</script>"
+        "</section>"
+    )
+
+
+_LOOKUP_JS = r"""
+(function () {
+  var data = JSON.parse(document.getElementById('bank-data').textContent);
+  var box = document.getElementById('bank-query'), out = document.getElementById('bank-answer');
+  var total = data.banks.length;
+  var labels = ['Equity / assets', 'Equity after bond losses / assets', 'Regulatory capital', 'Bad assets / assets',
+                'Uninsured share of all its deposits'];
+  var notes = ['higher is safer', 'higher is safer', 'higher is safer; above 5% counts as well capitalized', 'lower is safer',
+               'lower is safer in a deposit run'];
+  function el(tag, text, cls) {
+    var n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n;
+  }
+  function pct(v, d) { return v === null ? 'not reported' : v.toFixed(d === undefined ? 2 : d) + '%'; }
+  function money(k) {
+    return k === null ? 'size not reported' : k >= 1e6 ? '$' + (k / 1e6).toFixed(1) + 'B in assets' : '$' + (k / 1e3).toFixed(0) + 'M in assets';
+  }
+  function small(v) { return v >= 1 ? v.toFixed(1) : v >= 0.1 ? v.toFixed(2) : v.toFixed(3); }
+  function show(b) {
+    var card = el('div'), rank = b[5], chance = b[6], flag = b[7], band = null;
+    data.bands.forEach(function (x) { if (chance >= x[0] && (chance < x[1] || x[1] === 100)) band = x; });
+    var where = rank <= 25 || flag ? 'On the review list' : rank <= 100 ? 'On the monitor list' : 'Not on the list';
+    card.appendChild(el('h3', b[1] + ', ' + b[2] + ' (certificate ' + b[0] + ', ' + money(b[3]) + ')'));
+    card.appendChild(el('p', where + '. Rank ' + rank.toLocaleString('en-US') + ' of ' + total.toLocaleString('en-US') +
+      ', where 1 is the riskiest. Estimated chance of failing within 12 months: ' + small(chance) + '%, about 1 in ' +
+      Math.max(1, Math.round(100 / Math.max(chance, 0.0001))).toLocaleString('en-US') + '.' +
+      (band && band[2] !== null ? ' Of past banks with an estimate between ' + band[0] + '% and ' + band[1] + '%, ' +
+        small(band[2]) + '% failed.' : '')));
+    var after = b[9], unins = b[12];
+    card.appendChild(el('p', flag ? 'Hidden-loss check: flagged. Little equity is left after bond losses and at least half of the deposits ' +
+      'are uninsured. The chance above does not include this. See the note on flagged banks below.' :
+      after === null || unins === null ? 'Hidden-loss check: not possible, the bank does not report the figures.' :
+      after <= 2 ? 'Hidden-loss check: not flagged, because under half of the deposits are uninsured. The low equity is still a warning.' :
+      'Hidden-loss check: not flagged.'));
+    var wrap = el('div', undefined, 'table-wrap'), table = el('table'), head = el('tr'), med = data.medians[b[4]];
+    ['Figure', 'This bank', 'Typical bank of its size', 'How to read it'].forEach(function (h) { head.appendChild(el('th', h)); });
+    table.appendChild(head);
+    labels.forEach(function (label, i) {
+      var tr = el('tr'); tr.appendChild(el('td', label)); tr.appendChild(el('td', pct(b[8 + i])));
+      tr.appendChild(el('td', med ? pct(med[i]) : '-')); tr.appendChild(el('td', notes[i])); table.appendChild(tr);
+    });
+    wrap.appendChild(table); card.appendChild(wrap);
+    card.appendChild(el('p', 'A low chance does not protect a deposit. FDIC insurance covers up to $250,000 per depositor, per bank, ' +
+      'per ownership category. This page does not know your accounts.'));
+    return card;
+  }
+  box.addEventListener('input', function () {
+    var q = box.value.trim().toUpperCase(); out.textContent = '';
+    if (q.length < 2) return;
+    var hits = /^\d+$/.test(q) ? data.banks.filter(function (b) { return String(b[0]) === q; }) : [];
+    if (!hits.length) hits = data.banks.filter(function (b) { return b[1].toUpperCase().indexOf(q) >= 0; });
+    if (!hits.length) {
+      out.appendChild(el('p', 'No scored bank matches. That says nothing about its safety. Check the legal name, or ask the bank for its ' +
+        'FDIC certificate number. Credit unions are not FDIC banks and are never in this list.'));
+    } else if (hits.length === 1) { out.appendChild(show(hits[0])); }
+    else {
+      out.appendChild(el('p', hits.length + ' banks match. Choose one' + (hits.length > 12 ? ' or type more of the name' : '') + ':'));
+      var ul = el('ul');
+      hits.slice(0, 12).forEach(function (b) {
+        var li = el('li'), btn = el('button', b[1] + ', ' + b[2] + ' (' + b[0] + ')'); btn.type = 'button';
+        btn.addEventListener('click', function () { out.textContent = ''; out.appendChild(show(b)); });
+        li.appendChild(btn); ul.appendChild(li);
+      });
+      out.appendChild(ul);
+    }
+  });
+})();
+"""
 
 
 def _tbody(rows: list[str], columns: int, empty: str) -> str:
@@ -439,6 +560,16 @@ td.low { color: var(--badge-review-fg); font-weight: 600; }
 svg.chart { width: 100%; max-width: 680px; height: auto; display: block; margin: 0.75rem 0; }
 ul.limits { margin: 0.5rem 0 0; padding-left: 1.25rem; }
 ul.limits li { margin-bottom: 0.35rem; }
+input[type="search"] {
+  width: min(100%, 28rem);
+  font: inherit;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+}
+#bank-answer button { font: inherit; background: none; border: 0; padding: 0.2rem 0; color: var(--c-model); text-align: left; cursor: pointer; }
 .badge {
   display: inline-block;
   padding: 0.1rem 0.45rem;
@@ -588,10 +719,20 @@ def render(result: WatchResult, public: bool = True) -> str:
         "<th class=\"num\">Failed</th><th class=\"num\">Caught</th><th class=\"num\">Caught %</th>"
         "<th class=\"num\">Caught by lowest equity</th><th class=\"num\">Caught by most bad loans to equity</th>"
         "<th class=\"num\">Different banks listed</th><th class=\"num\">Reviews</th>"
-        "<th class=\"num\">Added reviews per added catch</th><th class=\"num\">Median days of warning</th>"
+        "<th class=\"num\">Added reviews per added catch, against the row above</th><th class=\"num\">Days from first listing to failure, median</th>"
         "</tr></thead>"
         f"{_tbody(era_rows_html, 12, 'No data')}"
         "</table></div>"
+        "</section>",
+        '<section class="card" id="next-12-months">'
+        "<h2>The next 12 months</h2>"
+        f"<p>{_esc(_next_year_text(result))}</p>"
+        "<p>This quarter's list names banks that are still open, so it is not published. Its fingerprint was "
+        f'<a href="{PUBLIC_SITE}forecasts.json">published</a> before the outcomes are known, and the public '
+        '<a href="https://github.com/sentilaso1/LedgerFlow/commits/main/docs/watch/forecasts.json">history of that file</a> shows '
+        "when. A year later the list is scored against the failures: "
+        f'<a href="{PUBLIC_SITE}track-record.html">track record</a>. This proves that the list did not change. It does not prove that the '
+        "method was chosen without knowing past failures.</p>"
         "</section>",
         # (3) What the model cannot see
         '<section class="card" id="hidden-loss-check">'
@@ -613,9 +754,10 @@ def render(result: WatchResult, public: bool = True) -> str:
         f"{_tbody(case_rows_html, 11, 'No matching case studies')}"
         "</table></div>"
         "<h3>Banks flagged by the hidden-loss check, and what happened</h3>"
+        f"<p>{_esc(_hidden_loss_outcome_text(bt))}</p>"
         '<div class="table-wrap"><table>'
         "<thead><tr>"
-        "<th>Year</th><th class=\"num\">Assessable banks</th><th class=\"num\">Flagged banks</th>"
+        "<th>Listed in any quarter of</th><th class=\"num\">Banks that report the figures</th><th class=\"num\">Flagged banks</th>"
         "<th class=\"num\">Failed within 12m</th><th class=\"num\">Failed within 24m</th>"
         "</tr></thead>"
         f"{_tbody(rr_rows_html, 5, 'No data')}"
@@ -734,12 +876,13 @@ def render(result: WatchResult, public: bool = True) -> str:
             "bonds are worth more than the books say, the figure is higher than reported equity. The <strong>hidden-loss "
             "check</strong> flags a bank when equity after bond losses is 2% of assets or less and at least half of its deposits are "
             "uninsured. No flag is not a clean bill of health: the check looks at nothing else.</li>"
+            f"<li id=\"flagged-banks\"><strong>When a bank is flagged but its chance is low.</strong> {_esc(_hidden_loss_outcome_text(bt))}</li>"
             "<li><strong>Regulatory capital</strong> is the leverage ratio supervisors use; 5% is the US line for a well "
             "capitalized bank. Each red figure stands on its own: equity of 2% or less, or regulatory capital of 5% or less.</li>"
             "<li><strong>Stands out</strong> lists figures among the worst 5% of banks of similar size. It does not explain the rank. "
             "ROA is for the year to date, at a yearly rate. Negative equity is what the bank itself reported.</li>"
             f"<li><strong>A bank that is not here is not cleared.</strong> Look it up in all_banks_{_esc(result.as_of_date.isoformat())}.csv, "
-            "which comes with this page and has the same figures for every bank scored. If it is not there either, it has no "
+            "which comes with this page and has the rank, chance and main figures of every bank scored, or use the search above. If it is not there either, it has no "
             "usable FDIC report under that name: ask the bank for its FDIC certificate number.</li>"
             "</ul>"
             '<div class="table-wrap"><table>'
@@ -753,6 +896,7 @@ def render(result: WatchResult, public: bool = True) -> str:
             "</table></div>"
             "</section>"
         )
+        sections.insert(1, _lookup_html(result))
 
     return (
         "<!DOCTYPE html>\n"

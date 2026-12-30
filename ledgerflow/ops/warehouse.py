@@ -29,7 +29,7 @@ from ledgerflow.ops.domains import (
 
 @dataclass(frozen=True)
 class TrinoSettings:
-    host: str = "localhost"
+    host: str = "127.0.0.1"
     port: int = 8080
     user: str = "ledgerflow"
     catalog: str = CATALOG
@@ -43,7 +43,7 @@ def load_trino_settings(env_file: Path = Path(".env")) -> TrinoSettings:
         return os.environ.get(key) or file_values.get(key) or default
 
     return TrinoSettings(
-        host=get("DBT_TRINO_HOST", "localhost"),
+        host=get("DBT_TRINO_HOST", "127.0.0.1"),
         port=int(get("DBT_TRINO_PORT", "8080")),
         user=get("DBT_TRINO_USER", "ledgerflow"),
         catalog=CATALOG,

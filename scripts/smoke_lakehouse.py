@@ -21,7 +21,7 @@ EXPECTED_SUM = Decimal("350.2500")
 
 def connect(schema: str | None = None) -> trino.dbapi.Connection:
     return trino.dbapi.connect(
-        host=os.getenv("TRINO_HOST", "localhost"),
+        host=os.getenv("TRINO_HOST", "127.0.0.1"),
         port=int(os.getenv("TRINO_PORT", "8080")),
         user=os.getenv("TRINO_USER", "ledgerflow"),
         catalog="iceberg",

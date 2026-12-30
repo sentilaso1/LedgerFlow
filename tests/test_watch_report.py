@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 from datetime import date, datetime, timezone
 
 from ledgerflow.watch import backtest, report
@@ -189,7 +190,8 @@ def test_report_section_order_self_contained_and_html_escaping() -> None:
     html_out = report.render(res, public=False)
     assert "<script" not in html_out.lower()
     assert "http://" not in html_out.lower()
-    assert "https://" not in html_out.lower()
+    # Links are fine; nothing may be loaded from outside.
+    assert not re.search(r"<(script|link|img|iframe)[^>]*https?://|@import|url\(", html_out.lower())
     assert "prefers-color-scheme: dark" in html_out
     assert "overflow-x: auto" in html_out
     assert "<svg" in html_out
@@ -216,9 +218,28 @@ def test_private_report_states_chance_and_check_result_for_each_bank() -> None:
     html_out = report.render(dataclasses.replace(base, watchlist=rows, banks_scored=4400), public=False)
     assert "0.01%<br>" in html_out
     assert "5 places safer" in html_out and "12 places riskier" in html_out
-    assert "low equity, but under half of deposits uninsured" in html_out
+    assert "not flagged: under half of deposits uninsured" in html_out
     assert "not checked: figures not reported" in html_out
     assert "<td>flagged</td>" in html_out and "hidden-loss check</td>" in html_out
     assert "Rank 1 is the riskiest of the 4,400 banks scored this quarter" in html_out
     assert "reports for 2026-07-01" in html_out  # sample as-of date minus the 90-day reporting lag
     assert "run-risk" not in html_out.lower() and "run_risk" not in html_out
+
+
+def test_one_bank_search_is_private_and_escapes_its_data() -> None:
+    lookup = {"columns": [], "medians": {}, "banks": [[1, "</script><b>Open Bank", "TX"]]}
+    result = dataclasses.replace(_sample_watch_result(), lookup=lookup)
+    private = report.render(result, public=False)
+    assert 'id="bank-query"' in private
+    assert "</script><b>Open Bank" not in private and "\\u003c/script>\\u003cb>Open Bank" in private
+    public = report.render(result, public=True)
+    assert "Open Bank" not in public and "bank-query" not in public
+
+
+def test_flag_history_shows_both_sides() -> None:
+    base = _sample_watch_result()
+    rows = tuple(backtest.ThinEquityRow(label, n, f) for label, n, f in (("hidden", 7, 2), ("visible", 7, 0), ("weak", 1, 1)))
+    out = report.render(
+        dataclasses.replace(base, backtest=dataclasses.replace(base.backtest, hidden_loss_since_2014=rows)), public=True
+    )
+    assert "2 of 7 failed within 12 months" in out and "0 of 7 did" in out

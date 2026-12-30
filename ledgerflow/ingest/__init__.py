@@ -49,8 +49,8 @@ def load_settings(env_file: Path = Path(".env")) -> Settings:
     )
 
     return Settings(
-        iceberg_rest_uri=get("ICEBERG_REST_URI", f"http://localhost:{get('ICEBERG_REST_PORT', '8181')}"),
-        s3_endpoint=get("S3_ENDPOINT", f"http://localhost:{get('S3_PORT', '8333')}"),
+        iceberg_rest_uri=get("ICEBERG_REST_URI", f"http://127.0.0.1:{get('ICEBERG_REST_PORT', '8181')}"),
+        s3_endpoint=get("S3_ENDPOINT", f"http://127.0.0.1:{get('S3_PORT', '8333')}"),
         s3_access_key=get("S3_ACCESS_KEY", "ledgerflow"),
         s3_secret_key=get("S3_SECRET_KEY", "ledgerflow-dev-secret"),
         s3_region=get("S3_REGION", "us-east-1"),

@@ -194,7 +194,7 @@ class MissedBankRow:
 
 @dataclass(frozen=True)
 class ThinEquityRow:
-    """Banks since 2014 with reported equity of 2% of assets or less, split by regulatory capital."""
+    """Distinct banks of one group since 2014 at one level of regulatory capital, and how many failed."""
 
     label: str
     banks: int
@@ -221,6 +221,7 @@ class BacktestResult:
     case_studies: tuple[CaseStudyRow, ...]
     missed_since_2014: tuple[MissedBankRow, ...]
     thin_equity_since_2014: tuple[ThinEquityRow, ...] = ()
+    hidden_loss_since_2014: tuple[ThinEquityRow, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -241,6 +242,7 @@ class BacktestResult:
             "case_studies": [row.to_dict() for row in self.case_studies],
             "missed_since_2014": [row.to_dict() for row in self.missed_since_2014],
             "thin_equity_since_2014": [row.to_dict() for row in self.thin_equity_since_2014],
+            "hidden_loss_since_2014": [row.to_dict() for row in self.hidden_loss_since_2014],
         }
 
 
@@ -713,13 +715,42 @@ def compute_thin_equity(scored_df: pd.DataFrame) -> tuple[ThinEquityRow, ...]:
     Reported equity falls when bond prices fall; regulatory capital usually leaves those price moves out.
     A bank can appear in both rows when its regulatory capital crossed 5% between quarters.
     """
+    df = _complete_only(scored_df)
+    if df.empty or "rbc1aaj" not in df.columns:
+        return ()
+    return _split_by_capital(df, df["equity_to_assets_pct"].astype(float) <= THIN_EQUITY_PCT)
+
+
+def compute_hidden_loss_outcomes(scored_df: pd.DataFrame) -> tuple[ThinEquityRow, ...]:
+    """How many banks flagged by the hidden-loss check since 2014 failed within 12 months.
+
+    Split by regulatory capital and by whether reported equity already showed the weakness. A bank can appear twice.
+    """
     import pandas as pd
 
     df = _complete_only(scored_df)
     if df.empty or "rbc1aaj" not in df.columns:
         return ()
+    flagged = df.loc[df["run_risk_flag"] & (pd.to_datetime(df["as_of_date"]).dt.year >= 2014)]
+    strong = flagged["rbc1aaj"].astype(float) > WELL_CAPITALIZED_PCT
+    visible = flagged["equity_to_assets_pct"].astype(float) <= THIN_EQUITY_PCT
+    rows = []
+    for label, mask in (
+        ("regulatory capital above 5%, reported equity above 2%", strong & ~visible),
+        ("regulatory capital above 5%, reported equity 2% or less", strong & visible),
+        ("regulatory capital 5% or less or not reported", ~strong),
+    ):
+        part = flagged.loc[mask]
+        failed = part.loc[part["failed_within_12m"], "cert"].nunique()
+        rows.append(ThinEquityRow(label, int(part["cert"].nunique()), int(failed)))
+    return tuple(rows)
+
+
+def _split_by_capital(df: pd.DataFrame, group: pd.Series) -> tuple[ThinEquityRow, ...]:
+    import pandas as pd
+
     recent = pd.to_datetime(df["as_of_date"]).dt.year >= 2014
-    thin = df.loc[recent & (df["equity_to_assets_pct"].astype(float) <= THIN_EQUITY_PCT)]
+    thin = df.loc[recent & group]
     capital = thin["rbc1aaj"].astype(float)
     rows = []
     for label, mask in (
@@ -772,4 +803,5 @@ def run_backtest(
         case_studies=compute_case_studies(complete, certs=case_study_certs),
         missed_since_2014=compute_missed_since_2014(complete),
         thin_equity_since_2014=compute_thin_equity(complete),
+        hidden_loss_since_2014=compute_hidden_loss_outcomes(scored_df),
     )

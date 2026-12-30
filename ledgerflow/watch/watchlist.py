@@ -6,7 +6,7 @@ they do not explain the model score.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -241,6 +241,52 @@ def build_watchlist(scored_df: pd.DataFrame) -> pd.DataFrame:
     return watch.loc[:, ordered]
 
 
+def lookup_payload(scored_df: pd.DataFrame) -> dict[str, Any]:
+    """Compact data for the one-bank search in the private report: every bank and the median of its size group."""
+    import pandas as pd
+
+    dates = pd.to_datetime(scored_df["as_of_date"])
+    latest = scored_df.loc[dates == dates.max()].sort_values("score_rank").reset_index(drop=True)
+    columns = {
+        "equity": "equity_to_assets_pct",
+        "after": "adjusted_equity_to_assets_pct",
+        "capital": "rbc1aaj",
+        "bad": "noncurrent_assets_to_assets_pct",
+        "uninsured": "uninsured_deposits_pct",
+    }
+    nan = pd.Series(float("nan"), index=latest.index)
+    figures = pd.DataFrame(
+        {k: pd.to_numeric(latest[c], errors="coerce").astype(float) if c in latest else nan for k, c in columns.items()}
+    )
+    assets = _resolve_assets_thousands(latest)
+    group = assets.map(lambda v: peer_size_group(None if pd.isna(v) else float(v)))
+    medians = figures.groupby(group).median()
+    flags = latest["run_risk_flag"] if "run_risk_flag" in latest else pd.Series(False, index=latest.index)
+
+    def number(value: Any, digits: int = 2) -> float | None:
+        return None if pd.isna(value) else round(float(value), digits)
+
+    banks = [
+        [
+            int(latest.at[i, "cert"]),
+            "" if pd.isna(latest.at[i, "name"]) else str(latest.at[i, "name"]),
+            "" if pd.isna(latest.at[i, "stalp"]) else str(latest.at[i, "stalp"]),
+            number(assets.at[i], 0),
+            group.at[i],
+            int(latest.at[i, "score_rank"]),
+            round(100 * float(latest.at[i, "score"]), 4),
+            bool(flags.fillna(False).at[i]),
+            *(number(figures.at[i, k]) for k in columns),
+        ]
+        for i in latest.index
+    ]
+    return {
+        "columns": list(columns),
+        "medians": {str(g): [number(medians.at[g, k]) for k in columns] for g in medians.index},
+        "banks": banks,
+    }
+
+
 def lookup_table(scored_df: pd.DataFrame) -> pd.DataFrame:
     """Every bank scored in the latest quarter, so a reader can look up a bank that is not on the list."""
     import pandas as pd
@@ -261,6 +307,7 @@ def lookup_table(scored_df: pd.DataFrame) -> pd.DataFrame:
         ("adjusted_equity_to_assets_pct", "equity_after_bond_losses_pct"),
         ("rbc1aaj", "regulatory_capital_pct"),
         ("uninsured_deposits_pct", "uninsured_deposits_pct"),
+        ("noncurrent_assets_to_assets_pct", "bad_assets_to_assets_pct"),
     ):
         out[target] = latest[source].astype(float).round(2) if source in latest else None
     flag = latest["run_risk_flag"] if "run_risk_flag" in latest else pd.Series(False, index=latest.index)

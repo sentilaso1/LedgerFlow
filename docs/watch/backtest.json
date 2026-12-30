@@ -5,7 +5,7 @@
   "features_snapshot_id": 4204945597901093245,
   "solvency_snapshot_id": 7161052308631984996,
   "failures_snapshot_id": 6506186280186272275,
-  "scored_at": "2026-12-30T13:25:43.715132+00:00",
+  "scored_at": "2026-12-30T15:38:50.961903+00:00",
   "backtest": {
     "label_cutoff_date": "2026-12-30",
     "complete_quarters": 100,
@@ -933,6 +933,23 @@
         "label": "5% or less",
         "banks": 51,
         "failed": 24
+      }
+    ],
+    "hidden_loss_since_2014": [
+      {
+        "label": "regulatory capital above 5%, reported equity above 2%",
+        "banks": 7,
+        "failed": 2
+      },
+      {
+        "label": "regulatory capital above 5%, reported equity 2% or less",
+        "banks": 7,
+        "failed": 0
+      },
+      {
+        "label": "regulatory capital 5% or less or not reported",
+        "banks": 1,
+        "failed": 1
       }
     ]
   }

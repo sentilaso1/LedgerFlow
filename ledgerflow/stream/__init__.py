@@ -7,7 +7,7 @@ from pathlib import Path
 from ledgerflow.ingest import USER_AGENT, load_env_file
 
 DEFAULT_PRODUCTS: tuple[str, ...] = ("BTC-USD", "ETH-USD")
-DEFAULT_KAFKA_BOOTSTRAP = "localhost:19092"
+DEFAULT_KAFKA_BOOTSTRAP = "127.0.0.1:19092"
 DEFAULT_KAFKA_TOPIC = "coinbase.matches"
 DEFAULT_STATE_FILE = Path("data/stream/producer_state.json")
 # Measured ~1.5M trades per 21 h across BTC-USD + ETH-USD; the backfill runs in bounded chunks.

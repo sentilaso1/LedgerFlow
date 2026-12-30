@@ -8,6 +8,8 @@
     "expected_failures_within_12m": 3.85,
     "features_snapshot_id": 4204945597901093245,
     "solvency_snapshot_id": 7161052308631984996,
-    "watchlist_sha256": "eccacc5517d83be650337413c822538d4d0a219f7eba9b7cfe190f5e1753ffe7"
+    "watchlist_sha256": "eccacc5517d83be650337413c822538d4d0a219f7eba9b7cfe190f5e1753ffe7",
+    "all_banks_sha256": "6d209ad11676fe6781ce879b29501476877ed4eadbed533f11096814a9c6aaa4",
+    "all_banks_sealed_at": "2026-12-30T15:38:50+00:00"
   }
 ]

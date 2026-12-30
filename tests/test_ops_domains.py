@@ -215,7 +215,7 @@ def test_sql_builders_and_env_settings(tmp_path: Path, monkeypatch: pytest.Monke
     ):
         monkeypatch.delenv(var, raising=False)
 
-    assert resolve_ops_dsn(env_file) == "postgresql://u1:p1@localhost:5544/db1"
+    assert resolve_ops_dsn(env_file) == "postgresql://u1:p1@127.0.0.1:5544/db1"
     trino_cfg = load_trino_settings(env_file)
     assert (trino_cfg.host, trino_cfg.port, trino_cfg.user) == ("trino.local", 8090, "analyst")
 

@@ -14,7 +14,7 @@ def test_failures_end_to_end():
 
     import trino
 
-    conn = trino.dbapi.connect(host="localhost", port=int(os.environ.get("TRINO_PORT", "8080")),
+    conn = trino.dbapi.connect(host="127.0.0.1", port=int(os.environ.get("TRINO_PORT", "8080")),
                                user="ledgerflow", catalog="iceberg", schema="bronze")
     cur = conn.cursor()
     cur.execute("SELECT count(*) FROM fdic_failures")

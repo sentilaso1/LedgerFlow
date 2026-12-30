@@ -35,7 +35,7 @@ def resolve_ops_dsn(env_file: Path = Path(".env")) -> str:
 
     user = quote(get("POSTGRES_USER", "ledgerflow"), safe="")
     password = quote(get("POSTGRES_PASSWORD", "ledgerflow-dev-pg"), safe="")
-    host = get("POSTGRES_HOST", "localhost")
+    host = get("POSTGRES_HOST", "127.0.0.1")
     port = int(get("POSTGRES_PORT", "5433"))
     dbname = quote(get("POSTGRES_DB", "ledgerflow"), safe="")
     return f"postgresql://{user}:{password}@{host}:{port}/{dbname}"
