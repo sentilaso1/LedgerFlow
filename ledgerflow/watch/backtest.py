@@ -14,6 +14,8 @@ DEFAULT_TOP_NS: tuple[int, ...] = (10, 25, 50, 100, 200)
 SCORE_BAND_EDGES: tuple[float, ...] = (0.0, 0.0005, 0.002, 0.01, 0.05, 0.2, 0.5, 1.0)
 CASE_STUDY_CERTS: tuple[int, ...] = (24735, 57053, 59017, 27332)
 ERA_BOUNDS: tuple[tuple[int, int | None], ...] = ((2001, 2006), (2007, 2013), (2014, None))
+THIN_EQUITY_PCT = 2.0
+WELL_CAPITALIZED_PCT = 5.0  # US leverage ratio line for a well capitalized bank
 HORIZON_24M_DAYS = 730
 EQUITY_FLOOR_PCT = 0.01
 
@@ -191,6 +193,18 @@ class MissedBankRow:
 
 
 @dataclass(frozen=True)
+class ThinEquityRow:
+    """Banks since 2014 with reported equity of 2% of assets or less, split by regulatory capital."""
+
+    label: str
+    banks: int
+    failed: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"label": self.label, "banks": self.banks, "failed": self.failed}
+
+
+@dataclass(frozen=True)
 class BacktestResult:
     """Complete honest walk-forward backtest results over `label_complete` rows."""
 
@@ -206,6 +220,7 @@ class BacktestResult:
     run_risk_by_year: tuple[RunRiskYearRow, ...]
     case_studies: tuple[CaseStudyRow, ...]
     missed_since_2014: tuple[MissedBankRow, ...]
+    thin_equity_since_2014: tuple[ThinEquityRow, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -225,6 +240,7 @@ class BacktestResult:
             "run_risk_by_year": [row.to_dict() for row in self.run_risk_by_year],
             "case_studies": [row.to_dict() for row in self.case_studies],
             "missed_since_2014": [row.to_dict() for row in self.missed_since_2014],
+            "thin_equity_since_2014": [row.to_dict() for row in self.thin_equity_since_2014],
         }
 
 
@@ -691,6 +707,33 @@ def compute_member_range(complete: pd.DataFrame, n: int = 25, since: int = 2014)
     return min(caught), max(caught)
 
 
+def compute_thin_equity(scored_df: pd.DataFrame) -> tuple[ThinEquityRow, ...]:
+    """Did banks with almost no reported equity fail within 12 months? Depends on their regulatory capital.
+
+    Reported equity falls when bond prices fall; regulatory capital usually leaves those price moves out.
+    A bank can appear in both rows when its regulatory capital crossed 5% between quarters.
+    """
+    import pandas as pd
+
+    df = _complete_only(scored_df)
+    if df.empty or "rbc1aaj" not in df.columns:
+        return ()
+    recent = pd.to_datetime(df["as_of_date"]).dt.year >= 2014
+    thin = df.loc[recent & (df["equity_to_assets_pct"].astype(float) <= THIN_EQUITY_PCT)]
+    capital = thin["rbc1aaj"].astype(float)
+    rows = []
+    for label, mask in (
+        (f"above {WELL_CAPITALIZED_PCT:g}%", capital > WELL_CAPITALIZED_PCT),
+        (f"{WELL_CAPITALIZED_PCT:g}% or less", capital <= WELL_CAPITALIZED_PCT),
+        ("not reported", capital.isna()),
+    ):
+        part = thin.loc[mask]
+        if len(part) or label != "not reported":
+            failed = part.loc[part["failed_within_12m"].astype(bool), "cert"].nunique()
+            rows.append(ThinEquityRow(label, int(part["cert"].nunique()), int(failed)))
+    return tuple(rows)
+
+
 def run_backtest(
     scored_df: pd.DataFrame,
     *,
@@ -728,4 +771,5 @@ def run_backtest(
         run_risk_by_year=compute_run_risk_by_year(complete),
         case_studies=compute_case_studies(complete, certs=case_study_certs),
         missed_since_2014=compute_missed_since_2014(complete),
+        thin_equity_since_2014=compute_thin_equity(complete),
     )

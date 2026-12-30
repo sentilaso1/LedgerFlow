@@ -239,3 +239,30 @@ def build_watchlist(scored_df: pd.DataFrame) -> pd.DataFrame:
     ]
     ordered = [c for c in preferred_cols if c in watch.columns]
     return watch.loc[:, ordered]
+
+
+def lookup_table(scored_df: pd.DataFrame) -> pd.DataFrame:
+    """Every bank scored in the latest quarter, so a reader can look up a bank that is not on the list."""
+    import pandas as pd
+
+    dates = pd.to_datetime(scored_df["as_of_date"])
+    latest = scored_df.loc[dates == dates.max()].sort_values("score_rank")
+    out = pd.DataFrame(
+        {
+            "rank": latest["score_rank"],
+            "name": latest["name"],
+            "state": latest["stalp"],
+            "fdic_cert": latest["cert"],
+            "chance_of_failing_within_12_months_pct": (100 * latest["score"].astype(float)).round(3),
+        }
+    )
+    for source, target in (
+        ("equity_to_assets_pct", "equity_to_assets_pct"),
+        ("adjusted_equity_to_assets_pct", "equity_after_bond_losses_pct"),
+        ("rbc1aaj", "regulatory_capital_pct"),
+        ("uninsured_deposits_pct", "uninsured_deposits_pct"),
+    ):
+        out[target] = latest[source].astype(float).round(2) if source in latest else None
+    flag = latest["run_risk_flag"] if "run_risk_flag" in latest else pd.Series(False, index=latest.index)
+    out["flagged_by_hidden_loss_check"] = flag.fillna(False).astype(bool)
+    return out.reset_index(drop=True)

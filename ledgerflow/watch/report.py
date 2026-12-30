@@ -6,10 +6,18 @@ import html
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
-from ledgerflow.watch.backtest import BacktestResult, EraTopNRow
+from ledgerflow.watch.backtest import WELL_CAPITALIZED_PCT, BacktestResult, EraTopNRow
+
+FLAGGED_BY_TEXT = {
+    "model": "model",
+    "run_risk": "hidden-loss check",
+    "both": "model and hidden-loss check",
+}
+REPORTING_LAG_DAYS = 90
+CAPITAL_FLOOR_PCT = 2.0
 
 # Privacy rule: when `public` is True, no operating bank's name or FDIC cert may appear anywhere
 # in the rendered HTML (nor in `backtest.json`); only failed banks may be named.
@@ -28,6 +36,8 @@ class WatchResult:
     scored_at: datetime
     backtest: BacktestResult
     watchlist: Any = ()
+    banks_scored: int | None = None
+    regulatory_capital: Mapping[int, float] | None = None  # leverage ratio by FDIC certificate
 
     def to_public_dict(self) -> dict[str, Any]:
         """Public JSON-serializable dictionary containing zero operating-bank identifiers."""
@@ -89,10 +99,71 @@ def _fmt_assets_thousands(asset_thousands: Any) -> str:
 def _fmt_rank_change(change: Any, new_on_list: Any) -> str:
     is_new = False if _is_missing(new_on_list) else bool(new_on_list)
     if _is_missing(change):
-        return "new" if is_new else "—"
+        return "new on list" if is_new else "—"
     delta = int(change)
-    sign = f"+{delta}" if delta > 0 else str(delta)
-    return f"{sign} (new)" if is_new else sign
+    if delta == 0:
+        text = "same"
+    else:
+        text = f"{abs(delta):,} place{'' if abs(delta) == 1 else 's'} {'riskier' if delta > 0 else 'safer'}"
+    return f"{text}, new on list" if is_new else text
+
+
+def _hidden_loss_text(row: Mapping[str, Any]) -> str:
+    """Outcome of the hidden-loss check for one bank, including why it could not be flagged."""
+    adjusted, uninsured = row.get("adjusted_equity_to_assets_pct"), row.get("uninsured_deposits_pct")
+    if not _is_missing(row.get("run_risk_flag")) and bool(row.get("run_risk_flag")):
+        return "flagged"
+    if _is_missing(adjusted) or _is_missing(uninsured):
+        return "not checked: figures not reported"
+    if float(adjusted) <= CAPITAL_FLOOR_PCT:
+        return "low equity, but under half of deposits uninsured"
+    return "no flag"
+
+
+def _past_rate(score: float, bt: BacktestResult) -> float | None:
+    """How often banks with a score in the same band failed within 12 months in the backtest."""
+    for band in bt.score_bands:
+        if band.low <= score < band.high or (band.include_high and score == band.high):
+            return band.observed_rate
+    return None
+
+
+def _chance_html(row: Mapping[str, Any], bt: BacktestResult) -> str:
+    score = row.get("score")
+    if _is_missing(score):
+        return "—"
+    decimals = 1 if float(score) >= 0.01 else 2
+    return (
+        f"{_esc(_fmt_rate_pct(score, decimals))}"
+        f'<br><span class="muted">similar: {_esc(_fmt_rate_pct(_past_rate(float(score), bt), decimals))}</span>'
+    )
+
+
+def _thin_equity_text(bt: BacktestResult) -> str:
+    """What happened to banks with almost no reported equity, in one or two sentences."""
+    strong, weak = bt.thin_equity_since_2014[:2] if len(bt.thin_equity_since_2014) >= 2 else (None, None)
+    lead = (
+        "Reported equity drops when bond prices fall; regulatory capital usually leaves those price moves out."
+    )
+    if strong is None or weak is None:
+        return lead
+    return (
+        f"{lead} Since 2014, of {strong.banks:,} banks with equity of 2% or less and regulatory capital above 5%, "
+        f"{strong.failed} failed within 12 months. With regulatory capital of 5% or less, {weak.failed} of "
+        f"{weak.banks:,} did. Price losses still matter if a bank has to sell its bonds, as in a deposit run."
+    )
+
+
+def _listed_text(bt: BacktestResult) -> str:
+    """The other side of the headline: how many of the listed banks failed."""
+    row = next((r for r in reversed(bt.era_top_n) if r.n == 25), None)
+    if row is None:
+        return ""
+    return (
+        f"Being listed does not mean a bank is likely to fail. In {row.era} the top 25 held "
+        f"{row.distinct_banks_flagged:,} different banks, and {row.caught} of them failed within a year of being "
+        f"listed. {row.failed_banks - row.caught} other banks failed without being in the top 25."
+    )
 
 
 def _iter_watchlist_rows(watchlist: Any) -> list[Mapping[str, Any]]:
@@ -281,8 +352,9 @@ def _lens_text(bt: Any) -> str:
         if cs.run_risk_flag and cs.score_rank > 100:
             parts.append(
                 f"{cs.name} was ranked {cs.score_rank:,} of {cs.banks_scored:,} by the model "
-                f"{cs.lead_days} days before it failed. After its bond losses that capital did not show, equity was "
-                f"{_fmt_pct(cs.adjusted_equity_to_assets_pct, 2)} of assets, and the second check flagged it."
+                f"{cs.lead_days} days before it failed. Its reported equity left out losses on its bonds. With those "
+                f"losses taken out, equity was {_fmt_pct(cs.adjusted_equity_to_assets_pct, 2)} of assets, and the "
+                f"hidden-loss check flagged it."
             )
     missed = [cs.name for cs in bt.case_studies if not cs.run_risk_flag and cs.score_rank > 100]
     if missed:
@@ -359,9 +431,11 @@ th, td {
   text-align: left;
   vertical-align: top;
 }
-th { font-weight: 600; background: var(--accent-bg); white-space: nowrap; }
+th { font-weight: 600; background: var(--accent-bg); vertical-align: bottom; }
 td.era { white-space: nowrap; }
-td.num, th.num { text-align: right; white-space: nowrap; }
+td.num, th.num { text-align: right; }
+td.num { white-space: nowrap; }
+td.low { color: var(--badge-review-fg); font-weight: 600; }
 svg.chart { width: 100%; max-width: 680px; height: auto; display: block; margin: 0.75rem 0; }
 ul.limits { margin: 0.5rem 0 0; padding-left: 1.25rem; }
 ul.limits li { margin-bottom: 0.35rem; }
@@ -388,6 +462,7 @@ def render(result: WatchResult, public: bool = True) -> str:
         f"Reviewing 25 banks each quarter would have caught {caught_25} of {failed_25} failures since 2014"
     )
     cutoff_txt = bt.label_cutoff_date.isoformat() if bt.label_cutoff_date is not None else "n/a"
+    quarter_end = (result.as_of_date - timedelta(days=REPORTING_LAG_DAYS)).isoformat()
     edition = "Public backtest summary" if public else "Internal quarterly watchlist and backtest"
 
     era_rows_html: list[str] = []
@@ -413,7 +488,7 @@ def render(result: WatchResult, public: bool = True) -> str:
     case_rows_html: list[str] = []
     for cs in bt.case_studies:
         first_rr = cs.first_run_risk_date.isoformat() if cs.first_run_risk_date is not None else "never"
-        rr_txt = "yes" if cs.run_risk_flag else "no"
+        rr_txt = "flagged" if cs.run_risk_flag else "not flagged"
         case_rows_html.append(
             "<tr>"
             f"<td>{_esc(cs.name)}</td>"
@@ -445,8 +520,7 @@ def render(result: WatchResult, public: bool = True) -> str:
 
     band_rows_html: list[str] = []
     for sb in bt.score_bands:
-        bracket = "]" if sb.include_high else ")"
-        label = f"[{sb.low:g}, {sb.high:g}{bracket}"
+        label = f"{100 * sb.low:g}% to {100 * sb.high:g}%"
         band_rows_html.append(
             "<tr>"
             f"<td>{_esc(label)}</td>"
@@ -469,6 +543,11 @@ def render(result: WatchResult, public: bool = True) -> str:
             "</tr>"
         )
 
+    thin_rows_html = [
+        f'<tr><td>{_esc(t.label)}</td><td class="num">{t.banks:,}</td><td class="num">{t.failed:,}</td></tr>'
+        for t in bt.thin_equity_since_2014
+    ]
+
     missed_rows_html: list[str] = []
     for mb in bt.missed_since_2014:
         missed_rows_html.append(
@@ -489,9 +568,10 @@ def render(result: WatchResult, public: bool = True) -> str:
         # (1) Headline
         '<header class="hero">'
         f"<h1>{_esc(headline)}</h1>"
-        f'<p class="meta">{_esc(edition)} &middot; Latest as-of date: {_esc(result.as_of_date.isoformat())} '
-        f"&middot; Label cutoff: {_esc(cutoff_txt)} &middot; "
-        f"Completed backtest quarters: {bt.complete_quarters:,} ({bt.complete_rows:,} bank-quarters)</p>"
+        f"<p>{_esc(_listed_text(bt))}</p>"
+        f'<p class="meta">{_esc(edition)}. Bank figures are from the reports for {_esc(quarter_end)}, public by '
+        f"{_esc(result.as_of_date.isoformat())}. Failures counted up to {_esc(cutoff_txt)}. Tested on "
+        f"{bt.complete_quarters:,} quarters ({bt.complete_rows:,} bank reports).</p>"
         "</header>",
         # (2) How many banks to review
         '<section class="card" id="review-budget">'
@@ -504,35 +584,35 @@ def render(result: WatchResult, public: bool = True) -> str:
         f"{_render_last_era_svg(bt.era_top_n)}"
         '<div class="table-wrap"><table>'
         "<thead><tr>"
-        "<th>Era</th><th class=\"num\">N</th><th class=\"num\">Quarters</th>"
+        "<th>Period</th><th class=\"num\">Banks reviewed per quarter</th><th class=\"num\">Quarters</th>"
         "<th class=\"num\">Failed</th><th class=\"num\">Caught</th><th class=\"num\">Caught %</th>"
-        "<th class=\"num\">Lowest equity</th><th class=\"num\">Noncurrent / equity</th>"
-        "<th class=\"num\">Distinct flagged</th><th class=\"num\">Reviews</th>"
-        "<th class=\"num\">Extra reviews / bank</th><th class=\"num\">Median lead (d)</th>"
+        "<th class=\"num\">Caught by lowest equity</th><th class=\"num\">Caught by most bad loans to equity</th>"
+        "<th class=\"num\">Different banks listed</th><th class=\"num\">Reviews</th>"
+        "<th class=\"num\">Added reviews per added catch</th><th class=\"num\">Median days of warning</th>"
         "</tr></thead>"
         f"{_tbody(era_rows_html, 12, 'No data')}"
         "</table></div>"
         "</section>",
         # (3) What the model cannot see
-        '<section class="card" id="run-risk-lens">'
+        '<section class="card" id="hidden-loss-check">'
         "<h2>What the model cannot see</h2>"
         f"<p><strong>{_esc(_lens_text(bt))}</strong></p>"
         "<p>The model learned from failures caused by bad loans. A deposit run is different: a bank can report "
         "good loans and profits while its bonds are worth less than its books say. Losses on bonds held to "
-        "maturity are disclosed but not taken out of equity. The second check takes them out. It flags a bank "
+        "maturity are disclosed but not taken out of equity. The hidden-loss check takes them out. It flags a bank "
         "when what is left is 2% of assets or less and at least half of its deposits are uninsured. Small "
         "banks that do not report uninsured deposits cannot be checked.</p>"
-        "<h3>Failed bank case studies (last quarter before failure)</h3>"
+        "<h3>Failed bank case studies (last report before failure)</h3>"
         '<div class="table-wrap"><table>'
         "<thead><tr>"
-        "<th>Bank</th><th class=\"num\">Cert</th><th>Last as-of</th><th>Failure date</th>"
-        "<th class=\"num\">Lead (d)</th><th class=\"num\">Model rank</th>"
-        "<th class=\"num\">Equity / assets</th><th class=\"num\">Adj. equity / assets</th>"
-        "<th class=\"num\">Uninsured dep.</th><th>Run-risk</th><th>First run-risk date</th>"
+        "<th>Bank</th><th class=\"num\">Cert</th><th>Report public by</th><th>Failure date</th>"
+        "<th class=\"num\">Days before failure</th><th class=\"num\">Model rank</th>"
+        "<th class=\"num\">Equity / assets</th><th class=\"num\">Equity after bond losses</th>"
+        "<th class=\"num\">Uninsured deposits</th><th>Hidden-loss check</th><th>First flagged</th>"
         "</tr></thead>"
         f"{_tbody(case_rows_html, 11, 'No matching case studies')}"
         "</table></div>"
-        "<h3>Run-risk flag volume and outcomes by year</h3>"
+        "<h3>Banks flagged by the hidden-loss check, and what happened</h3>"
         '<div class="table-wrap"><table>'
         "<thead><tr>"
         "<th>Year</th><th class=\"num\">Assessable banks</th><th class=\"num\">Flagged banks</th>"
@@ -544,26 +624,36 @@ def render(result: WatchResult, public: bool = True) -> str:
         # (4) How far to trust it
         '<section class="card" id="trust-and-limits">'
         "<h2>How far to trust it</h2>"
-        "<h3>Observed 12-month failure frequency by score band</h3>"
+        "<h3>Estimated chance against what happened</h3>"
+        "<p>Banks are grouped by their estimated chance of failing within 12 months. The last column is the share "
+        "that did fail.</p>"
         '<div class="table-wrap"><table>'
         "<thead><tr>"
-        "<th>Score band</th><th class=\"num\">Bank-quarters (n)</th><th class=\"num\">Failures</th>"
-        "<th class=\"num\">Mean score</th><th class=\"num\">Observed 12m rate</th>"
+        "<th>Estimated chance</th><th class=\"num\">Bank reports</th><th class=\"num\">Followed by failure</th>"
+        "<th class=\"num\">Average estimate</th><th class=\"num\">Actually failed</th>"
         "</tr></thead>"
         f"<tbody>{''.join(band_rows_html)}</tbody>"
+        "</table></div>"
+        "<h3>Banks with reported equity of 2% of assets or less, since 2014</h3>"
+        '<div class="table-wrap"><table>'
+        "<thead><tr><th>Regulatory capital (leverage ratio)</th><th class=\"num\">Banks</th>"
+        "<th class=\"num\">Failed within 12 months</th></tr></thead>"
+        f"{_tbody(thin_rows_html, 3, 'No data')}"
         "</table></div>"
         "<h3>Expected versus actual failures (last quarter of each year)</h3>"
         '<div class="table-wrap"><table>'
         "<thead><tr>"
         "<th>Year</th><th>As-of date</th><th class=\"num\">Banks</th>"
-        "<th class=\"num\">Expected (sum of scores)</th><th class=\"num\">Actual 12m failures</th>"
+        "<th class=\"num\">Expected failures</th><th class=\"num\">Actual failures, next 12 months</th>"
         "</tr></thead>"
         f"{_tbody(yearly_rows_html, 5, 'No data')}"
         "</table></div>"
-        "<h3>Failures missed since 2014 (neither top 25 nor run-risk flag)</h3>"
+        "<h3>Failures missed since 2014 (neither top 25 nor hidden-loss check)</h3>"
+        f"<p>With both checks together, {failed_25 - len(bt.missed_since_2014)} of {failed_25} were caught. Only "
+        "reports at least 12 months old are tested, so a bank that failed recently is shown with an older report.</p>"
         '<div class="table-wrap"><table>'
         "<thead><tr>"
-        "<th>Bank</th><th class=\"num\">Cert</th><th>State</th><th>Last as-of</th>"
+        "<th>Bank</th><th class=\"num\">Cert</th><th>State</th><th>Report public by</th>"
         "<th>Failure date</th><th class=\"num\">Model rank</th>"
         "<th class=\"num\">Equity / assets</th><th class=\"num\">Noncurrent / assets</th>"
         "<th class=\"num\">ROA</th>"
@@ -575,12 +665,13 @@ def render(result: WatchResult, public: bool = True) -> str:
         f"<li>{_esc(_crisis_text(bt))}</li>"
         f"<li>{_esc(_simple_rule_text(bt))}</li>"
         "<li>Call report values are as amended today in public FDIC releases, not as first filed.</li>"
-        "<li>The run-risk rule was designed after the 2023 regional bank failures and rests on few "
+        "<li>The hidden-loss check was designed after the 2023 regional bank failures and rests on few "
         "historical failures.</li>"
         "<li>Public quarterly ratios do not see unbooked fair-value losses on loan portfolios or "
         "deposit concentration by industry, venture client base, or depositor relationship.</li>"
         "<li>Failures caused by internal fraud or falsified statements are not visible in reported "
         "accounting ratios prior to discovery.</li>"
+        "<li>Made by the LedgerFlow project from public FDIC data. Nobody independent has validated the model.</li>"
         "<li>This report is an analytical screening backtest; it is not a supervisory rating and "
         "not investment advice.</li>"
         "</ul>"
@@ -590,36 +681,72 @@ def render(result: WatchResult, public: bool = True) -> str:
     # (5) Private watchlist section: strictly omitted when `public` is True.
     if not public:
         watch_rows_html: list[str] = []
+        of_banks = f" of the {result.banks_scored:,} banks scored this quarter" if result.banks_scored else ""
         for row in _iter_watchlist_rows(result.watchlist):
             tier = str(row.get("tier", "monitor"))
+            flagged_by = str(row.get("flagged_by", ""))
+            flagged_txt = FLAGGED_BY_TEXT.get(flagged_by, flagged_by)
+            low = [
+                " low" if not _is_missing(row.get(c)) and float(row[c]) <= CAPITAL_FLOOR_PCT else ""
+                for c in ("equity_to_assets_pct", "adjusted_equity_to_assets_pct")
+            ]
             badge_cls = "badge-review" if tier == "review" else "badge-monitor"
             change_txt = _fmt_rank_change(row.get("rank_change"), row.get("new_on_list"))
-            standout_txt = str(row.get("standout") or "—")
+            standout = row.get("standout")
+            standout_txt = "none" if _is_missing(standout) or not standout else str(standout)
+            standout_txt = standout_txt.replace("Adjusted equity/assets", "Equity after bond losses")
+            capital = (result.regulatory_capital or {}).get(int(row["cert"]))
+            capital_low = " low" if not _is_missing(capital) and capital <= WELL_CAPITALIZED_PCT else ""
             watch_rows_html.append(
                 "<tr>"
-                f"<td>{_esc(row.get('name', ''))}</td>"
-                f"<td>{_esc(row.get('stalp', ''))}</td>"
-                f'<td class="num">{_esc(_fmt_assets_thousands(row.get("asset")))}</td>'
+                f"<td>{_esc(row.get('name', ''))}<br><span class=\"muted\">{_esc(row.get('stalp', ''))}, "
+                f"{_esc(_fmt_assets_thousands(row.get('asset')))}</span></td>"
                 f'<td><span class="badge {badge_cls}">{_esc(tier)}</span> '
-                f"{_esc(row.get('flagged_by', ''))}</td>"
+                f"{_esc(flagged_txt)}</td>"
                 f'<td class="num">{int(row["score_rank"]):,}</td>'
-                f'<td class="num">{_esc(change_txt)}</td>'
+                f"<td>{_esc(change_txt)}</td>"
+                f'<td class="num">{_chance_html(row, bt)}</td>'
+                f'<td class="num{low[0]}">{_esc(_fmt_pct(row.get("equity_to_assets_pct"), 2))}</td>'
+                f'<td class="num{low[1]}">{_esc(_fmt_pct(row.get("adjusted_equity_to_assets_pct"), 2))}</td>'
+                f'<td class="num{capital_low}">{_esc(_fmt_pct(capital, 2))}</td>'
+                f'<td class="num">{_esc(_fmt_pct(row.get("uninsured_deposits_pct"), 0))}</td>'
+                f"<td>{_esc(_hidden_loss_text(row))}</td>"
                 f"<td>{_esc(standout_txt)}</td>"
                 "</tr>"
             )
         sections.insert(
             1,
             '<section class="card" id="current-watchlist">'
-            f"<h2>This quarter's watchlist ({_esc(result.as_of_date.isoformat())})</h2>"
-            "<p class=\"muted\">Review: model rank 1&ndash;25, or flagged by the hidden-loss check. Monitor: rank "
-            "26&ndash;100. Standout lists where the bank is among the worst 5% of banks its size; it does not "
-            "explain the model score.</p>"
+            f"<h2>This quarter's watchlist (reports for {_esc(quarter_end)})</h2>"
+            '<ul class="limits">'
+            "<li><strong>Review</strong> means look at this bank first: model rank 1 to 25, or flagged by the "
+            f"hidden-loss check. <strong>Monitor</strong> means rank 26 to 100: look again next quarter. Rank 1 is the "
+            f"riskiest{_esc(of_banks)}. Neither word is a rating.</li>"
+            "<li><strong>Chance</strong> is the model's estimate that the bank fails within 12 months of "
+            f"{_esc(result.as_of_date.isoformat())}. <strong>Similar</strong> is the share of banks with an estimate in "
+            "the same range that did fail within 12 months in the past. Both come from the model only, which learned "
+            "mostly from bad-loan failures. They do not include the hidden-loss check.</li>"
+            f"<li><strong>Compare very low or negative equity with regulatory capital.</strong> {_esc(_thin_equity_text(bt))}</li>"
+            "<li><strong>Equity after bond losses</strong> takes out losses on bonds that reported equity leaves out. If those "
+            "bonds are worth more than the books say, the figure is higher than reported equity. The <strong>hidden-loss "
+            "check</strong> flags a bank when equity after bond losses is 2% of assets or less and at least half of its deposits are "
+            "uninsured. No flag is not a clean bill of health: the check looks at nothing else.</li>"
+            "<li><strong>Regulatory capital</strong> is the leverage ratio supervisors use; 5% is the US line for a well "
+            "capitalized bank. Each red figure stands on its own: equity of 2% or less, or regulatory capital of 5% or less.</li>"
+            "<li><strong>Stands out</strong> lists figures among the worst 5% of banks of similar size. It does not explain the rank. "
+            "ROA is for the year to date, at a yearly rate. Negative equity is what the bank itself reported.</li>"
+            f"<li><strong>A bank that is not here is not cleared.</strong> Look it up in all_banks_{_esc(result.as_of_date.isoformat())}.csv, "
+            "which comes with this page and has the same figures for every bank scored. If it is not there either, it has no "
+            "usable FDIC report under that name: ask the bank for its FDIC certificate number.</li>"
+            "</ul>"
             '<div class="table-wrap"><table>'
             "<thead><tr>"
-            "<th>Name</th><th>State</th><th class=\"num\">Assets</th><th>Flagged by</th>"
-            "<th class=\"num\">Rank</th><th class=\"num\">Change</th><th>Standout</th>"
+            "<th>Bank</th><th>Listed by</th><th class=\"num\">Rank</th><th>Since last quarter</th>"
+            "<th class=\"num\">Chance</th><th class=\"num\">Equity / assets</th>"
+            "<th class=\"num\">After bond losses</th><th class=\"num\">Regulatory capital</th><th class=\"num\">Uninsured deposits</th>"
+            "<th>Hidden-loss check</th><th>Stands out</th>"
             "</tr></thead>"
-            f"{_tbody(watch_rows_html, 7, 'No flagged banks')}"
+            f"{_tbody(watch_rows_html, 11, 'No flagged banks')}"
             "</table></div>"
             "</section>"
         )

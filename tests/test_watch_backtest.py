@@ -290,3 +290,20 @@ def test_run_risk_24m_cutoff_case_studies_bands_and_missed_list() -> None:
     assert sum(b.n for b in bt.score_bands) == 3
     assert bt.score_bands[0].n == 1  # score == 0.0
     assert bt.score_bands[-1].n == 1  # score == 1.0
+
+
+def test_thin_equity_splits_by_regulatory_capital_and_counts_each_bank_once() -> None:
+    day = date(2023, 12, 29)
+    rows = [
+        # cert, as_of_date, equity, leverage ratio, failed
+        (1, day, -3.0, 9.0, False),
+        (1, date(2024, 3, 30), -2.0, 9.1, False),
+        (2, day, 1.0, 1.5, True),
+        (3, day, 2.0, 5.0, False),
+        (4, day, 9.0, 9.0, True),  # enough equity
+        (5, date(2013, 12, 29), 1.0, 1.0, True),  # before 2014
+    ]
+    frame = pd.DataFrame(rows, columns=["cert", "as_of_date", "equity_to_assets_pct", "rbc1aaj", "failed_within_12m"])
+    frame = frame.assign(label_complete=True, score=0.01, score_rank=1)
+    result = [(r.label, r.banks, r.failed) for r in backtest.compute_thin_equity(frame)]
+    assert result == [("above 5%", 1, 0), ("5% or less", 2, 1)]

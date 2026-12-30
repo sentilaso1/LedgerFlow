@@ -73,6 +73,7 @@ def _run_pipeline(
     t0 = time.monotonic()
     bt = backtest.run_backtest(scored_df)
     watch_df = watchlist.build_watchlist(scored_df)
+    all_banks = watchlist.lookup_table(scored_df)
     print(
         f"[watch] backtest caught_25={bt.headline_caught_since_2014}/{bt.headline_failed_since_2014} "
         f"watchlist_rows={len(watch_df):,} ({time.monotonic() - t0:.1f}s)"
@@ -108,6 +109,8 @@ def _run_pipeline(
         scored_at=scored_at,
         backtest=bt,
         watchlist=watch_df,
+        banks_scored=len(all_banks),
+        regulatory_capital=dict(zip(all_banks["fdic_cert"], all_banks["regulatory_capital_pct"], strict=True)),
     )
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -116,6 +119,7 @@ def _run_pipeline(
     private_csv_path = out_dir / f"watchlist_{as_of_tag}.csv"
     private_html_path.write_text(report.render(watch_result, public=False), encoding="utf-8")
     watch_df.to_csv(private_csv_path, index=False, lineterminator="\n")
+    all_banks.to_csv(out_dir / f"all_banks_{as_of_tag}.csv", index=False, lineterminator="\n")
 
     public_dir.mkdir(parents=True, exist_ok=True)
     public_html_path = public_dir / "index.html"

@@ -42,6 +42,9 @@ Caught = the bank was on the list in at least one quarter of its last 12 months.
   The ranking held up better than the count.
 - **Deposit runs.** The hidden-loss check flagged Silicon Valley Bank and Republic Bank. It missed Signature and First
   Republic. It was designed after those failures. In 2022 it flagged 13 banks, of which 2 failed within 24 months.
+- **Negative equity is not a verdict.** Reported equity falls with bond prices; regulatory capital usually leaves those moves out.
+  Since 2014, 104 banks had equity of 2% of assets or less with a leverage ratio above 5%: none failed within 12 months. With a
+  leverage ratio of 5% or less, 24 of 51 did. The report shows both figures.
 - **Losses on loans.** An estimate from public maturity data was tested against pass marks fixed in advance and rejected: it caught
   First Republic but flagged up to 82 more banks in a quarter ([experiment](../experiments/2026-12-30-hidden-loan-losses.md)).
 - **Not visible in ratios:** fraud, losses on loans that are not marked to market, depositors from one industry.

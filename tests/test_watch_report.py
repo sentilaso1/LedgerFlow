@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from datetime import date, datetime, timezone
 
@@ -201,3 +202,23 @@ def test_report_section_order_self_contained_and_html_escaping() -> None:
     s4 = html_out.index("How far to trust it")
     s5 = html_out.index("This quarter's watchlist")
     assert s1 < s5 < s2 < s3 < s4
+
+
+def test_private_report_states_chance_and_check_result_for_each_bank() -> None:
+    """A reader must not have to guess a bank's chance of failing or whether the second check ran."""
+    base = _sample_watch_result()
+    row = dict(base.watchlist[0], score=0.0001, run_risk_flag=False, uninsured_deposits_pct=16.0)
+    rows = [
+        dict(row, equity_to_assets_pct=-4.95, adjusted_equity_to_assets_pct=-4.95, rank_change=-5),
+        dict(row, equity_to_assets_pct=9.0, adjusted_equity_to_assets_pct=8.0, uninsured_deposits_pct=float("nan")),
+        dict(row, equity_to_assets_pct=9.0, adjusted_equity_to_assets_pct=1.0, run_risk_flag=True, flagged_by="run_risk"),
+    ]
+    html_out = report.render(dataclasses.replace(base, watchlist=rows, banks_scored=4400), public=False)
+    assert "0.01%<br>" in html_out
+    assert "5 places safer" in html_out and "12 places riskier" in html_out
+    assert "low equity, but under half of deposits uninsured" in html_out
+    assert "not checked: figures not reported" in html_out
+    assert "<td>flagged</td>" in html_out and "hidden-loss check</td>" in html_out
+    assert "Rank 1 is the riskiest of the 4,400 banks scored this quarter" in html_out
+    assert "reports for 2026-07-01" in html_out  # sample as-of date minus the 90-day reporting lag
+    assert "run-risk" not in html_out.lower() and "run_risk" not in html_out
