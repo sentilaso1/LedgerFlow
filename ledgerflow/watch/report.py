@@ -398,7 +398,7 @@ _LOOKUP_JS = r"""
   function whoFirst(box) {
     if (!data.scenario) return;
     box.appendChild(el('h3', 'If uninsured depositors leave, where do cash and bonds run out first?'));
-    box.appendChild(el('p', 'This is not a ranking of risk. Of reports with 40% or less since 2014, about 1 in 860 was followed by a failure within a year, against 1 in 1,450 for the rest. ' +
+    box.appendChild(el('p', 'This is not a ranking of risk. Since 2014, where 40% or less of the uninsured deposits had to leave for this, about 1 in 860 bank reports was followed by a failure within a year, against 1 in 1,450 for the rest. ' +
       'It shows whom to ask about credit lines, because how much each bank could borrow is not public.'));
     var rate = slider(box, 'all-rate-rise', 'Interest rates rise by', 4, 0.5, 0);
     var share = slider(box, 'all-deposits-leave', 'Uninsured deposits that leave:', 100, 5, data.scenario.outflow);
@@ -413,7 +413,7 @@ _LOOKUP_JS = r"""
         if (s.breaking < pc / 100) rows.push([byCert[c], s]);
       });
       rows.sort(function (x, y) { return x[1].breaking - y[1].breaking || x[0][0] - y[0][0]; });
-      out.appendChild(el('p', rows.length.toLocaleString('en-US') + ' of ' + total.toLocaleString('en-US') + ' banks that report every figure this needs would have to borrow or run short of equity. ' +
+      out.appendChild(el('p', rows.length.toLocaleString('en-US') + ' of ' + total.toLocaleString('en-US') + ' banks that report every figure this needs would have to borrow or run short of equity. Banks borrow all the time; the question is whether they could borrow enough in time. ' +
         (rows.length ? 'Below are the ' + Math.min(25, rows.length) + ' that get there with the fewest withdrawals.' : '')));
       if (!rows.length) return;
       var wrap = el('div', undefined, 'table-wrap'), table = el('table'), head = el('tr');
@@ -464,9 +464,9 @@ _LOOKUP_JS = r"""
         (s.byEquity ? 'it has to sell bonds at a loss that takes equity to ' + data.scenario.equity_line + '% or less.' : 'its cash and bonds are used up.')));
       var deposit = Number(mine.value) / 1000;
       if (deposit > 0) result.appendChild(el('p', s.usable <= 0 ? 'The bank has no cash or bonds it could use to pay your deposit.' : deposit > s.usable ?
-        'Your deposit of ' + dollars(deposit) + ' is more than the ' + dollars(s.usable) + ' the bank can raise from cash and bonds. Ask how fast it could pay you, and with what.' :
+        'Your deposit of ' + dollars(deposit) + ' is more than the ' + dollars(s.usable) + ' the bank can raise from cash and all bonds it could sell. Ask how fast it could pay you, and with what.' :
         'Your deposit of ' + dollars(deposit) + ' alone is ' + (100 * deposit / s.usable < 1 ? 'less than 1' : Math.round(100 * deposit / s.usable)) + '% of the ' + dollars(s.usable) +
-        ' the bank can raise from cash and bonds.'));
+        ' the bank can raise from cash and all bonds it could sell.'));
       if (deposit > 250) result.appendChild(el('p', 'Insurance covers $250,000 per depositor and ownership category, so usually about ' + dollars(deposit - 250) + ' of it is not insured.'));
     }
     rate.input.addEventListener('input', update); share.input.addEventListener('input', update); mine.addEventListener('input', update); update();
@@ -493,8 +493,8 @@ _LOOKUP_JS = r"""
     card.appendChild(el('p', where + '. Rank ' + rank.toLocaleString('en-US') + ' of ' + total.toLocaleString('en-US') +
       ', where 1 is the riskiest. The chance says more than the rank. Estimated chance of failing within 12 months: ' + small(chance) + '%, about 1 in ' +
       Math.max(1, Math.round(100 / Math.max(chance, 0.0001))).toLocaleString('en-US') + '.' +
-      (band && band[2] !== null ? ' Of past bank reports with an estimate between ' + band[0] + '% and ' + band[1] + '%, ' +
-        small(band[2]) + '% were followed by a failure within 12 months.' : '') +
+      (band && band[2] !== null ? ' How such estimates turned out: of past bank reports with an estimate between ' + band[0] + '% and ' + band[1] + '%, ' +
+        small(band[2]) + '% were followed by a failure within 12 months. If the two numbers differ, plan with the higher one.' : '') +
       (b[13] === null || b[13] === undefined ? '' : ' A quarter ago the estimate was ' + small(b[13]) + '%. Sudden moves at a low level have not meant more failures.')));
     var after = b[9], unins = b[12];
     card.appendChild(el('p', flag ? 'Hidden-loss check: flagged. Little equity is left after bond losses and at least half of the deposits ' +

@@ -1,4 +1,4 @@
-# Trial: can three kinds of reader decide with the report?
+# Trial: can readers decide with the report?
 
 Date: 2026-12-30. The readers were AI agents, each playing one person and seeing only what that person would see. Two rounds, with new agents
 in the second. **This is not feedback from real users.** It finds places where the text misleads; it cannot show that somebody
@@ -60,9 +60,15 @@ both balances down to the insured amount and keep payroll money reachable. What 
 | "Use this for a question to the bank", but no questions | Five questions |
 | Last quarter's figure was shown for listed banks only | Shown for every bank, with the finding that sudden moves have not meant more failures |
 
+## A sixth reader: owner of a small business, after those changes
+
+The bank was one on the list. The decision: move the uninsured part by bank transfer this week and ask the bank three questions. "It is on the list, so it is going bankrupt" and "the
+chance is small, so leave it" were both answered correctly. Changes after this round: the page says which of two chances to plan with when they differ, that borrowing is normal
+for a bank, and what "40%" refers to.
+
 ## Not solved
 
 - The three terms for bad assets are now one in the report, but the JSON files keep the FDIC names.
-- The texts changed after the fifth reader were not read again.
+- The texts changed after the sixth reader were not read again.
 - The page does not add up several banks or plan payroll. It does not say when the next figures come.
 - The chance is easy to quote without its limits. Nothing on the page can prevent that.
