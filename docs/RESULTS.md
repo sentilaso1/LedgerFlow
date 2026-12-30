@@ -347,4 +347,5 @@ Rules and results: [scoring](experiments/2026-12-30-scoring-the-sealed-list.md),
 ## Early weakening of sound banks (measured 2026-12-30)
 
 A second model that looks for sound banks about to lose capital caught 94 of 372 since 2014, against 59 for the best single ratio and 72 for
-the failure score. Only 7.0% of its listings came true and 10% was the mark, so [it was not added](experiments/2026-12-30-early-weakening.md).
+the failure score. Only 7.0% of its listings came true and 10% was the mark, so [it was not added](experiments/2026-12-30-early-weakening.md). A [second and last try](experiments/2026-12-30-early-weakening-second-try.md)
+with changes over a year and the state of neighbouring banks caught 109, with 8.0% of listings coming true, and was not added either.

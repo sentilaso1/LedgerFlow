@@ -37,3 +37,30 @@ All must hold. Otherwise the question is closed and nothing is added.
 3. In 2014 to 2025 at least one in ten listings followed by weakening within a year.
 4. In 2014 to 2025 at least 10% more caught than by the existing failure score.
 5. In 2014 to 2025 a higher share of listings followed by weakening than the first model's 7.0%, and no fewer banks caught than its 94.
+
+---
+
+# Result (computed 2026-12-30, after the text above was pushed in commit `8a921cc`)
+
+**Better than the first model, but mark 3 failed again. The question is closed and nothing is added.**
+
+| Mark | Needed | Measured | |
+| --- | --- | --- | --- |
+| 1. More than the best single ratio, 2014 to 2025 | at least 20% more | 109 against 59 banks | pass |
+| 2. No fewer than the best single ratio, 2007 to 2013 | at least 255 | 324 | pass |
+| 3. Listings followed by weakening, 2014 to 2025 | at least 10% | 8.0% | **fail** |
+| 4. More than the failure score, 2014 to 2025 | at least 10% more | 109 against 72 | pass |
+| 5. Better than the first model, 2014 to 2025 | more than 7.0%, at least 94 banks | 8.0%, 109 banks | pass |
+
+| Banks caught, share of listings that came true | 2001 to 2006 | 2007 to 2013 | 2014 to 2025 |
+| --- | ---: | ---: | ---: |
+| Second model | 104, 13.3% | 324, 33.5% | 109, 8.0% |
+| First model | 95, 12.3% | 317, 32.3% | 94, 7.0% |
+
+## What it means
+
+- Direction and neighbours help a little, in all three periods. They do not change the picture: in calm years 92 of 100 listings are false alarms.
+- The mark was 10% before the first try and it stays 10%. Lowering it now would fit the rule to the result.
+- What could reopen it: outcomes of new quarters, which nobody has seen yet, or a source that knows more than call reports.
+
+Rerun: `python scripts/experiments/early_weakening_second_try.py`.

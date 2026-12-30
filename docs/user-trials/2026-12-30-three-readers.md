@@ -31,6 +31,21 @@ would want the report or come back to it.
   data by public code, one command rebuilds them, and an empty machine at GitHub got the same fingerprint. It also says that corrected FDIC data
   can change a later rebuild.
 
+## A fourth reader: city treasurer with the what-if calculator
+
+Given: the private report, with $6 million and $4 million at two named banks, and a council member who takes the table for a list of the riskiest banks.
+The decision was sound: do not pull everything out, ask both banks for proof of pledged securities, reduce the weaker one first. The council member
+got the right answer, from the page's own words.
+
+| What misled | Change |
+| --- | --- |
+| The title "Which banks run short first?" read as "riskiest banks", and the warning came after 25 rows | New title, and "This is not a ranking of risk" above the table |
+| Three banks in one state share a name, and the table showed no certificate number | It does now. The reader called this the most dangerous trap |
+| "Model rank 272" sounded alarming while the chance was 0.11% | The table shows the chance |
+| "Equity goes from 12.3% to 12.3%" looked broken | "Equity stays at 12.3%" |
+| The reader worked out by hand how large the city's own deposit is for the bank | A field for the own deposit answers it. Nothing is sent or stored |
+| Nothing on pledged securities, which often back public money | The page tells the reader to ask for the list and today's value |
+
 ## Not solved
 
 - The three terms for bad assets are now one in the report, but the JSON files keep the FDIC names.

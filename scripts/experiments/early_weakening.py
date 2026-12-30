@@ -97,8 +97,8 @@ def prepare(frame: pd.DataFrame, money: pd.DataFrame) -> pd.DataFrame:
     return s.sort_values(["as_of_date", "cert"]).reset_index(drop=True)
 
 
-def walk_forward(s: pd.DataFrame) -> np.ndarray:
-    x = s[list(FEATURES)].to_numpy(dtype=np.float32)
+def walk_forward(s: pd.DataFrame, features: tuple[str, ...] = FEATURES) -> np.ndarray:
+    x = s[list(features)].to_numpy(dtype=np.float32)
     y, year = s.y.to_numpy(), s.as_of_date.dt.year.to_numpy()
     ends = (s.as_of_date + pd.Timedelta(days=365)).to_numpy()
     usable = s.known.to_numpy()

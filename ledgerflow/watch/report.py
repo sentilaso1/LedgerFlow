@@ -443,7 +443,8 @@ _LOOKUP_JS = r"""
       var pts = Number(rate.input.value), pc = Number(share.input.value), s = scenario(f, pts, pc), text;
       rate.shown.textContent = pts + (pts === 1 ? ' point' : ' points'); share.shown.textContent = pc + '%';
       result.textContent = '';
-      if (s.out <= s.cash) text = 'The bank can pay ' + dollars(s.out) + ' from its cash of ' + dollars(s.cash) + '.';
+      if (s.out <= 0) text = 'No uninsured deposits leave, so there is nothing to pay out.';
+      else if (s.out <= s.cash) text = 'The bank can pay ' + dollars(s.out) + ' from its cash of ' + dollars(s.cash) + '.';
       else if (!s.sellsKept && s.borrow === 0) text = 'The bank pays out ' + dollars(s.out) + ': all its cash, and ' + dollars(s.out - s.cash) +
         ' from selling bonds it holds for sale.';
       else text = 'The bank must pay out ' + dollars(s.out) + '. Cash and bonds held for sale give ' + dollars(s.cash + s.afs) + '.' +
