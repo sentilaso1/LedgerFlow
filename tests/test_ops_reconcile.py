@@ -149,6 +149,11 @@ def test_companyfacts_special_rule_reconciles_against_curated_staging():
     wh.counts[("silver", "sec_submissions")] = 498
     wh.counts[("quarantine", "sec_submissions")] = 2
 
+    wh.manifests["nonreliance"] = ManifestDatasetStat("nonreliance", 1, 40, NOW)
+    wh.counts[("bronze", "sec_nonreliance")] = 40
+    wh.counts[("silver", "sec_nonreliance")] = 39
+    wh.counts[("quarantine", "sec_nonreliance")] = 1
+
     # Bronze holds 10,000 raw XBRL facts, but only 2,000 belong to curated concepts.
     wh.manifests["companyfacts"] = ManifestDatasetStat("companyfacts", 100, 10_000, NOW)
     wh.counts[("bronze", "sec_companyfacts")] = 10_000
@@ -171,7 +176,7 @@ def test_companyfacts_special_rule_reconciles_against_curated_staging():
 
     # Retry on same run_id is idempotent (no duplicate rows).
     reconcile_domain("r-sec", "sec", store, wh, now=NOW)  # type: ignore[arg-type]
-    assert len(store.for_run("r-sec")) == 2
+    assert len(store.for_run("r-sec")) == 3
 
     # If silver + quarantine differs from stg_sec__facts_curated, companyfacts fails.
     wh.counts[("silver", "sec_facts")] = 1_990

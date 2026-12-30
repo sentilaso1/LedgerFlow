@@ -466,3 +466,35 @@ def test_sec_runner_end_to_end_buckets_resume_summary_and_privacy(
         text = body.decode("utf-8")
         assert DUMMY_CONTACT not in text
         assert "LedgerFlow/0.1" not in text
+
+
+def test_nonreliance_notices_come_from_current_and_older_pages(tmp_path: Path):
+    def filings(*rows: tuple[str, str, str, str]) -> dict:
+        return dict(zip(("accessionNumber", "form", "filingDate", "items"), (list(c) for c in zip(*rows, strict=True)), strict=True))
+
+    recent = filings(
+        ("0000000001-20-000001", "8-K", "2020-05-01", "4.02,9.01"),
+        ("0000000001-20-000002", "8-K/A", "2020-06-01", "4.02"),
+        ("0000000001-20-000003", "8-K", "2020-07-01", "5.02"),
+        ("0000000001-20-000004", "10-K", "2020-08-01", "4.02"),
+        ("0000000001-20-000005", "8-K", "2020-09-01", "14.02"),
+    )
+    older = filings(("0000000001-09-000001", "8-K", "2009-05-01", "4.02"))
+    archive = tmp_path / "submissions" / "20261229" / "submissions.zip"
+    archive.parent.mkdir(parents=True)
+    archive.write_bytes(build_zip({
+        "CIK0000000001.json": json.dumps({"cik": "1", "filings": {"recent": recent}}).encode(),
+        "CIK0000000001-submissions-001.json": json.dumps(older).encode(),
+        "CIK0000000002.json": json.dumps({"cik": "2", "filings": {"recent": filings(("0-1", "8-K", "2020-01-01", ""))}}).encode(),
+    }))
+    older_archive = tmp_path / "submissions" / "20261222" / "submissions.zip"
+    older_archive.parent.mkdir()
+    older_archive.write_bytes(b"")
+
+    data = sec_src.parse_nonreliance_zip(sec_src.newest_local_archive(tmp_path))
+    assert (data.members, data.notices) == (3, 3)
+    assert data.columns["cik"] == ["0000000001"] * 3
+    assert data.columns["filed"] == ["2020-05-01", "2020-06-01", "2009-05-01"]
+    assert list(zip(data.pages, data.rows_in_page, strict=True)) == [(0, 0), (0, 1), (1, 0)]
+    with pytest.raises(SourceError, match="--datasets submissions"):
+        sec_src.newest_local_archive(tmp_path / "empty")

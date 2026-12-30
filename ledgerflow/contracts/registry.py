@@ -817,6 +817,49 @@ SEC_SUBMISSIONS = Contract(
     freshness_sla_hours=_SEC_FRESH,
 )
 
+SEC_NONRELIANCE = Contract(
+    name="sec_nonreliance",
+    domain="sec",
+    description=(
+        "Notices in which a company tells the SEC that its published financial statements should no longer be relied on "
+        "(form 8-K or 8-K/A, item 4.02). One row per company and filing. The notice does not say in this data which "
+        "period it concerns."
+    ),
+    source=Source(
+        "US Securities and Exchange Commission",
+        "https://www.sec.gov/Archives/edgar/daily-index/bulkdata/submissions.zip",
+        _SEC_ACCESS,
+        _SEC_LICENSE,
+    ),
+    grain="One row per registrant (CIK) and filing (accession number).",
+    primary_key=("cik", "accn"),
+    columns=(
+        Column("cik", "string", False, "SEC Central Index Key, zero padded to 10 digits."),
+        Column("accn", "string", False, "Accession number of the notice."),
+        Column("form", "string", False, "Form type: 8-K or 8-K/A."),
+        Column("filed", "date", False, "Date the notice was filed; it is public from this day."),
+        Column("items", "string", False, "Comma-joined item numbers of the 8-K; always contains 4.02."),
+    ),
+    rules=(
+        Rule("cik_not_null", "CIK must be present.", "cik", "not_null"),
+        Rule("cik_format", "CIK must be exactly 10 digits.", "cik", "regex", {"pattern": r"^\d{10}$"}),
+        Rule("accn_format", "Accession number must look like 0001234567-23-000001.", "accn", "regex",
+             {"pattern": _ACCN_PATTERN}),
+        Rule("filed_format", "Filing date must be YYYY-MM-DD and a real date.", "filed", "date_format",
+             {"format": "%Y-%m-%d"}),
+        Rule("filed_not_null", "Filing date must be present.", "filed", "not_null"),
+    ),
+    invariants=(
+        Invariant(
+            "row_count_reconciliation",
+            "Notices parsed from the submissions archive equal bronze rows equal silver plus quarantine rows.",
+            "SELECT * FROM bronze.ingest_manifest WHERE dataset = 'nonreliance' AND expected_rows <> bronze_rows",
+        ),
+    ),
+    owner="data-platform",
+    freshness_sla_hours=_SEC_FRESH,
+)
+
 # ---------------------------------------------------------------- Coinbase streaming
 
 _CB_COLUMNS = (
@@ -902,6 +945,7 @@ CONTRACTS: dict[str, Contract] = {
         ECB_FX_DAILY,
         SEC_FACTS,
         SEC_SUBMISSIONS,
+        SEC_NONRELIANCE,
         COINBASE_TRADES,
     )
 }

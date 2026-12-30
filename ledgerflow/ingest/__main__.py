@@ -1,6 +1,7 @@
 """CLI: python -m ledgerflow.ingest {fdic,treasury,ecb,sec} ..."""
 
 import argparse
+import hashlib
 import logging
 import sys
 import time
@@ -632,6 +633,49 @@ class SecRunner:
                 status=status,
             )
 
+    def run_nonreliance(self, *, force: bool) -> None:
+        """Load the withdrawal notices from the submissions archive that is already on disk."""
+        stats = self._stats(sec_src.NONRELIANCE_DATASET)
+        path = sec_src.newest_local_archive(self.landing_dir)
+        with path.open("rb") as f:
+            digest = hashlib.file_digest(f, "sha256").hexdigest()
+        source_index = sec_src.sec_source_index(sec_src.NONRELIANCE_DATASET, path.parent.name, digest)
+        stats.source_index = source_index
+        prev = latest_ok_manifests(self.bronze.manifest_rows()).get((sec_src.NONRELIANCE_DATASET, "all"))
+        if should_skip_snapshot(prev, source_index, force=force):
+            stats.buckets_skipped += 1
+            print(f"[nonreliance] skipped (unchanged: {source_index})")
+            return
+
+        started, t0 = utcnow(), time.time()
+        status, expected_rows, bronze_rows = "failed", 0, 0
+        try:
+            data = sec_src.parse_nonreliance_zip(path)
+            expected_rows = data.notices
+            arrow = columns_to_arrow(data.columns, data.pages, data.rows_in_page, self.run_id, source_index, utcnow())
+            bronze_rows = self.bronze.replace_all(sec_src.NONRELIANCE_TABLE, arrow)
+            if bronze_rows != expected_rows:
+                raise fd.SourceError(f"nonreliance all: bronze {bronze_rows} != parsed {expected_rows}")
+            status = "ok"
+            stats.buckets_ok += 1
+            stats.companies = len(set(data.columns["cik"]))
+            stats.expected = stats.landed = expected_rows
+            stats.bronze = bronze_rows
+            print(f"[nonreliance] {bronze_rows:,} notices from {data.members:,} files, {time.time() - t0:.1f}s")
+        finally:
+            self._record_manifest(
+                sec_src.NONRELIANCE_DATASET,
+                "all",
+                source_index=source_index,
+                expected_rows=expected_rows,
+                landed_rows=expected_rows,
+                bronze_rows=bronze_rows,
+                pages=expected_rows,
+                started_at=started,
+                finished_at=utcnow(),
+                status=status,
+            )
+
 
 def summarize_sec(stats: dict[str, SecDatasetStats], wall: float) -> dict[str, Any]:
     datasets_doc: dict[str, Any] = {}
@@ -705,8 +749,10 @@ def run_sec(args: argparse.Namespace) -> int:
         try:
             if name == sec_src.COMPANYFACTS_DATASET:
                 runner.run_companyfacts(buckets, force=args.force)
-            else:
+            elif name == sec_src.SUBMISSIONS_DATASET:
                 runner.run_submissions(force=args.force)
+            else:
+                runner.run_nonreliance(force=args.force)
         except Exception as exc:
             stats = runner._stats(name)
             stats.buckets_failed += 1

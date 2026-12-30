@@ -195,7 +195,7 @@ Download and load took 23 min.
 
 ```bash
 # needs SEC_CONTACT_EMAIL in .env (SEC fair-access policy)
-python -m ledgerflow.ingest sec --datasets companyfacts,submissions
+python -m ledgerflow.ingest sec
 ```
 
 ## Phase 6 results: Coinbase streaming, exactly once (measured 2026-12-29)

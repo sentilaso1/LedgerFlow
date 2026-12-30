@@ -55,6 +55,8 @@ All must hold. Otherwise nothing is built.
 
 ## What a reader can take from it
 
+The two signs are published for every annual report in [`ds.annual_report_signs`](../ds/annual_report_signs.md).
+
 The two signs, counted directly. This table was made after the test, to describe it, and passed no mark of its own. 105 days is the longest regular
 time for a 10-K: 90 days for the smallest companies and 15 more after a notice of late filing.
 

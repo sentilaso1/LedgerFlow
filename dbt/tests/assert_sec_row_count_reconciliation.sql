@@ -1,7 +1,7 @@
 -- Invariant 9 for SEC EDGAR. For every partition of the latest successful ingestion:
 --   * companyfacts (partition cik_bucket=NN): facts parsed from the archive (expected_rows) = bronze rows;
 --     bronze rows of the curated (taxonomy, concept, unit) combinations = silver + quarantine rows.
---   * submissions (partition all): expected = bronze = silver + quarantine rows.
+--   * submissions and nonreliance (partition all): expected = bronze = silver + quarantine rows.
 -- Returns one row per partition that does not reconcile.
 with latest as (
     select *
@@ -10,7 +10,7 @@ with latest as (
             *,
             row_number() over (partition by dataset, partition order by finished_at desc) as rn
         from {{ source('bronze', 'ingest_manifest') }}
-        where status = 'ok' and dataset in ('companyfacts', 'submissions')
+        where status = 'ok' and dataset in ('companyfacts', 'submissions', 'nonreliance')
     )
     where rn = 1
 ),
@@ -20,6 +20,8 @@ bronze_n as (
     from {{ source('bronze', 'sec_companyfacts') }} group by _partition
     union all
     select 'submissions', 'all', count(*) from {{ source('bronze', 'sec_submissions') }}
+    union all
+    select 'nonreliance', 'all', count(*) from {{ source('bronze', 'sec_nonreliance') }}
 ),
 
 curated_n as (
@@ -27,6 +29,8 @@ curated_n as (
     from {{ ref('stg_sec__facts_curated') }} group by _partition
     union all
     select 'submissions', 'all', count(*) from {{ source('bronze', 'sec_submissions') }}
+    union all
+    select 'nonreliance', 'all', count(*) from {{ source('bronze', 'sec_nonreliance') }}
 ),
 
 processed_n as (
@@ -38,6 +42,10 @@ processed_n as (
     select 'submissions', 'all', count(*) from {{ ref('sec_submissions') }}
     union all
     select 'submissions', 'all', count(*) from {{ ref('sec_submissions_quarantine') }}
+    union all
+    select 'nonreliance', 'all', count(*) from {{ ref('sec_nonreliance') }}
+    union all
+    select 'nonreliance', 'all', count(*) from {{ ref('sec_nonreliance_quarantine') }}
 ),
 
 processed as (

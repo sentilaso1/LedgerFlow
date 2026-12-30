@@ -62,3 +62,52 @@ models:
       - name: sic_division
         description: SIC division of the company (current classification, not point in time).
         data_tests: [not_null]
+
+  - name: annual_report_signs
+    description: >
+      One row per annual report (10-K) with two signs known on the filing day and, where it is known, whether the company
+      later told the SEC that its figures should no longer be relied on (8-K item 4.02). Reports from 2016 to 2024 with both
+      signs were withdrawn within two years in 14.9% of cases, with neither in 3.0%. A sign means "read the notes", not "the
+      numbers are wrong". Evidence docs/experiments/2026-12-30-nonreliance-notices.md.
+    meta:
+      owner: data-platform
+      consumer: analysts who choose which annual reports to read closely; data scientists who need a dated outcome for misstatement models
+      freshness: rebuilt after each SEC ingestion run
+    columns:
+      - name: cik
+        description: "SEC Central Index Key, 10 digits."
+        data_tests: [not_null]
+      - name: company_name
+        description: "Current company name."
+      - name: sic_division
+        description: "Industry division today, not on the filing day."
+      - name: is_blank_check_company
+        description: "Industry code 6770. Left out of the published rates: in 2021 hundreds of them withdrew figures for one common reason."
+      - name: fiscal_year_end
+        description: "Last day of the fiscal year (grain with cik)."
+        data_tests: [not_null]
+      - name: filed_date
+        description: "Day the 10-K was filed; the signs are known from this day."
+        data_tests: [not_null]
+      - name: days_to_filing
+        description: "Days from the fiscal year end to filing."
+        data_tests: [not_null]
+      - name: net_income
+        description: "Net income as first filed, USD."
+      - name: notices_5y_before
+        description: "Days with an item 4.02 notice in the five years up to the filing day."
+        data_tests: [not_null]
+      - name: has_earlier_notice
+        description: "Sign 1: at least one such notice."
+      - name: is_late
+        description: "Sign 2: filed more than 105 days after the fiscal year end."
+        data_tests: [not_null]
+      - name: sign_count
+        description: "Number of signs, 0 to 2."
+        data_tests: [not_null]
+      - name: withdrawn_on
+        description: "Outcome: first notice after the filing day and within 730 days. Not a feature."
+      - name: withdrawn_within_2y
+        description: "Outcome: true or false when known, NULL when the window is open or no later 10-K came. Not a feature."
+      - name: is_outcome_window_closed
+        description: "True when 730 days have passed since filing."

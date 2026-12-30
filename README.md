@@ -72,6 +72,7 @@ Airflow runs the pipelines, Prometheus and Grafana watch them, and everything ru
 | Data scientist | Predict bank failure within 12 months | `ds.bank_failure_features` (point-in-time, labelled) |
 | Bank analyst, treasurer | Which banks to review this quarter, and how many | `ds.bank_watch_scores`, bank watchlist report |
 | Data scientist | Leak-free company fundamentals | `ds.company_fundamentals_pit` (bitemporal) |
+| Financial analyst | Which annual reports to read closely before using the numbers | [`ds.annual_report_signs`](docs/ds/annual_report_signs.md) |
 | Data scientist | Macro features for as-of joins | `ds.macro_daily` |
 | Data scientist | Market features | `ds.crypto_bars_1m`, `ds.crypto_realized_vol` |
 | BI analyst | Banking system health by state and size | Banking System Health dashboard |

@@ -506,6 +506,46 @@ SEC EDGAR company fundamentals (XBRL companyfacts): one reported value of a cura
 | row_count_reconciliation | For every ingested cik_bucket of the latest successful run, facts parsed from the archive equal bronze rows; bronze rows of curated (taxonomy, concept, unit) combinations equal silver plus quarantine rows. | `SELECT * FROM bronze.ingest_manifest WHERE dataset = 'companyfacts' AND expected_rows <> bronze_rows` |
 | balance_sheet_tie | Assets equals LiabilitiesAndStockholdersEquity for every filing and balance sheet date where both are reported. | `see dbt/tests/assert_sec_balance_sheet_tie.sql` |
 
+## sec_nonreliance
+
+Notices in which a company tells the SEC that its published financial statements should no longer be relied on (form 8-K or 8-K/A, item 4.02). One row per company and filing. The notice does not say in this data which period it concerns.
+
+- Domain: sec
+- Source: US Securities and Exchange Commission, <https://www.sec.gov/Archives/edgar/daily-index/bulkdata/submissions.zip>
+- Access: Public bulk archives (companyfacts.zip, submissions.zip) rebuilt daily; the SEC fair-access policy requires a declared User-Agent and at most 10 requests per second.
+- License: US government work, public domain.
+- Grain: One row per registrant (CIK) and filing (accession number).
+- Primary key: cik, accn
+- Duplicate primary key: the first row by `_ingested_at desc, _page, _row_in_page` is kept; later copies are quarantined with reason `duplicate_key`.
+- Owner: data-platform
+- Freshness SLA: 192 hours
+
+### Columns
+
+| Name | Source field | Type | Nullable | Unit | Sensitivity | Valid range | Description |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| cik | CIK | string | no |  | public | all | SEC Central Index Key, zero padded to 10 digits. |
+| accn | ACCN | string | no |  | public | all | Accession number of the notice. |
+| form | FORM | string | no |  | public | all | Form type: 8-K or 8-K/A. |
+| filed | FILED | date | no |  | public | all | Date the notice was filed; it is public from this day. |
+| items | ITEMS | string | no |  | public | all | Comma-joined item numbers of the 8-K; always contains 4.02. |
+
+### Rules
+
+| Rule | Column | Kind | Params | Severity | Description |
+| --- | --- | --- | --- | --- | --- |
+| cik_not_null | cik | not_null |  | reject | CIK must be present. |
+| cik_format | cik | regex | {"pattern": "^\\d{10}$"} | reject | CIK must be exactly 10 digits. |
+| accn_format | accn | regex | {"pattern": "^\\d{10}-\\d{2}-\\d{6}$"} | reject | Accession number must look like 0001234567-23-000001. |
+| filed_format | filed | date_format | {"format": "%Y-%m-%d"} | reject | Filing date must be YYYY-MM-DD and a real date. |
+| filed_not_null | filed | not_null |  | reject | Filing date must be present. |
+
+### Invariants
+
+| Invariant | Description | SQL hint |
+| --- | --- | --- |
+| row_count_reconciliation | Notices parsed from the submissions archive equal bronze rows equal silver plus quarantine rows. | `SELECT * FROM bronze.ingest_manifest WHERE dataset = 'nonreliance' AND expected_rows <> bronze_rows` |
+
 ## sec_submissions
 
 SEC EDGAR company reference data (submissions archive): one row per registrant with its industry (SIC), tickers, fiscal year end and state of incorporation. Filing lists are not loaded.

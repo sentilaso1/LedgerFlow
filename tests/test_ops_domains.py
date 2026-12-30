@@ -85,6 +85,7 @@ def test_domains_match_specification():
         "marts.agg_company_annual",
         "marts.agg_sec_restatement_year",
         "ds.company_fundamentals_pit",
+        "ds.annual_report_signs",
     ]
 
     crypto = get_domain("crypto")
@@ -109,9 +110,9 @@ def test_iceberg_schemas_and_gold_deduplication():
         "stream",
     )
     # bank_failure_features_macro is shared by fdic and macro; ALL_GOLD_TABLES lists it once.
-    assert len(ALL_GOLD_TABLES) == 22
-    assert len({g.qualified_name for g in ALL_GOLD_TABLES}) == 22
-    assert len({g.name for g in ALL_GOLD_TABLES}) == 22
+    assert len(ALL_GOLD_TABLES) == 23
+    assert len({g.qualified_name for g in ALL_GOLD_TABLES}) == 23
+    assert len({g.name for g in ALL_GOLD_TABLES}) == 23
 
 
 def test_every_declared_dbt_model_and_contract_exists():

@@ -150,7 +150,7 @@ To add the other domains:
 | Domain | Command | Notes |
 | --- | --- | --- |
 | Treasury and macro | `python -m ledgerflow.ingest treasury` then `python -m ledgerflow.ingest ecb` | 7 min and 2.4 min. Then `dbt build --select staging.macro+` and the full FDIC select |
-| SEC | `python -m ledgerflow.ingest sec --datasets companyfacts,submissions` | needs `SEC_CONTACT_EMAIL`. 3 GB download. About 23 min. Then `dbt build --select sec_core_concepts staging.sec+` (about 11 min for the full project on 16 GB) |
+| SEC | `python -m ledgerflow.ingest sec` | needs `SEC_CONTACT_EMAIL`. 3 GB download. About 23 min. Then `dbt build --select sec_core_concepts staging.sec+` (about 11 min for the full project on 16 GB) |
 | Coinbase | see step 8 | continuous |
 
 ## 7. Dashboards

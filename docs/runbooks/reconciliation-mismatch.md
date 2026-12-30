@@ -56,7 +56,7 @@ docker compose --env-file .env -f infra/docker-compose.yml --profile core exec t
 python -m ledgerflow.ingest fdic --force
 python -m ledgerflow.ingest treasury --force
 python -m ledgerflow.ingest ecb --force
-python -m ledgerflow.ingest sec --datasets companyfacts,submissions --force
+python -m ledgerflow.ingest sec --force
 ```
 
 - **Silver + quarantine != accountable (`bronze` or `staging.stg_sec__facts_curated`):** Rebuild the domain's dbt

@@ -309,6 +309,7 @@ SEC_DOMAIN = DomainSpec(
         GoldTable(SCHEMA_MARTS, "agg_company_annual"),
         GoldTable(SCHEMA_MARTS, "agg_sec_restatement_year"),
         GoldTable(SCHEMA_DS, "company_fundamentals_pit"),
+        GoldTable(SCHEMA_DS, "annual_report_signs"),
     ),
     reconcile_datasets=(
         ReconcileDatasetSpec(
@@ -316,6 +317,12 @@ SEC_DOMAIN = DomainSpec(
             bronze_table="sec_submissions",
             silver_table="sec_submissions",
             quarantine_table="sec_submissions",
+        ),
+        ReconcileDatasetSpec(
+            dataset="nonreliance",
+            bronze_table="sec_nonreliance",
+            silver_table="sec_nonreliance",
+            quarantine_table="sec_nonreliance",
         ),
         ReconcileDatasetSpec(
             dataset="companyfacts",
@@ -337,6 +344,11 @@ SEC_DOMAIN = DomainSpec(
             contract_name="sec_submissions",
             basis=SLA_BASIS_LAST_LOAD,
             manifest_dataset="submissions",
+        ),
+        SlaDatasetSpec(
+            contract_name="sec_nonreliance",
+            basis=SLA_BASIS_LAST_LOAD,
+            manifest_dataset="nonreliance",
         ),
     ),
 )

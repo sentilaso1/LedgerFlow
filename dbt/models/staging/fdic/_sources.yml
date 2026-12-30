@@ -33,5 +33,7 @@ sources:
         description: SEC XBRL company facts, one row per reported fact (every field a string), partitioned by cik_bucket (last two CIK digits).
       - name: sec_submissions
         description: SEC company reference data, one row per registrant.
+      - name: sec_nonreliance
+        description: SEC 8-K notices that earlier financial statements can no longer be relied on, one row per company and filing.
       - name: ingest_manifest
         description: One row per ingested (run, dataset, partition) with source and landed row counts.

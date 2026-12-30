@@ -14,7 +14,8 @@ from ledgerflow.ingest.http import SizeMismatchError, parse_json_lexical, stream
 
 COMPANYFACTS_DATASET = "companyfacts"
 SUBMISSIONS_DATASET = "submissions"
-ALL_DATASETS = [COMPANYFACTS_DATASET, SUBMISSIONS_DATASET]
+NONRELIANCE_DATASET = "nonreliance"  # read from the submissions archive, after it
+ALL_DATASETS = [COMPANYFACTS_DATASET, SUBMISSIONS_DATASET, NONRELIANCE_DATASET]
 ALL_BUCKETS = [f"{i:02d}" for i in range(100)]
 
 COMPANYFACTS_URL = "https://www.sec.gov/Archives/edgar/daily-index/xbrl/companyfacts.zip"
@@ -26,6 +27,7 @@ DATASET_URLS: dict[str, str] = {
 
 COMPANYFACTS_TABLE = "bronze.sec_companyfacts"
 SUBMISSIONS_TABLE = "bronze.sec_submissions"
+NONRELIANCE_TABLE = "bronze.sec_nonreliance"
 
 COMPANYFACTS_COLUMNS: tuple[str, ...] = (
     "cik",
@@ -56,6 +58,9 @@ SUBMISSIONS_COLUMNS: tuple[str, ...] = (
     "category",
     "former_names",
 )
+
+NONRELIANCE_COLUMNS: tuple[str, ...] = ("cik", "accn", "form", "filed", "items")
+NONRELIANCE_ITEM = "4.02"  # 8-K: previously issued financial statements should no longer be relied upon
 
 PROGRESS_EVERY_BYTES = 100_000_000
 
@@ -479,4 +484,52 @@ def parse_submissions_zip(zip_path: Path) -> SubmissionsData:
             out.companies += 1
     if out.companies == 0:
         raise SourceError("sec submissions: archive contains 0 company members")
+    return out
+
+
+def newest_local_archive(landing_dir: Path = DEFAULT_SEC_LANDING_DIR) -> Path:
+    """Return the newest `submissions.zip` on disk; the `submissions` dataset downloads it."""
+    folder = landing_dir / SUBMISSIONS_DATASET
+    archives = sorted(p for p in folder.glob(f"*/{SUBMISSIONS_DATASET}.zip") if re.fullmatch(r"\d{8}", p.parent.name))
+    if not archives:
+        raise SourceError(f"no submissions archive in {folder}; run `ingest sec --datasets submissions` first")
+    return archives[-1]
+
+
+@dataclass
+class NonrelianceData:
+    members: int = 0
+    notices: int = 0
+    columns: dict[str, list[str | None]] = field(default_factory=lambda: {col: [] for col in NONRELIANCE_COLUMNS})
+    pages: list[int] = field(default_factory=list)
+    rows_in_page: list[int] = field(default_factory=list)
+
+
+def parse_nonreliance_zip(zip_path: Path) -> NonrelianceData:
+    """Collect every 8-K and 8-K/A with item 4.02 from the filing lists of `submissions.zip`, older pages included."""
+    out = NonrelianceData()
+    with zipfile.ZipFile(zip_path) as zf:
+        for page_idx, info in enumerate(zf.infolist()):
+            found = re.match(r"^CIK(\d{10})(?:-submissions-\d+)?\.json$", info.filename.rsplit("/", 1)[-1])
+            if found is None:
+                continue
+            out.members += 1
+            raw = zf.read(info)
+            if NONRELIANCE_ITEM.encode() not in raw:
+                continue
+            payload = parse_json_lexical(raw)
+            filings = payload["filings"]["recent"] if "filings" in payload else payload
+            rows = zip(filings["accessionNumber"], filings["form"], filings["filingDate"], filings["items"], strict=True)
+            row_in_page = 0
+            for accn, form, filed, items in rows:
+                if form not in ("8-K", "8-K/A") or NONRELIANCE_ITEM not in (items or "").split(","):
+                    continue
+                for col, value in zip(NONRELIANCE_COLUMNS, (found.group(1), accn, form, filed, items), strict=True):
+                    out.columns[col].append(value)
+                out.pages.append(page_idx)
+                out.rows_in_page.append(row_in_page)
+                row_in_page += 1
+                out.notices += 1
+    if out.members == 0:
+        raise SourceError("sec nonreliance: archive contains 0 company members")
     return out
