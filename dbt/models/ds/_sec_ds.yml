@@ -94,6 +94,14 @@ models:
         data_tests: [not_null]
       - name: net_income
         description: "Net income as first filed, USD."
+      - name: report_url
+        description: "The 10-K filing on sec.gov."
+      - name: last_notice_before_on
+        description: "Latest item 4.02 notice up to the filing day, however old."
+      - name: last_notice_before_url
+        description: "That notice on sec.gov."
+      - name: withdrawal_url
+        description: "The notice of withdrawn_on on sec.gov. Not a feature."
       - name: notices_5y_before
         description: "Days with an item 4.02 notice in the five years up to the filing day."
         data_tests: [not_null]

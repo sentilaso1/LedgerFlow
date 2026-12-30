@@ -7,6 +7,11 @@ select 'inconsistent', cik, fiscal_year_end
 from {{ ref('annual_report_signs') }}
 where days_to_filing not between 0 and 200
     or withdrawn_on <= filed_date
+    or last_notice_before_on > filed_date
+    or (last_notice_before_on is null) <> (last_notice_before_url is null)
+    or (withdrawn_on is null) <> (withdrawal_url is null)
+    or (has_earlier_notice and last_notice_before_on is null)
+    or report_url is null
     or withdrawn_on > date_add('day', 730, filed_date)
     or (withdrawn_within_2y = false and not is_outcome_window_closed)
     or (withdrawn_within_2y is distinct from true and withdrawn_on is not null)

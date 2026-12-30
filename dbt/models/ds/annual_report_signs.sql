@@ -6,7 +6,7 @@
    company filed a later 10-K in them; otherwise NULL. Never use the outcome as a feature.
    Evidence and limits: docs/experiments/2026-12-30-nonreliance-notices.md #}
 with first_filed as (
-    select cik, period_start, period_end, known_from as filed, value as net_income,
+    select cik, period_start, period_end, known_from as filed, value as net_income, first_accn,
         row_number() over (partition by cik, period_end order by known_from, period_start) as rn
     from {{ ref('fct_financial_fact') }}
     where concept = 'NetIncomeLoss' and unit = 'USD' and duration_days between 350 and 380
@@ -15,11 +15,11 @@ with first_filed as (
 ),
 
 reports as (
-    select cik, period_end, filed, net_income from first_filed where rn = 1
+    select cik, period_end, filed, net_income, first_accn from first_filed where rn = 1
 ),
 
 notices as (
-    select distinct cik, filed from {{ ref('sec_nonreliance') }}
+    select cik, filed, min(accn) as accn from {{ ref('sec_nonreliance') }} group by 1, 2
 ),
 
 data_date as (
@@ -30,7 +30,8 @@ counted as (
     select
         r.cik, r.period_end,
         count_if(n.filed <= r.filed and n.filed > date_add('year', -5, r.filed)) as notices_5y_before,
-        min(case when n.filed > r.filed and n.filed <= date_add('day', 730, r.filed) then n.filed end) as withdrawn_on
+        min(case when n.filed > r.filed and n.filed <= date_add('day', 730, r.filed) then n.filed end) as withdrawn_on,
+        max(case when n.filed <= r.filed then n.filed end) as last_notice_before_on
     from reports as r
     left join notices as n on n.cik = r.cik
     group by 1, 2
@@ -53,12 +54,16 @@ select
     r.filed as filed_date,
     date_diff('day', r.period_end, r.filed) as days_to_filing,
     r.net_income,
+    'https://www.sec.gov/Archives/edgar/data/' || cast(cast(r.cik as bigint) as varchar) || '/' || replace(r.first_accn, '-', '') || '/' as report_url,
     n.notices_5y_before,
     n.notices_5y_before > 0 as has_earlier_notice,
+    n.last_notice_before_on,
+    'https://www.sec.gov/Archives/edgar/data/' || cast(cast(r.cik as bigint) as varchar) || '/' || replace(b.accn, '-', '') || '/' as last_notice_before_url,
     date_diff('day', r.period_end, r.filed) > 105 as is_late,
     case when n.notices_5y_before > 0 then 1 else 0 end
         + case when date_diff('day', r.period_end, r.filed) > 105 then 1 else 0 end as sign_count,
     n.withdrawn_on,
+    'https://www.sec.gov/Archives/edgar/data/' || cast(cast(r.cik as bigint) as varchar) || '/' || replace(w.accn, '-', '') || '/' as withdrawal_url,
     case
         when n.withdrawn_on is not null then true
         when date_add('day', 730, r.filed) <= data_date.d and a.cik is not null then false
@@ -66,6 +71,8 @@ select
     date_add('day', 730, r.filed) <= data_date.d as is_outcome_window_closed
 from reports as r
 join counted as n on n.cik = r.cik and n.period_end = r.period_end
+left join notices as b on b.cik = r.cik and b.filed = n.last_notice_before_on
+left join notices as w on w.cik = r.cik and w.filed = n.withdrawn_on
 left join filed_again as a on a.cik = r.cik and a.period_end = r.period_end
 left join {{ ref('dim_company') }} as c on c.cik = r.cik
 cross join data_date
