@@ -108,7 +108,8 @@ def prepare(d: dict[str, pd.DataFrame]) -> pd.DataFrame:
     filings = d["annual_filings"].merge(r[["cik", "period_end", "filed"]], on="cik")
     filings = filings[(filings.known_from > filings.filed) & (filings.known_from <= filings.filed + window)]
     r = r.merge(filings[["cik", "period_end"]].drop_duplicates().assign(filed_again=True), on=["cik", "period_end"], how="left")
-    r["known"] = r.y | r.filed_again.eq(True)
+    r["filed_again"] = r.filed_again.eq(True)
+    r["known"] = r.y | r.filed_again
 
     # earlier changes to annual profit that were public on the filing day
     versions = d["changes"].sort_values([*key, "version_no"])
@@ -144,7 +145,7 @@ def prepare(d: dict[str, pd.DataFrame]) -> pd.DataFrame:
     x["industry"] = r.sic_division.astype("category").cat.codes.astype(float).where(r.sic_division.notna())
     r["year"] = r.filed.dt.year
     r["assets_sort"] = r.total_assets.fillna(np.inf)
-    out = pd.concat([r[["cik", "period_end", "filed", "year", "y", "known", "assets_sort"]], x.replace([np.inf, -np.inf], np.nan)], axis=1)
+    out = pd.concat([r[["cik", "period_end", "filed", "year", "y", "known", "filed_again", "assets_sort"]], x.replace([np.inf, -np.inf], np.nan)], axis=1)
     out.attrs["features"] = list(x.columns)
     return out.sort_values(["filed", "cik", "period_end"]).reset_index(drop=True)
 
@@ -166,6 +167,31 @@ def score(s: pd.DataFrame, features: list[str]) -> np.ndarray:
     return out
 
 
+def report(s: pd.DataFrame, methods: dict[str, list[str]], word: str) -> None:
+    """Prints the lists of every method against the outcome `y`, and the three marks shared by both tests."""
+    hits, listed = {}, {}
+    for name, columns in methods.items():
+        order = s.sort_values(["year", *columns, "cik"], ascending=[True, *([False] * len(columns)), True], na_position="last")
+        top = order.groupby("year").head(BUDGET)
+        hits[name] = top[top.known].groupby("year").y.sum().reindex(YEARS, fill_value=0)
+        listed[name] = (int(top.known.sum()), len(top))
+    known = s[s.known]
+    print(f"{len(s):,} reports, outcome unknown {1 - len(known) / len(s):.1%}, {word} later {known.y.sum():,} ({known.y.mean():.2%})")
+    print(pd.DataFrame({**hits, word: known.groupby("year").y.sum(), "reports": known.groupby("year").size()}).to_string())
+    for name in methods:
+        print(f"  {name:<16} {hits[name].sum():>4} {word} of {listed[name][0]:,} listings with a known outcome = "
+              f"{hits[name].sum() / listed[name][0]:.1%} (all listings {listed[name][1]:,})")
+    simple = [m for m in methods if m != "model"]
+    best = max(simple, key=lambda m: hits[m].sum())
+    marks = {
+        f"1. at least 25% more than the best single figure ({best})": hits["model"].sum() >= 1.25 * hits[best].sum(),
+        f"2. at least 15% of listings {word} later": hits["model"].sum() / listed["model"][0] >= 0.15,
+        "3. more than the best single figure in at least 7 of 9 years": int((hits["model"] > hits[best]).sum()) >= 7,
+    }
+    for text, ok in marks.items():
+        print(f"{'pass' if ok else 'FAIL'}  {text}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cache", type=Path)
@@ -174,28 +200,7 @@ def main() -> None:
     s["small"], s["late"], s["changes"] = -s.assets_sort, s.days_to_filing.astype(float), s.earlier_changes
     s = s[s.year.isin(YEARS)]
     methods = {"model": ["model"], "smallest assets": ["small"], "latest filing": ["late"], "earlier changes": ["changes", "small"]}
-    hits, listed = {}, {}
-    for name, columns in methods.items():
-        order = s.sort_values(["year", *columns, "cik"], ascending=[True, *([False] * len(columns)), True], na_position="last")
-        top = order.groupby("year").head(BUDGET)
-        hits[name] = top[top.known].groupby("year").y.sum().reindex(YEARS, fill_value=0)
-        listed[name] = (int(top.known.sum()), len(top))
-    known = s[s.known]
-    print(f"{len(s):,} reports, outcome unknown {1 - len(known) / len(s):.1%}, changed later {known.y.sum():,} ({known.y.mean():.2%})")
-    print(pd.DataFrame({**hits, "changed": known.groupby("year").y.sum(), "reports": known.groupby("year").size()}).to_string())
-    for name in methods:
-        print(f"  {name:<16} {hits[name].sum():>4} changed of {listed[name][0]:,} listings with a known outcome = "
-              f"{hits[name].sum() / listed[name][0]:.1%} (all listings {listed[name][1]:,})")
-    simple = [m for m in methods if m != "model"]
-    best = max(simple, key=lambda m: hits[m].sum())
-    marks = {
-        f"1. at least 25% more than the best single figure ({best})": hits["model"].sum() >= 1.25 * hits[best].sum(),
-        "2. at least 15% of listings changed later": hits["model"].sum() / listed["model"][0] >= 0.15,
-        "3. more than the best single figure in at least 7 of 9 years": int((hits["model"] > hits[best]).sum()) >= 7,
-    }
-    for text, ok in marks.items():
-        print(f"{'pass' if ok else 'FAIL'}  {text}")
-
+    report(s, methods, "changed")
 
 if __name__ == "__main__":
     main()

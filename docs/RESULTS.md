@@ -359,3 +359,9 @@ jump. [No alert was built](experiments/2026-12-30-rank-jumps.md).
 
 Of 200 annual reports listed per year from 2016 to 2024, 14.7% had their net income changed by at least 5% within two years, against 8.1% for the best single
 figure and 3.75% for all reports. The mark was 15%, so [nothing was built yet](experiments/2026-12-30-company-restatements.md).
+
+## Annual reports the company itself withdraws (measured 2026-12-30)
+
+4.04% of annual reports from 2016 to 2024 were followed within two years by a notice that earlier figures can no longer be relied on. Among the 200 a year from the
+companies with most earlier notices it was 11.2%, among the 200 latest filings 12.7%, and on a model's lists 13.9%. The model adds too
+little, so [the two simple signs are the result](experiments/2026-12-30-nonreliance-notices.md): 19.4% with both signs, 3.2% with neither.

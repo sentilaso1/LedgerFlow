@@ -31,3 +31,45 @@ All must hold. Otherwise nothing is built.
 1. The model's lists contain at least 25% more withdrawn reports than those of the best single figure, 2016 to 2024 together.
 2. At least 15% of its listings were followed by a notice.
 3. It finds more than the best single figure in at least 7 of the 9 years.
+
+---
+
+# Result (computed 2026-12-30, after the text above was pushed in commit `84aa03b`)
+
+**No model: two of three marks failed. Two simple signs do almost as well.**
+
+| Mark | Needed | Measured | |
+| --- | --- | --- | --- |
+| 1. More withdrawn reports than the best single figure (earlier notices) | at least 25% more | 207 against 173, 20% more | **fail** |
+| 2. Listings followed by a notice | at least 15% | 13.9% | **fail** |
+| 3. Years with more than the best single figure | at least 7 of 9 | 7 of 9 | pass |
+
+| Method, 200 reports a year, 2016 to 2024 | Withdrawn later | Share of listings with a known outcome |
+| --- | ---: | ---: |
+| Model | 207 | 13.9% |
+| Earlier notices | 173 | 11.2% |
+| Latest filing | 169 | 12.7% |
+| Smallest assets | 107 | 7.3% |
+| Earlier changes to profit | 95 | 5.9% |
+| Any report | 1,747 of 43,197 | 4.04% |
+
+## What a reader can take from it
+
+The two signs, counted directly. This table was made after the test, to describe it, and passed no mark of its own. 105 days is the longest regular
+time for a 10-K: 90 days for the smallest companies and 15 more after a notice of late filing.
+
+| Report from 2016 to 2024 | Reports | Withdrawn within two years |
+| --- | ---: | ---: |
+| Neither sign | 37,665 | 3.2% |
+| A notice in the five years before | 3,627 | 9.8% |
+| Filed more than 105 days after the year end | 2,363 | 12.1% |
+| Both | 458 | 19.4% |
+
+- Both signs can be looked up on the SEC site in a minute, without a model. The profit, cash flow and balance sheet figures add little on top.
+- Most withdrawn reports, 1,197 of 1,747, had neither sign. Without a sign a report is not cleared.
+- Even with both signs, 4 of 5 were not withdrawn. The signs say "read the notes", not "the numbers are wrong".
+- In 2020 the SEC gave companies more time because of the pandemic, so "late" means less in that year.
+
+8.4% of the reports have an unknown outcome.
+
+Rerun: `python scripts/experiments/nonreliance_notices.py notices.csv`, then `python scripts/experiments/nonreliance.py notices.csv`. The last lines print the table of signs.
