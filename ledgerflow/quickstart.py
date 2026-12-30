@@ -36,7 +36,7 @@ def find_dbt() -> Path:
 
 def child_env() -> dict[str, str]:
     """This environment plus `.env`, so dbt reads the same settings as the Python steps."""
-    return {**load_env_file(ROOT / ".env"), **os.environ, "DBT_SEND_ANONYMOUS_USAGE_STATS": "false"}
+    return {**load_env_file(ROOT / ".env"), **os.environ, "DBT_SEND_ANONYMOUS_USAGE_STATS": "false", "PYTHONUNBUFFERED": "1"}
 
 
 class Steps:

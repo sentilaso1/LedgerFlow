@@ -365,9 +365,21 @@ services:
     mem_limit: 2g
 
   # One-shot: ensure the `airflow` database exists, write the SimpleAuthManager password file, migrate DB.
+  # One-shot: on Linux, Docker creates missing mounted folders as root and Airflow (uid 50000) cannot write to them.
+  airflow-mounts:
+    <<: *airflow-common
+    user: "0:0"
+    environment: {}
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["chmod -R a+rwX /opt/ledgerflow/reports /opt/ledgerflow/data/landing"]
+    restart: "no"
+    mem_limit: 128m
+
   airflow-init:
     <<: *airflow-common
     depends_on:
+      airflow-mounts:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
     environment:

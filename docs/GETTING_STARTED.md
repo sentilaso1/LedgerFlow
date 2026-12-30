@@ -141,14 +141,19 @@ Run these one or two at a time. Each needs `core`.
 
 | What | Start | Open |
 | --- | --- | --- |
-| Pipelines in Airflow (runs ingest, dbt, reconcile, publish) | `... --profile core --profile orchestrate up -d --wait` | http://localhost:8090 (user `AIRFLOW_ADMIN_USER`, password `AIRFLOW_ADMIN_PASSWORD`). DAGs start paused. |
+| Pipelines in Airflow (runs ingest, dbt, reconcile, publish) | `... --profile core --profile orchestrate up -d --wait` | http://localhost:8090 (user `AIRFLOW_ADMIN_USER`, password `AIRFLOW_ADMIN_PASSWORD`). See below. |
 | Coinbase streaming | `... --profile core --profile stream up -d --build` then `cd dbt` and `dbt build --profiles-dir . --select tag:stream` | none. Stop `spark-stream` before a full `dbt build` on an 8 GB VM |
 | ClickHouse serving copy | `... --profile core --profile serve up -d --wait`, then `pip install -e ".[ops]"` and `python -m ledgerflow.serving rebuild` | http://localhost:8123 |
 | Bank watchlist again, without loading data | `python -m ledgerflow.watch run` (needs a published FDIC run: step 5 or Airflow) | `reports/watch/*.html` |
 | Monitoring | `... --profile core --profile observe up -d --wait` | Grafana http://localhost:3000, Prometheus http://localhost:9090 |
 
 `...` stands for `docker compose --env-file .env -f infra/docker-compose.yml`.
-The ClickHouse rebuild reads the publications recorded by Airflow runs, so run at least one pipeline first.
+The ClickHouse rebuild reads the recorded publications, so run step 5 or at least one pipeline first.
+
+In Airflow every DAG starts paused. Switch on `ledgerflow_fdic` first: it starts its first run at once and then runs weekly.
+`ledgerflow_macro` is next. The table that joins banks with macro data waits until both have run. `ledgerflow_watch` has no
+schedule: trigger it by hand after a bank run. `ledgerflow_sec` needs `SEC_CONTACT_EMAIL` and is the longest.
+
 Do not run `orchestrate` together with `stream` on a small Docker VM.
 
 Data science notebook (needs the FDIC models):
