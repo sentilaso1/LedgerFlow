@@ -12,6 +12,7 @@ Docker experience and read only the README and the guide. The agent is a stand-i
 | Superset stopped when the SEC tables were missing | SEC data was always there | The bank dashboard comes up alone; the company dashboard is added later |
 | Airflow could not write its reports on Linux, so the run was marked failed after a correct publish | Docker Desktop on Windows ignores the folder owner | A one-time container opens the mounted folders to Airflow |
 | All `core`, dashboard and Airflow ports accepted connections from the network, with the example passwords | Found because the agent asked whether step 4 opened ports at work | Every port is bound to 127.0.0.1 |
+| Closing the ports made loading on Windows slow: 144 s instead of 7 s | Found by timing the pipeline again after the change. `localhost` tries IPv6 first, and each connection lost about 2 s | Every default uses `127.0.0.1`; loading is back to 7 s |
 
 The guide also had a placeholder instead of the repository address, and loading showed no progress when its output was not a terminal.
 

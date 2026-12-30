@@ -343,3 +343,8 @@ What broke and what a newcomer still misread: [user-trials/2026-12-30-fresh-inst
 
 Rules and results: [scoring](experiments/2026-12-30-scoring-the-sealed-list.md), [scenarios](experiments/2026-12-30-rate-and-run-scenarios.md),
 [three readers](user-trials/2026-12-30-three-readers.md).
+
+## Early weakening of sound banks (measured 2026-12-30)
+
+A second model that looks for sound banks about to lose capital caught 94 of 372 since 2014, against 59 for the best single ratio and 72 for
+the failure score. Only 7.0% of its listings came true and 10% was the mark, so [it was not added](experiments/2026-12-30-early-weakening.md).

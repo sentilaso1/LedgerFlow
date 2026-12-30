@@ -3,8 +3,6 @@ name: fresh-install
 # Runs the marked commands of docs/GETTING_STARTED.md word for word on a machine that has never seen this project,
 # from cloning to the bank watchlist. Real data, no secrets. Monthly, because sources and images change.
 on:
-  push:
-    branches: [fresh-install]
   schedule:
     - cron: "17 5 3 * *"
   workflow_dispatch:

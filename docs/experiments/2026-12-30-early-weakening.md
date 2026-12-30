@@ -41,3 +41,39 @@ All must hold. Otherwise the model is not added.
 2. In 2007 to 2013 it catches no fewer than the best single ratio.
 3. In 2014 to 2025 at least one in ten listings was followed by weakening within a year.
 4. In 2014 to 2025 it catches at least 10% more than the existing failure score. If not, that score already does the job and no second model is needed.
+
+---
+
+# Result (computed 2026-12-30, after the text above was pushed in commit `03c9032`)
+
+**Not added: mark 3 failed.** The model beats every simple method, but 93 of 100 listings in calm years are false alarms.
+
+| Mark | Needed | Measured | |
+| --- | --- | --- | --- |
+| 1. More than the best single ratio, 2014 to 2025 | at least 20% more | 94 against 59 banks, 59% more | pass |
+| 2. No fewer than the best single ratio, 2007 to 2013 | at least 255 | 317 | pass |
+| 3. Listings followed by weakening, 2014 to 2025 | at least 10% | 7.0% | **fail** |
+| 4. More than the failure score, 2014 to 2025 | at least 10% more | 94 against 72, 31% more | pass |
+
+Banks caught with 50 listings per quarter, and the share of listings followed by weakening within a year:
+
+| Method | 2001 to 2006 (508 weakened) | 2007 to 2013 (1,941) | 2014 to 2025 (372) |
+| --- | ---: | ---: | ---: |
+| New model | 95, 12.3% | 317, 32.3% | 94, 7.0% |
+| Existing failure score | 61, 6.6% | 271, 27.8% | 72, 5.6% |
+| Most bad assets | 48, 6.3% | 255, 28.2% | 59, 4.7% |
+| Least income | 39, 3.4% | 109, 8.8% | 54, 2.8% |
+| Least capital | 10, 1.0% | 46, 3.8% | 20, 1.2% |
+
+## What it means
+
+- There is a signal. In 2014 to 2025 a sound bank weakened after 0.41% of reports, so a listing is about 17 times as likely as an average one.
+- It is not enough to act on. The list misses three of four banks that weaken, and names 856 different banks to catch 94.
+- Weakening here mostly means a loss: 357 of the 372 banks lost at least 10% of equity, 22 fell below 5% capital and 14 failed. One bank
+  can be in more than one group.
+- The existing failure score already finds much of it among sound banks, without being trained for it.
+- 3.5% of the reports in 2014 to 2025 have an unknown outcome and are left out.
+
+The outcomes of 6,000 random reports were recalculated one by one with separate code: no differences.
+
+Rerun: `python scripts/experiments/early_weakening.py`.
