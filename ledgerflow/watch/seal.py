@@ -8,14 +8,34 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
 FORECASTS_FILE = "forecasts.json"
+SEALED_DIR = "sealed"
 
 
 def file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def keep_sealed_copies(lists_dir: Path, public_dir: Path) -> list[Path]:
+    """Copy every private file that matches its fingerprint to `sealed/`, which later runs never write to.
+
+    The working files are replaced by each run and change when the FDIC corrects a report. Without a copy a sealed quarter could no
+    longer be scored. An existing copy is never touched.
+    """
+    kept = []
+    for entry in read_forecasts(public_dir):
+        for prefix, key in (("watchlist", "watchlist_sha256"), ("all_banks", "all_banks_sha256")):
+            name = f"{prefix}_{entry['as_of_date']}.csv"
+            source, copy = lists_dir / name, lists_dir / SEALED_DIR / name
+            if key in entry and not copy.exists() and source.exists() and file_sha256(source) == entry[key]:
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, copy)
+                kept.append(copy)
+    return kept
 
 
 def read_forecasts(public_dir: Path) -> list[dict[str, Any]]:

@@ -125,6 +125,7 @@ def _run_pipeline(
     )
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    seal.keep_sealed_copies(out_dir, public_dir)  # before this run replaces the working files
     as_of_tag = latest_as_of.isoformat()
     private_html_path = out_dir / f"watchlist_{as_of_tag}.html"
     private_csv_path = out_dir / f"watchlist_{as_of_tag}.csv"
@@ -164,6 +165,8 @@ def _run_pipeline(
         all_banks_path = out_dir / f"all_banks_{as_of_tag}.csv"
         if seal.seal_all_banks(all_banks_path, private_csv_path, public_dir, as_of_tag, entry["sealed_at"]):
             print(f"[watch] sealed the table of all scored banks for {as_of_tag}")
+        for copy in seal.keep_sealed_copies(out_dir, public_dir):
+            print(f"[watch] kept {copy}")
     return 0
 
 

@@ -155,12 +155,15 @@ def score_quarter(banks: pd.DataFrame, failures: pd.DataFrame, as_of: date, know
 def summarize(quarters: list[QuarterResult]) -> dict[str, Any]:
     """All sealed quarters together, each failed bank once. Only final quarters support a conclusion."""
 
-    def pooled(rows: list[QuarterResult]) -> dict[str, int]:
-        banks: dict[int, list[FailedBank]] = {}
-        for q in rows:
-            for f in q.failed:
-                banks.setdefault(f.cert, []).append(f)
-        hits = list(banks.values())
+    banks: dict[int, list[tuple[QuarterResult, FailedBank]]] = {}
+    for q in quarters:
+        for f in q.failed:
+            banks.setdefault(f.cert, []).append((q, f))
+
+    def pooled(final_only: bool) -> dict[str, int]:
+        # A bank waits until every list that could have caught it is final. Otherwise it could count as missed first and as
+        # caught later.
+        hits = [[f for _, f in h] for h in banks.values() if not final_only or all(q.status == "final" for q, _ in h)]
         return {
             "failed_banks": len(hits),
             "caught": sum(any(f.result == "review" for f in h) for h in hits),
@@ -169,7 +172,7 @@ def summarize(quarters: list[QuarterResult]) -> dict[str, Any]:
             "most_bad_assets_25": sum(any(f.in_most_bad_assets_25 for f in h) for h in hits),
         }
 
-    final = pooled([q for q in quarters if q.status == "final"])
+    final = pooled(final_only=True)
     if final["failed_banks"] < MIN_FAILURES_FOR_CONCLUSION:
         conclusion = (
             f"No conclusion yet: {final['failed_banks']} failed banks in final quarters, "
@@ -179,7 +182,7 @@ def summarize(quarters: list[QuarterResult]) -> dict[str, Any]:
         conclusion = "The model caught more failed banks than both simple ratios with the same number of reviews."
     else:
         conclusion = "A simple ratio did as well as the model or better. Use the simple ratio."
-    return {"all_quarters": pooled(quarters), "final_quarters": final, "conclusion": conclusion}
+    return {"all_quarters": pooled(final_only=False), "final_quarters": final, "conclusion": conclusion}
 
 
 def score_sealed(
@@ -192,8 +195,10 @@ def score_sealed(
     problems: list[str] = []
     for entry in seal.read_forecasts(public_dir):
         day = entry["as_of_date"]
-        watchlist = lists_dir / f"watchlist_{day}.csv"
-        all_banks = lists_dir / f"all_banks_{day}.csv"
+        watchlist, all_banks = (
+            next((p for p in (lists_dir / seal.SEALED_DIR / name, lists_dir / name) if p.exists()), lists_dir / name)
+            for name in (f"watchlist_{day}.csv", f"all_banks_{day}.csv")
+        )
         missing = [p.name for p in (watchlist, all_banks) if not p.exists()]
         if missing:
             problems.append(f"{day}: not scored, missing {', '.join(missing)}")
@@ -240,11 +245,11 @@ def _check_html(public_dir: Path | None) -> str:
         return ""
     return (
         "<section><h2>Check it yourself</h2><p>The lists name banks that are still open, so they stay private and there is no date "
-        "for publishing them. You do not have to trust that: the lists are made from public data by public code. "
-        '<a href="https://github.com/sentilaso1/LedgerFlow#run-it">One command</a> rebuilds them, and the SHA-256 of your '
-        "file should equal the one below. On 2026-12-30 an "
+        "for publishing them. You do not have to trust that: the lists are made from public data by public code. For the newest list, "
+        '<a href="https://github.com/sentilaso1/LedgerFlow#run-it">one command</a> rebuilds it, and the SHA-256 of your '
+        "file should equal the one below, unless the FDIC has corrected a report since. On 2026-12-30 an "
         '<a href="https://github.com/sentilaso1/LedgerFlow/actions/workflows/fresh-install.yml">empty machine at GitHub</a> '
-        "did that and got the same fingerprint for the review list. After the FDIC corrects old reports, a new run can differ.</p>"
+        "did that and got the same fingerprint for the banks to review and watch.</p>"
         '<div class="wrap"><table><thead><tr><th>List of</th><th>File</th><th>SHA-256</th></tr></thead>'
         f"<tbody>{rows}</tbody></table></div><p>A fingerprint shows that a list did not change. It does not show that the list is "
         "good, or that the method was chosen without knowing past failures.</p></section>"

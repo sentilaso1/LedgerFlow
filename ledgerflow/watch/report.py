@@ -338,6 +338,7 @@ def _lookup_html(result: WatchResult) -> str:
         '<p><label for="bank-query">Name or FDIC certificate number</label><br>'
         '<input id="bank-query" type="search" autocomplete="off" placeholder="for example 11519"></p>'
         '<div id="bank-answer" aria-live="polite"></div>'
+        '<div id="who-first"></div>'
         "<noscript><p>The search needs JavaScript. The file all_banks has the same banks.</p></noscript>"
         f'<script type="application/json" id="bank-data">{data}</script>'
         f"<script>{_LOOKUP_JS}</script>"
@@ -387,18 +388,53 @@ _LOOKUP_JS = r"""
     };
   }
   window.ledgerflowScenario = scenario;
+  function slider(box, id, text, max, step, value) {
+    var p = el('p'), label = el('label'), shown = el('strong'), input = el('input');
+    label.htmlFor = id; label.appendChild(document.createTextNode(text + ' ')); label.appendChild(shown);
+    input.type = 'range'; input.id = id; input.min = 0; input.max = max; input.step = step; input.value = value;
+    p.appendChild(label); p.appendChild(el('br')); p.appendChild(input); box.appendChild(p);
+    return { input: input, shown: shown };
+  }
+  function whoFirst(box) {
+    if (!data.scenario) return;
+    box.appendChild(el('h3', 'Which banks run short first?'));
+    var rate = slider(box, 'all-rate-rise', 'Interest rates rise by', 4, 0.5, 0);
+    var share = slider(box, 'all-deposits-leave', 'Uninsured deposits that leave:', 100, 5, data.scenario.outflow);
+    var out = el('div'), byCert = {}; out.id = 'who-first-result'; box.appendChild(out);
+    data.banks.forEach(function (b) { byCert[b[0]] = b; });
+    function update() {
+      var pts = Number(rate.input.value), pc = Number(share.input.value), rows = [], total = 0;
+      rate.shown.textContent = pts + (pts === 1 ? ' point' : ' points'); share.shown.textContent = pc + '%'; out.textContent = '';
+      Object.keys(data.scenario.banks).forEach(function (c) {
+        if (!byCert[c]) return;
+        var s = scenario(data.scenario.banks[c], pts, pc); total += 1;
+        if (s.breaking < pc / 100) rows.push([byCert[c], s]);
+      });
+      rows.sort(function (x, y) { return x[1].breaking - y[1].breaking || x[0][0] - y[0][0]; });
+      out.appendChild(el('p', rows.length.toLocaleString('en-US') + ' of ' + total.toLocaleString('en-US') + ' banks would have to borrow or run short of equity. ' +
+        (rows.length ? 'The first ' + Math.min(25, rows.length) + ', by the share of uninsured deposits that can leave before that:' : '')));
+      if (!rows.length) return;
+      var wrap = el('div', undefined, 'table-wrap'), table = el('table'), head = el('tr');
+      ['Bank', 'Breaking point', 'What stops it', 'Must borrow', 'Uninsured share of deposits', 'Model rank'].forEach(function (h) { head.appendChild(el('th', h)); });
+      table.appendChild(head);
+      rows.slice(0, 25).forEach(function (r) {
+        var b = r[0], s = r[1], tr = el('tr');
+        [b[1] + ', ' + b[2], Math.round(100 * s.breaking) + '%', s.byEquity ? 'equity: bond losses' : 'cash and bonds used up',
+          s.borrow > 0 ? dollars(s.borrow) : 'nothing', pct(b[12], 0), b[5].toLocaleString('en-US')].forEach(function (v) { tr.appendChild(el('td', v)); });
+        table.appendChild(tr);
+      });
+      wrap.appendChild(table); out.appendChild(wrap);
+      out.appendChild(el('p', 'Being high here is not a warning. How much each bank could borrow is not public, so the table cannot say which of them would cope. ' +
+        'Since 2014 banks with a breaking point below 40% did not fail more often than others.', 'muted'));
+    }
+    rate.input.addEventListener('input', update); share.input.addEventListener('input', update); update();
+  }
   function calculator(b) {
     var f = data.scenario && data.scenario.banks[String(b[0])], box = el('div');
     box.appendChild(el('h3', 'What if rates rise or depositors leave?'));
     if (!f) { box.appendChild(el('p', 'Not possible: the bank does not report every figure this needs.')); return box; }
-    function slider(id, text, max, step, value) {
-      var p = el('p'), label = el('label'), shown = el('strong'), input = el('input');
-      label.htmlFor = id; label.appendChild(document.createTextNode(text + ' ')); label.appendChild(shown);
-      input.type = 'range'; input.id = id; input.min = 0; input.max = max; input.step = step; input.value = value;
-      p.appendChild(label); p.appendChild(el('br')); p.appendChild(input); box.appendChild(p);
-      return { input: input, shown: shown };
-    }
-    var rate = slider('rate-rise', 'Interest rates rise by', 4, 0.5, 0), share = slider('deposits-leave', 'Uninsured deposits that leave:', 100, 5, data.scenario.outflow);
+    var rate = slider(box, 'rate-rise', 'Interest rates rise by', 4, 0.5, 0);
+    var share = slider(box, 'deposits-leave', 'Uninsured deposits that leave:', 100, 5, data.scenario.outflow);
     var result = el('div'); result.id = 'scenario-result'; result.setAttribute('aria-live', 'polite'); box.appendChild(result);
     function update() {
       var pts = Number(rate.input.value), pc = Number(share.input.value), s = scenario(f, pts, pc), text;
@@ -460,6 +496,7 @@ _LOOKUP_JS = r"""
       'per ownership category; accounts of one company usually count together. This page does not know your accounts.'));
     return card;
   }
+  whoFirst(document.getElementById('who-first'));
   box.addEventListener('input', function () {
     var q = box.value.trim().toUpperCase(); out.textContent = '';
     if (q.length < 2) return;

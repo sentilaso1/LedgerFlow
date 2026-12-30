@@ -136,3 +136,25 @@ def test_the_table_is_not_sealed_next_to_an_edited_watchlist(sealed) -> None:
     _, public, watchlist, table = sealed
     watchlist.write_text("cert\n2\n", encoding="utf-8")
     assert not seal.seal_all_banks(table, watchlist, public, "2026-12-29", "2026-12-30T00:00:00+00:00")
+
+
+def test_a_sealed_quarter_survives_a_later_run_that_replaces_the_working_files(sealed) -> None:
+    lists, public, watchlist, table = sealed
+    seal.seal_all_banks(table, watchlist, public, "2026-12-29", "2026-12-30T00:00:00+00:00")
+    assert len(seal.keep_sealed_copies(lists, public)) == 2
+    watchlist.write_text("cert\n77\n", encoding="utf-8")
+    table.write_text("changed", encoding="utf-8")
+    assert seal.keep_sealed_copies(lists, public) == []  # the copies stay, and changed files are never copied
+    quarters, problems = track.score_sealed(lists, public, failures((3, "2027-03-01", "FAILURE")), CLOSED)
+    assert not problems and quarters[0].caught == 1
+
+
+def test_a_failed_bank_waits_until_every_list_that_could_catch_it_is_final() -> None:
+    f = failures((60, "2027-09-01", "FAILURE"))
+    known = date(2028, 2, 1)
+    first = track.score_quarter(banks(), f, AS_OF, known)
+    later = banks().assign(rank=[60 if i == 1 else 1 if i == 60 else i for i in range(1, 201)])
+    second = track.score_quarter(later, f, date(2027, 6, 30), known)
+    assert (first.status, second.status) == ("final", "open")
+    assert track.summarize([first, second])["final_quarters"]["failed_banks"] == 0
+    assert track.summarize([first, second])["all_quarters"]["caught"] == 1
