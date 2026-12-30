@@ -178,3 +178,19 @@ def test_watchlist_latest_quarter_rank_change_and_new_on_list() -> None:
     assert by_cert.loc[20, "flagged_by"] == "run_risk"
     assert int(by_cert.loc[20, "rank_change"]) == 10  # 140 -> 130 (+10 spots)
     assert bool(by_cert.loc[20, "new_on_list"]) is True
+
+
+def test_lookup_payload_gives_every_bank_its_own_figures_and_last_quarters_chance() -> None:
+    def row(day: str, cert: int, score: float, rank: int, equity: float) -> dict:
+        return {"as_of_date": day, "cert": cert, "name": f"Bank {cert}", "stalp": "TX", "asset": 50_000.0, "score": score,
+                "score_rank": rank, "run_risk_flag": False, "equity_to_assets_pct": equity}
+
+    frame = pd.DataFrame([row("2026-06-29", 1, 0.5, 1, 9.0), row("2026-09-29", 1, 0.001, 2, 10.0), row("2026-09-29", 1, 0.3, 1, 4.0)])
+    frame.loc[2, "cert"] = 2
+    # an older quarter must never be taken for the previous one
+    frame = pd.concat([pd.DataFrame([row("2026-03-30", 2, 0.9, 1, 1.0)]), frame], ignore_index=True)
+    payload = watchlist.lookup_payload(frame)
+    banks = {b[0]: b for b in payload["banks"]}
+    assert banks[1][5:7] == [2, 0.1] and banks[1][8] == 10.0 and banks[1][-1] == 50.0
+    assert banks[2][-1] is None
+    assert payload["medians"][banks[1][4]][0] == 7.0

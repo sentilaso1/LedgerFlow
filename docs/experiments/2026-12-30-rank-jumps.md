@@ -27,3 +27,26 @@ An alert is added only if all hold.
 3. In 2014 to 2025 at most 25 alerts per quarter on average.
 
 If mark 1 or 2 fails, the rank itself already says what there is to say, and the "since last quarter" column stays as information without an alert.
+
+---
+
+# Result (computed 2026-12-30, after the text above was pushed in commit `5d39ea8`)
+
+**No alert. A jump says nothing that the rank does not already say.**
+
+| Mark | Needed | Measured | |
+| --- | --- | --- | --- |
+| 1. Failure rate of jumps against neighbours in rank, 2007 to 2013 | at least twice | 4.88% against 5.30% | **fail** |
+| 1. The same, 2014 to 2025 | at least twice | 0.18% against 0.13% (2 of 1,098 jumps, 7 of 5,490 neighbours) | **fail** |
+| 2. Failures only a jump caught, 2014 to 2025 | at least 3 | 2 | **fail** |
+| 3. Alerts per quarter, 2014 to 2025 | at most 25 | 23.4 | pass |
+
+In 2001 to 2006 jumps failed less often than their neighbours (1 of 693 against 15 of 3,465). Leaving out January to March changes nothing.
+
+## What it means
+
+- An alert would send about 23 messages a quarter, 2 of 1,098 followed by a failure. A reader would soon stop opening them.
+- The level counts, not the move. The report shows last quarter's chance next to today's and says so.
+- Two failures since 2014 are too few to separate 0.18% from 0.13%. The test can say that jumps are not clearly useful, not that they never matter.
+
+Rerun: `python scripts/experiments/rank_jumps.py`.

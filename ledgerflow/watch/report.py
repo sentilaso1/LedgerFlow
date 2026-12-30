@@ -417,7 +417,7 @@ _LOOKUP_JS = r"""
         (rows.length ? 'Below are the ' + Math.min(25, rows.length) + ' that get there with the fewest withdrawals.' : '')));
       if (!rows.length) return;
       var wrap = el('div', undefined, 'table-wrap'), table = el('table'), head = el('tr');
-      ['Bank (FDIC certificate)', 'Can lose this share of uninsured deposits', 'Then', 'Must borrow in this case', 'Uninsured share of deposits', 'Chance of failing in 12 months'].forEach(function (h) { head.appendChild(el('th', h)); });
+      ['Bank (FDIC certificate)', 'Uninsured deposits that must leave', 'Before this happens', 'Must borrow in this case', 'Uninsured share of deposits', 'Chance of failing in 12 months'].forEach(function (h) { head.appendChild(el('th', h)); });
       table.appendChild(head);
       rows.slice(0, 25).forEach(function (r) {
         var b = r[0], s = r[1], tr = el('tr');
@@ -447,12 +447,12 @@ _LOOKUP_JS = r"""
       else if (s.out <= s.cash) text = 'The bank can pay ' + dollars(s.out) + ' from its cash of ' + dollars(s.cash) + '.';
       else if (!s.sellsKept && s.borrow === 0) text = 'The bank pays out ' + dollars(s.out) + ': all its cash, and ' + dollars(s.out - s.cash) +
         ' from selling bonds it holds for sale.';
-      else text = 'The bank must pay out ' + dollars(s.out) + '. Cash and bonds held for sale give ' + dollars(s.cash + s.afs) + '.' +
+      else text = 'If ' + pc + '% leave, the bank must pay out ' + dollars(s.out) + '. Cash and bonds held for sale give ' + dollars(s.cash + s.afs) + '.' +
         (s.sellsKept ? ' It has to sell bonds it meant to keep, which puts ' + (s.hidden > 0 ? 'losses of ' + dollars(s.hidden) + ' into its books.' : 'no loss into its books.') : '') +
-        (s.borrow > 0 ? ' That is not enough: it must borrow ' + dollars(s.borrow) + ' or sell loans.' : '');
+        (s.borrow > 0 ? ' That would not be enough: it would have to borrow ' + dollars(s.borrow) + ' or sell loans.' : '');
       result.appendChild(el('p', text));
       var eq = s.sellsKept ? s.after : s.equity;
-      result.appendChild(el('p', (s.before.toFixed(1) === eq.toFixed(1) ? 'Equity stays at ' + eq.toFixed(1) + '% of assets: there are no bond losses large enough to show.' :
+      result.appendChild(el('p', (s.before.toFixed(1) === eq.toFixed(1) ? 'Equity stays at ' + eq.toFixed(1) + '% of assets.' + (!s.sellsKept && s.hidden > 0 ? ' Losses of ' + dollars(s.hidden) + ' on bonds it keeps are not in this figure.' : '') :
         'Equity goes from ' + s.before.toFixed(1) + '% to ' + eq.toFixed(1) + '% of assets.') +
         (eq <= data.scenario.equity_line ? ' That is ' + data.scenario.equity_line + '% or less: very little is left.' : '')));
       if (s.equity <= data.scenario.equity_line) {
@@ -467,6 +467,7 @@ _LOOKUP_JS = r"""
         'Your deposit of ' + dollars(deposit) + ' is more than the ' + dollars(s.usable) + ' the bank can raise from cash and bonds. Ask how fast it could pay you, and with what.' :
         'Your deposit of ' + dollars(deposit) + ' alone is ' + (100 * deposit / s.usable < 1 ? 'less than 1' : Math.round(100 * deposit / s.usable)) + '% of the ' + dollars(s.usable) +
         ' the bank can raise from cash and bonds.'));
+      if (deposit > 250) result.appendChild(el('p', 'Insurance covers $250,000 per depositor and ownership category, so usually about ' + dollars(deposit - 250) + ' of it is not insured.'));
     }
     rate.input.addEventListener('input', update); share.input.addEventListener('input', update); mine.addEventListener('input', update); update();
     box.appendChild(el('p', 'This is arithmetic, not a forecast. It leaves out credit lines, bonds already pledged and new deposits, which are not public. ' +
@@ -474,6 +475,12 @@ _LOOKUP_JS = r"""
       'Bond losses from a rise in rates can be about a third larger than shown. If your deposit is backed by pledged securities, as is common for public money, ' +
       'ask for the list and today\u2019s value. Since 2014, banks with a breaking point below 40% did not fail more often than others ' +
       '(5 of 1,033 against 54 of 6,859), so use this for a question to the bank, not as a warning.', 'muted'));
+    box.appendChild(el('h4', 'What to ask the bank'));
+    var ask = el('ul');
+    ['How much can you borrow today, from whom, and how much of that is unused?', 'Which bonds are already pledged, and what is left?',
+     'How much of your deposits comes from your ten largest customers?', 'How have deposits changed since ' + data.report_date + '?',
+     'Can you spread our money over insured accounts at other banks, or pledge securities for it?'].forEach(function (q) { ask.appendChild(el('li', q)); });
+    box.appendChild(ask);
     return box;
   }
   function show(b) {
@@ -487,7 +494,8 @@ _LOOKUP_JS = r"""
       ', where 1 is the riskiest. The chance says more than the rank. Estimated chance of failing within 12 months: ' + small(chance) + '%, about 1 in ' +
       Math.max(1, Math.round(100 / Math.max(chance, 0.0001))).toLocaleString('en-US') + '.' +
       (band && band[2] !== null ? ' Of past bank reports with an estimate between ' + band[0] + '% and ' + band[1] + '%, ' +
-        small(band[2]) + '% were followed by a failure within 12 months.' : '')));
+        small(band[2]) + '% were followed by a failure within 12 months.' : '') +
+      (b[13] === null || b[13] === undefined ? '' : ' A quarter ago the estimate was ' + small(b[13]) + '%. Sudden moves at a low level have not meant more failures.')));
     var after = b[9], unins = b[12];
     card.appendChild(el('p', flag ? 'Hidden-loss check: flagged. Little equity is left after bond losses and at least half of the deposits ' +
       'are uninsured. The chance above does not include this. ' + flagCase(b) :
@@ -504,7 +512,8 @@ _LOOKUP_JS = r"""
     wrap.appendChild(table); card.appendChild(wrap);
     card.appendChild(calculator(b));
     card.appendChild(el('p', 'A low chance does not protect a deposit. FDIC insurance covers up to $250,000 per depositor, per bank, ' +
-      'per ownership category; accounts of one company usually count together. This page does not know your accounts.'));
+      'per ownership category; accounts of one company usually count together. If a bank fails, insured money is usually back within days. For the rest ' +
+      'the depositor gets a claim that is paid as the bank\u2019s assets are sold, which can take years and may not cover everything.'));
     return card;
   }
   whoFirst(document.getElementById('who-first'));
@@ -518,10 +527,10 @@ _LOOKUP_JS = r"""
         'FDIC certificate number. Credit unions are not FDIC banks and are never in this list.'));
     } else if (hits.length === 1) { out.appendChild(show(hits[0])); }
     else {
-      out.appendChild(el('p', hits.length + ' banks match. Choose one' + (hits.length > 12 ? ' or type more of the name' : '') + ':'));
+      out.appendChild(el('p', hits.length + ' banks match. Choose one' + (hits.length > 40 ? ' or type more of the name' : '') + '. Banks can share a name, so compare the FDIC certificate number with your bank:'));
       var ul = el('ul');
-      hits.slice(0, 12).forEach(function (b) {
-        var li = el('li'), btn = el('button', b[1] + ', ' + b[2] + ' (' + b[0] + ')'); btn.type = 'button';
+      hits.slice(0, 40).forEach(function (b) {
+        var li = el('li'), btn = el('button', b[1] + ', ' + b[2] + ' (certificate ' + b[0] + ', ' + money(b[3]) + ')'); btn.type = 'button';
         btn.addEventListener('click', function () { out.textContent = ''; out.appendChild(show(b)); });
         li.appendChild(btn); ul.appendChild(li);
       });

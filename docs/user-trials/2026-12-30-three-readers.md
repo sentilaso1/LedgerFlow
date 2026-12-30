@@ -46,8 +46,23 @@ got the right answer, from the page's own words.
 | The reader worked out by hand how large the city's own deposit is for the bank | A field for the own deposit answers it. Nothing is sent or stored |
 | Nothing on pledged securities, which often back public money | The page tells the reader to ask for the list and today's value |
 
+## A fifth reader: finance director of a charity, after those changes
+
+Both trap questions were answered correctly: "11%" is not a chance of failing, and a bank that is not on the list is not cleared. The plan was to bring
+both balances down to the insured amount and keep payroll money reachable. What still misled, and the change:
+
+| What misled | Change |
+| --- | --- |
+| "Can lose this share of uninsured deposits" sounded like a loss or a chance | "Uninsured deposits that must leave", then what happens |
+| The list of banks with the same name showed neither size nor all matches | Size and certificate number, up to 40 matches, and the advice to compare the number |
+| "It must borrow $21.8M" sounded like today's news | "If 40% leave, ... it would have to borrow" |
+| The page did not say how much of the own deposit is uninsured, or what happens to it when a bank fails | It says both |
+| "Use this for a question to the bank", but no questions | Five questions |
+| Last quarter's figure was shown for listed banks only | Shown for every bank, with the finding that sudden moves have not meant more failures |
+
 ## Not solved
 
 - The three terms for bad assets are now one in the report, but the JSON files keep the FDIC names.
-- The texts changed after round 2 were not read again.
+- The texts changed after the fifth reader were not read again.
+- The page does not add up several banks or plan payroll. It does not say when the next figures come.
 - The chance is easy to quote without its limits. Nothing on the page can prevent that.

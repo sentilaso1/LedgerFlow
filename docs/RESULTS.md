@@ -349,3 +349,8 @@ Rules and results: [scoring](experiments/2026-12-30-scoring-the-sealed-list.md),
 A second model that looks for sound banks about to lose capital caught 94 of 372 since 2014, against 59 for the best single ratio and 72 for
 the failure score. Only 7.0% of its listings came true and 10% was the mark, so [it was not added](experiments/2026-12-30-early-weakening.md). A [second and last try](experiments/2026-12-30-early-weakening-second-try.md)
 with changes over a year and the state of neighbouring banks caught 109, with 8.0% of listings coming true, and was not added either.
+
+## Alerts on sudden rank jumps (measured 2026-12-30)
+
+Since 2014, 2 of 1,098 jumps into the riskiest tenth were followed by a failure (0.18%), against 0.13% for banks at the same rank that did not
+jump. [No alert was built](experiments/2026-12-30-rank-jumps.md).

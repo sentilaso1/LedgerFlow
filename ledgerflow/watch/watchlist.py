@@ -266,6 +266,10 @@ def lookup_payload(scored_df: pd.DataFrame) -> dict[str, Any]:
     def number(value: Any, digits: int = 2) -> float | None:
         return None if pd.isna(value) else round(float(value), digits)
 
+    earlier = dates[dates < dates.max()]
+    prior = scored_df.loc[dates == earlier.max()] if len(earlier) else scored_df.iloc[:0]
+    chance_before = dict(zip(prior["cert"].astype(int), 100 * prior["score"].astype(float), strict=True))
+
     banks = [
         [
             int(latest.at[i, "cert"]),
@@ -277,6 +281,7 @@ def lookup_payload(scored_df: pd.DataFrame) -> dict[str, Any]:
             round(100 * float(latest.at[i, "score"]), 4),
             bool(flags.fillna(False).at[i]),
             *(number(figures.at[i, k]) for k in columns),
+            number(chance_before.get(int(latest.at[i, "cert"])), 4),
         ]
         for i in latest.index
     ]
