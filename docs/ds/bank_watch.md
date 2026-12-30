@@ -36,6 +36,37 @@ Caught = the bank was on the list in at least one quarter of its last 12 months.
 - One model at a time catches 43 to 46 of the 58, so differences of two or three banks are noise.
 - Adding the bond losses to the score as an extra feature did not help, so they are a separate check.
 
+## The table
+
+One row per bank and quarter, 2001 to now. It has no published view: the watch job writes it after the FDIC run has published. The roles `data_scientist` and `engineer` can read it.
+
+| Column | Meaning |
+| --- | --- |
+| `cert`, `as_of_date` | Bank and the day the scores stand for |
+| `report_date` | Quarter end of the bank's report behind the score |
+| `score` | Estimated chance of failing in the next 12 months, 0 to 1 |
+| `score_rank`, `banks_ranked` | 1 is the riskiest, and out of how many |
+| `tier` | `review`, `monitor` or `none`, as above |
+| `run_risk_flag`, `run_risk_assessable` | Hidden-loss check. When it is not assessable, `false` says nothing |
+| `trained_before` | The model saw only outcomes closed before this day |
+| `features_snapshot_id`, `solvency_snapshot_id`, `scored_at` | Which version of the inputs was used, and when |
+
+How often did each tier fail within 12 months since 2014?
+
+```sql
+select s.tier, count(*) as bank_quarters, count(f.cert) as failed_within_12m,
+       round(100e0 * count(f.cert) / count(*), 2) as pct
+from iceberg.ds.bank_watch_scores s
+left join (
+    select cert, min(faildate) as faildate from iceberg.marts.fct_bank_failure where restype = 'FAILURE' group by cert
+) f on f.cert = s.cert and f.faildate > s.as_of_date and f.faildate <= date_add('month', 12, s.as_of_date)
+where s.as_of_date between date '2014-01-01' and date '2025-12-29'
+group by s.tier order by pct desc
+```
+
+On 2026-12-31 it gives 9.71% for `review` (121 of 1,246), 0.84% for `monitor` (30 of 3,588) and 0.02% for `none` (40 of 256,065). These count bank-quarters: one failed bank
+counts once for each quarter of its last year, so they are not numbers of banks. The hidden-loss check was designed after the failures of 2023, which helps `review` a little.
+
 ## Limits
 
 - **The count lags a crisis.** At the end of 2008 the scores added up to 17 failures and 140 banks failed within a year.
