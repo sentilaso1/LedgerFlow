@@ -9,11 +9,12 @@ Read the datasheet before you use a table in a model.
 | [bank_watch.md](bank_watch.md) | `ds.bank_watch_scores`, `marts.fct_bank_solvency` | Which banks to review first each quarter, with a backtest against simple ratios |
 | [macro_daily.md](macro_daily.md) | `ds.macro_daily`, `ds.bank_failure_features_macro` | Daily Treasury, yield curve and EUR/USD features to join as of a date |
 | [company_fundamentals_pit.md](company_fundamentals_pit.md) | `ds.company_fundamentals_pit`, `marts.fct_financial_fact` | Company financial statement values as known on each month end. Bitemporal, with restatements |
+| [annual_report_signs.md](annual_report_signs.md) | `ds.annual_report_signs` | Two signs that go with annual reports the company later withdraws, with links to the filings |
 | [crypto_bars.md](crypto_bars.md) | `marts.fct_crypto_trade`, `ds.crypto_bars_1m`, `ds.crypto_realized_vol` | One minute OHLCV bars, VWAP and realized volatility from Coinbase trades |
 
 ## Rules that hold for every table here
 
-- Every row is known as of its `as_of_date`. Nothing published later is used. dbt tests fail if it is.
+- Every row is known as of its `as_of_date`. Nothing published later is used in a feature; outcome columns are marked as such. dbt tests fail if it is.
 - Money is exact (`decimal` or integer with a stated unit).
 - Rows that failed a check are in `quarantine`, not dropped.
 
@@ -22,7 +23,7 @@ Read the datasheet before you use a table in a model.
 - Trino: query `iceberg.ds.<table>`. Use the `data_scientist` user name ([../governance/ACCESS.md](../governance/ACCESS.md)).
   Tables in `published` are views pinned to the last run that passed every check.
 - PyIceberg: the baseline notebooks in [`notebooks/`](../../notebooks) read the tables this way.
-- Column definitions: [../governance/DATA_DICTIONARY.md](../governance/DATA_DICTIONARY.md) and the dbt docs site.
+- Column definitions: the datasheets above and the dbt docs site. [../governance/DATA_DICTIONARY.md](../governance/DATA_DICTIONARY.md) covers the source datasets.
 
 ## Notebooks
 

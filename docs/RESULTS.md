@@ -365,3 +365,4 @@ figure and 4.01% for all reports. The mark was 15%. This is too close to build o
 4.04% of annual reports from 2016 to 2024 were followed within two years by a notice that earlier figures can no longer be relied on. Among the 200 a year from the
 companies with most earlier notices it was 11.2%, among the 200 latest filings 12.7%, and on a model's lists 13.9%. The model adds too
 little, so [the two simple signs are the result](experiments/2026-12-30-nonreliance-notices.md): 14.9% of reports with both signs were withdrawn, 3.0% with neither.
+These two are shares of all reports; the shares before them count only reports with a known outcome. On that basis the signs give 19.4% and 3.2%.

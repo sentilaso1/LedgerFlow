@@ -27,7 +27,7 @@ Bank answers are tested on every quarter since 2001, the last row on annual repo
 | Can that be covered? | Partly. A second check takes bond losses that are disclosed but not booked out of equity. It flagged Silicon Valley Bank 163 days ahead, and missed Signature and First Republic. Adding estimated loan losses [was tested and rejected](docs/experiments/2026-12-30-hidden-loan-losses.md): one more catch, about 100 more false alarms |
 | What if rates rise or depositors leave? | A calculator answers for one bank. With 40% of uninsured deposits leaving it explains all three failures of spring 2023, but [152 to 294 other banks per quarter look the same, and nearly all were fine](docs/experiments/2026-12-30-rate-and-run-scenarios.md), so it is not used as a warning |
 | Can sound banks that are about to weaken be found a year ahead? | Not well enough. Two attempts beat every single ratio, the better one with 113 banks against 60, but [only 8.6% of its warnings came true](docs/experiments/2026-12-30-early-weakening-second-try.md) and 10% was the mark, so neither was added |
-| Which annual reports will the company itself withdraw? | Two signs help without a model: it withdrew figures in the last five years, and it filed more than 105 days after the year end. [With both, 14.9% were withdrawn within two years; with neither, 3.0%](docs/experiments/2026-12-30-nonreliance-notices.md) |
+| Which annual reports will the company itself withdraw? | Two signs help without a model: it withdrew figures in the last five years, and it filed more than 105 days after the year end. [With both, 15% were withdrawn within two years; with neither, 3%](docs/experiments/2026-12-30-nonreliance-notices.md) |
 
 The second check was designed after 2023, so its past hits are not proof. To test the list on the future, each quarter's
 version is fingerprinted in [docs/watch/forecasts.json](docs/watch/forecasts.json) before the outcomes exist. The [track record](https://sentilaso1.github.io/LedgerFlow/bank-watch/track-record.html) scores it a year later, by rules fixed in advance. The public page names
@@ -38,7 +38,7 @@ only banks that have already failed; the current list stays with whoever runs th
 
 | Guarantee | Evidence |
 | --- | --- |
-| Nothing lost on the way | Source = bronze = silver + quarantine on every run: 128.8 million SEC facts and 1.69 million bank filings, difference 0 |
+| Nothing lost on the way | Every run counts source against bronze, and every row meant for the clean tables against silver plus quarantine: 127.8 million SEC facts loaded, 28.0 million of them selected for the clean table, and 1.69 million bank filings, difference 0 |
 | Agrees with the publisher | Row counts, assets and deposits equal FDIC's own totals on all 171 report dates |
 | No knowledge from the future | Every feature carries the date it became usable; dbt tests fail the build otherwise. One known gap: banks correct old reports, and FDIC keeps only the latest version. In seven quarters with early copies, [22 of the top 25 stayed the same](docs/experiments/2026-12-30-first-filed-values.md) |
 | Users never see a bad load | Dashboards read pinned snapshots that move only after all checks pass. Deleting one row blocked publishing |
@@ -80,9 +80,9 @@ Airflow runs the pipelines, Prometheus and Grafana watch them, and everything ru
 | BI analyst | Compare company financials | Company Financials Explorer dashboard |
 | BI analyst | Treasury liquidity, debt, rates | `marts.fct_treasury_cash_daily`, `marts.fct_public_debt_daily`, `marts.fct_yield_curve_daily` |
 
-Each data product has a data dictionary, owner, update frequency, freshness SLA, quality checks and
-example queries. Contracts live in `ledgerflow/contracts/`; the generated dictionary is
-[docs/governance/DATA_DICTIONARY.md](docs/governance/DATA_DICTIONARY.md).
+Each source dataset has a contract in `ledgerflow/contracts/` with an owner, a freshness limit and quality rules; the generated dictionary is
+[docs/governance/DATA_DICTIONARY.md](docs/governance/DATA_DICTIONARY.md). Each data science table has a [datasheet](docs/ds/README.md) with its
+grain, rules and limits.
 
 ## Data sources
 
@@ -97,7 +97,7 @@ See [ADR 0002](docs/adr/0002-real-public-data-only.md) for access status and rej
 
 ## Run it
 
-From an empty folder to this quarter's bank watchlist in about 25 minutes on a GitHub Ubuntu machine, 47 on a Windows laptop at home.
+From an empty folder to this quarter's bank watchlist in about 25 minutes on a GitHub Ubuntu machine, 47 on a Windows laptop at home that already had the Docker images.
 [Getting started](docs/GETTING_STARTED.md) has the Windows commands and what to install first.
 
 ```bash
