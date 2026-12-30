@@ -1,9 +1,12 @@
 name: fresh-install
 
-# Follows docs/GETTING_STARTED.md on a machine that has never seen this project.
+# Runs the marked commands of docs/GETTING_STARTED.md word for word on a machine that has never seen this project,
+# from cloning to the bank watchlist. Real data, no secrets. Monthly, because sources and images change.
 on:
   push:
     branches: [fresh-install]
+  schedule:
+    - cron: "17 5 3 * *"
   workflow_dispatch:
 
 permissions:
@@ -12,50 +15,37 @@ permissions:
 jobs:
   guide:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 90
     steps:
-      - name: Machine
-        run: nproc; free -g; df -h /; python3 --version; docker --version; docker compose version
-      - name: "2. Code and Python packages"
+      - uses: actions/checkout@v4.2.2
+        with:
+          path: guide
+      - name: Follow the guide
+        env:
+          REF: ${{ github.ref_name }}
         run: |
-          git clone --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" ledgerflow && cd ledgerflow
-          python3 -m venv .venv && source .venv/bin/activate
-          pip install -q -e ".[dev,ingest]"
-          python3 -m venv .venv-dbt && .venv-dbt/bin/python -m pip install -q -r dbt/requirements-dbt.txt
-      - name: "3-4. Environment and core stack"
+          python3 guide/scripts/guide_commands.py guide/docs/GETTING_STARTED.md > guide.sh
+          # the only change: clone the branch under test instead of the default branch
+          sed -i "s#^git clone #git clone --branch $REF #" guide.sh
+          cat guide.sh
+          mkdir newcomer && cd newcomer
+          time bash ../guide.sh
+      - name: The watchlist exists and is complete
         run: |
-          cd ledgerflow && source .venv/bin/activate
-          cp .env.example .env
-          time docker compose --env-file .env -f infra/docker-compose.yml --profile core up -d --wait
-          python scripts/smoke_lakehouse.py
-      - name: "5a. First FDIC run"
-        run: |
-          cd ledgerflow && source .venv/bin/activate
-          time python -m ledgerflow.ingest fdic
-      - name: "5b. Build the models"
-        run: |
-          cd ledgerflow/dbt
-          time ../.venv-dbt/bin/dbt build --profiles-dir . --select staging.fdic+ --exclude bank_failure_features_macro
-      - name: "7a. Bank watchlist, as written"
-        id: watch
-        continue-on-error: true
-        run: |
-          cd ledgerflow && source .venv/bin/activate
-          pip install -q -e ".[watch]"
-          python -m ledgerflow.watch run
-      - name: "7b. Airflow, as written"
-        continue-on-error: true
-        run: |
-          cd ledgerflow
-          docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile orchestrate up -d --wait
-      - name: "6. Dashboards, as written"
-        continue-on-error: true
-        run: |
-          cd ledgerflow && echo "BI_SCHEMA=marts" >> .env
-          docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile bi up -d --wait
-      - name: State
+          cd newcomer/ledgerflow/reports/watch
+          ls -la
+          test "$(wc -l < "$(ls watchlist_*.csv)")" -ge 100
+          test "$(wc -l < "$(ls all_banks_*.csv)")" -ge 4000
+          grep -q "failures since 2014" watchlist_*.html
+          sha256sum watchlist_*.csv
+          cd ../.. && git status --short && test -z "$(git status --short)"
+      - name: Machine state
         if: always()
         run: |
-          df -h /; docker stats --no-stream; cd ledgerflow
-          docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile orchestrate --profile bi ps -a
-          docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile orchestrate --profile bi logs --tail=25
+          df -h /; docker stats --no-stream; cd newcomer/ledgerflow || exit 0
+          docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile bi ps -a
+      - name: Logs on failure
+        if: failure()
+        run: |
+          cd newcomer/ledgerflow
+          docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile bi logs --tail=100

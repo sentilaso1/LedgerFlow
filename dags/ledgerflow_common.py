@@ -215,12 +215,14 @@ def build_dbt_script(selectors: Sequence[str]) -> str:
             'DBT_TARGET="${LF_RUN_DIR}/dbt_target"',
             'DBT_LOGS="${LF_RUN_DIR}/dbt_logs"',
             'mkdir -p "$DBT_TARGET" "$DBT_LOGS"',
+            # Tables shared with a domain that has no good run yet cannot be built; publish holds them too.
+            'HELD="$("$PY_BIN" -m ledgerflow.ops held-models --domain "$LF_DOMAIN")"',
             (
                 '"$DBT_BIN" build '
                 '--project-dir "$DBT_DIR" '
                 '--profiles-dir "$DBT_DIR" '
                 '--target-path "$DBT_TARGET" '
-                f'--log-path "$DBT_LOGS" {select_args}'
+                f'--log-path "$DBT_LOGS" {select_args} ${{HELD:+--exclude $HELD}}'
             ),
         ]
     )

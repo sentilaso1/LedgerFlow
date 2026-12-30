@@ -291,7 +291,7 @@ def test_failed_view_check_puts_moved_views_back_on_the_last_good_snapshot():
     assert store.tx_batches == []
 
 
-@pytest.mark.parametrize(("macro_status", "held"), [("failed", True), ("success", False), (None, False)])
+@pytest.mark.parametrize(("macro_status", "held"), [("failed", True), ("success", False), (None, True)])
 def test_shared_table_is_held_while_the_other_domain_is_broken(macro_status: str | None, held: bool):
     store = _FakePublishStore(_ok_dq("r1"), _ok_recon("r1"))
     if macro_status:

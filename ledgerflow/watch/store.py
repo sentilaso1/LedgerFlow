@@ -126,10 +126,16 @@ def watch_scores_arrow_schema() -> pa.Schema:
 def resolve_published_snapshots(ops_store: OpsStore | None = None) -> dict[str, int]:
     """Return published snapshot IDs for required watch input tables; raise if any is unpublished."""
     store = ops_store if ops_store is not None else PostgresOpsStore.from_env()
-    pubs = store.get_current_publications()
+    advice = "load, check and publish the bank data first: python -m ledgerflow.quickstart"
+    try:
+        pubs = store.get_current_publications()
+    except Exception as exc:
+        if getattr(exc, "sqlstate", None) == "42P01":  # undefined table: no pipeline has ever run here
+            raise RuntimeError(f"nothing has been published yet; {advice}") from exc
+        raise
     missing = [name for name in REQUIRED_PUBLICATIONS if name not in pubs]
     if missing:
-        raise RuntimeError(f"unpublished required table(s): {', '.join(missing)}")
+        raise RuntimeError(f"unpublished required table(s): {', '.join(missing)}; {advice}")
     return {name: int(pubs[name].snapshot_id) for name in REQUIRED_PUBLICATIONS}
 
 

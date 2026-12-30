@@ -702,6 +702,11 @@ def provision_dashboard(api: Api, ds_ids: dict[str, int]) -> tuple[int, dict[str
     return dash_id, chart_ids
 
 
+def is_missing_table(error: Exception) -> bool:
+    """Superset's answer when a dataset's table is not in the lake (yet)."""
+    return "-> 422" in str(error) and "could not be found" in str(error)
+
+
 def main() -> int:
     api = Api()
     api.login()
@@ -711,7 +716,13 @@ def main() -> int:
     dash_id, chart_ids = provision_dashboard(api, ds_ids)
     print(json.dumps({"database": db_id, "datasets": ds_ids, "dashboard": dash_id, "charts": chart_ids}))
     print(f"dashboard: {BASE}/superset/dashboard/{DASHBOARD_SLUG}/")
-    company_ds = {t: provision_dataset(api, db_id, t, spec, docs) for t, spec in COMPANY_DATASETS.items()}
+    try:
+        company_ds = {t: provision_dataset(api, db_id, t, spec, docs) for t, spec in COMPANY_DATASETS.items()}
+    except ApiError as exc:
+        if not is_missing_table(exc):
+            raise
+        print(f"dashboard {COMPANY_DASHBOARD_SLUG}: skipped, {SCHEMA} has no SEC tables yet")
+        return 0
     company_dash, company_charts = provision_company_dashboard(api, company_ds)
     print(json.dumps({"datasets": company_ds, "dashboard": company_dash, "charts": company_charts}))
     print(f"dashboard: {BASE}/superset/dashboard/{COMPANY_DASHBOARD_SLUG}/")

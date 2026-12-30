@@ -60,6 +60,28 @@ def evaluate_publish_gate(
     return GateDecision(True, "ok")
 
 
+def waiting_for(gold: GoldTable, domain: str, store: OpsStore) -> str:
+    """Why a table shared with another domain has to wait, or "" when it can be built and published.
+
+    A table built from two domains is only as good as the other domain's last run. On an empty lake that
+    domain has no tables yet, so building the shared table would fail the first run of either domain.
+    """
+    reasons = []
+    for owner in other_owners(gold, domain):
+        status = store.latest_finished_status(owner)
+        if status is None:
+            reasons.append(f"{owner}, which has not run yet")
+        elif status != "success":
+            reasons.append(f"{owner}, whose last run failed")
+    return " and ".join(reasons)
+
+
+def held_models(domain_name: str, store: OpsStore) -> list[str]:
+    """dbt selectors (model and everything after it) to leave out of this domain's build for now."""
+    domain = get_domain(domain_name)
+    return [f"{gold.name}+" for gold in domain.gold_tables if waiting_for(gold, domain.name, store)]
+
+
 def publish_domain(
     run_id: str,
     domain_name: str,
@@ -80,10 +102,9 @@ def publish_domain(
     resolved: list[tuple[GoldTable, int, int]] = []
     held: dict[str, str] = {}
     for gold in domain.gold_tables:
-        # A table built from two domains is only as good as the other domain's last run.
-        bad = [d for d in other_owners(gold, domain.name) if store.latest_finished_status(d) == "failed"]
-        if bad:
-            held[gold.qualified_name] = f"also built from {', '.join(bad)}, whose last run failed"
+        waiting = waiting_for(gold, domain.name, store)
+        if waiting:
+            held[gold.qualified_name] = f"also built from {waiting}"
             continue
         snapshot_id = warehouse.current_snapshot_id(gold.schema, gold.name)
         if snapshot_id is None:

@@ -30,7 +30,15 @@ def main() -> int:
     kpis: dict[str, float] = {}
     company_kpis: dict[str, float] = {}
     total_charts = 0
-    for slug in DASHBOARD_SLUGS:
+    u = urlparse(TRINO_URI)
+    schema = os.environ.get("BI_SCHEMA", "published")
+    cur = trino.dbapi.connect(host=u.hostname, port=u.port, user=u.username, catalog="iceberg", schema=schema).cursor()
+    cur.execute("SHOW TABLES LIKE 'agg_company_annual'")
+    has_sec = bool(cur.fetchall())
+    slugs = DASHBOARD_SLUGS if has_sec else DASHBOARD_SLUGS[:1]
+    if not has_sec:
+        print(f"dashboard {DASHBOARD_SLUGS[1]}: skipped, no SEC tables in {schema}")
+    for slug in slugs:
         dash = api.find("dashboard", "slug", slug)
         if dash is None:
             failed += 1
@@ -56,9 +64,6 @@ def main() -> int:
                 failed += 1
                 print(f"chart {c['id']:>3} {c['slice_name'][:55]:<55} ERROR {exc}")
 
-    u = urlparse(TRINO_URI)
-    cur = trino.dbapi.connect(host=u.hostname, port=u.port, user=u.username, catalog="iceberg",
-                              schema=os.environ.get("BI_SCHEMA", "published")).cursor()
     cur.execute("""SELECT institutions, CAST(total_assets AS DOUBLE) / 1e6, roa_pct, equity_to_assets_pct,
                           noncurrent_assets_to_assets_pct, repdte
                    FROM agg_banking_quarter WHERE repdte = (SELECT MAX(repdte) FROM agg_banking_quarter)""")
@@ -72,13 +77,14 @@ def main() -> int:
         ok = abs(float(got) - float(want)) < 1e-6 * max(1.0, abs(float(want)))
         failed += 0 if ok else 1
         print(f"  {name:<30} superset={got!s:<22} trino={want!s:<22} {'MATCH' if ok else 'DIFF'}")
-    cur.execute("SELECT COUNT(DISTINCT cik) FROM agg_company_annual WHERE is_latest_fiscal_year AND is_plausible")
-    want = cur.fetchone()[0]
-    got = company_kpis.get("Companies, latest fiscal year")
-    ok = got is not None and float(got) == float(want)
-    failed += 0 if ok else 1
-    print(f"  {'Companies, latest fiscal year':<30} superset={got!s:<22} trino={want!s:<22} {'MATCH' if ok else 'DIFF'}")
-    for slug in DASHBOARD_SLUGS:
+    if has_sec:
+        cur.execute("SELECT COUNT(DISTINCT cik) FROM agg_company_annual WHERE is_latest_fiscal_year AND is_plausible")
+        want = cur.fetchone()[0]
+        got = company_kpis.get("Companies, latest fiscal year")
+        ok = got is not None and float(got) == float(want)
+        failed += 0 if ok else 1
+        print(f"  {'Companies, latest fiscal year':<30} superset={got!s:<22} trino={want!s:<22} {'MATCH' if ok else 'DIFF'}")
+    for slug in slugs:
         print(f"dashboard: {BASE}/superset/dashboard/{slug}/")
     print(f"charts checked: {total_charts}")
     return 1 if failed else 0

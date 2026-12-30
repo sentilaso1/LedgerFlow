@@ -185,3 +185,15 @@ def test_write_watch_scores_explicit_arrow_schema_and_readback() -> None:
     assert written == 2
     assert cat.writes == 1
     assert cat.last_table.schema == store.watch_scores_arrow_schema()
+
+
+def test_an_empty_ops_database_is_explained_with_the_command_to_run() -> None:
+    class UndefinedTable(Exception):
+        sqlstate = "42P01"
+
+    class EmptyStore:
+        def get_current_publications(self):
+            raise UndefinedTable('relation "ops.current_publications" does not exist')
+
+    with pytest.raises(RuntimeError, match="nothing has been published yet.*ledgerflow.quickstart"):
+        store.resolve_published_snapshots(EmptyStore())

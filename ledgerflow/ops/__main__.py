@@ -10,7 +10,7 @@ from pathlib import Path
 from ledgerflow.ops.dbt_results import record_dbt_results
 from ledgerflow.ops.domains import DOMAINS
 from ledgerflow.ops.maintenance import run_maintenance
-from ledgerflow.ops.publish import publish_domain
+from ledgerflow.ops.publish import held_models, publish_domain
 from ledgerflow.ops.reconcile import reconcile_domain
 from ledgerflow.ops.report import write_run_report
 from ledgerflow.ops.sla import check_domain_sla
@@ -32,6 +32,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_start.add_argument("--run-id", required=True)
     p_start.add_argument("--domain", required=True, choices=domain_choices)
     p_start.add_argument("--trigger", required=True)
+
+    p_held = sub.add_parser("held-models", help="dbt models that wait for another domain's first good run")
+    p_held.add_argument("--domain", required=True, choices=domain_choices)
 
     p_dbt = sub.add_parser("record-dbt", help="parse dbt run_results.json into ops.dq_results")
     p_dbt.add_argument("--run-id", required=True)
@@ -116,6 +119,10 @@ def main(
                 return 1
             run = ops_store.start_run(args.run_id, args.domain, args.trigger, ts)
             print(f"[start-run] {run.run_id} domain={run.domain} trigger={run.trigger} status={run.status}")
+            return 0
+
+        if cmd == "held-models":
+            print(" ".join(held_models(args.domain, ops_store)))
             return 0
 
         if cmd == "record-dbt":
