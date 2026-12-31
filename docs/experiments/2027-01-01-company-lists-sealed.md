@@ -36,3 +36,12 @@ The forecast is called **on course** if both hold, otherwise **behind**:
 - it holds at least 25% more than the best simple order of 2025.
 
 The early look decides nothing. It does not replace the final marks and does not change the lists.
+
+---
+
+# Fingerprints (sealed 2027-01-01, before any outcome was looked at)
+
+| Filing year | Reports to choose from | File, 4 orders of 200 | SHA-256 |
+| --- | ---: | --- | --- |
+| 2025 | 5,015 | `profit_changes_filed_2025.csv` | `e7e525c63f928c2c49b99750ff942be6c7c1685857a1668158b51b80d0b978b8` |
+| 2026, up to 2026-12-28 | 4,966 | `profit_changes_filed_2026.csv` | `8a85865e153c9f779379bd6d8063af50431e7004ca8f02fa19237221832b1715` |
