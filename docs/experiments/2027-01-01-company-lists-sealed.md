@@ -1,5 +1,7 @@
 # Sealed: which annual reports of 2025 and 2026 will show a different profit later?
 
+**Early look, 2026-12-28: behind.** The list of 2025 holds 12 reports whose profit was changed so far; 15.8 were needed to be on course. The final count is due in January 2028.
+
 Date: 2027-01-01. The rules below were pushed before the lists were made, and the fingerprints of the lists before anyone looked at an outcome.
 
 ## Why now
@@ -45,3 +47,36 @@ The early look decides nothing. It does not replace the final marks and does not
 | --- | ---: | --- | --- |
 | 2025 | 5,015 | `profit_changes_filed_2025.csv` | `e7e525c63f928c2c49b99750ff942be6c7c1685857a1668158b51b80d0b978b8` |
 | 2026, up to 2026-12-28 | 4,966 | `profit_changes_filed_2026.csv` | `8a85865e153c9f779379bd6d8063af50431e7004ca8f02fa19237221832b1715` |
+
+---
+
+# Early look (counted 2027-01-01, after the fingerprints were pushed in commit `0a11083`)
+
+| Lists of 200, changes filed by December 28 of the next year | Model | Best simple order |
+| --- | ---: | ---: |
+| 2016 to 2024, average per year | 21.1 | |
+| 2016 to 2024, lowest and highest year | 11 and 41 | |
+| **2025** | **12** | **11** |
+
+| Condition | Needed | Counted | |
+| --- | --- | --- | --- |
+| 75% of the average of earlier years at this point | 15.8 | 12 | **missed** |
+| 25% more than the best simple order (smallest assets, latest filing: 11 each) | 13.75 | 12 | **missed** |
+
+**The forecast is behind.** By the rule above this decides nothing, but nobody should build on this list now.
+
+- It was a quiet year: 2.13% of all 5,015 reports filed in 2025 were changed so far, the lowest share since 2016 (2.13% to 4.20%). That explains a part of the low number, not the missing lead over the simple orders.
+- On the list 6.0% were changed so far, 2.8 times the share of all reports. In the first test it was nearly 4 times.
+- The data is complete: 10-K filings run to 2026-12-28 with the usual number per month, and 159 of the 200 listed companies have filed again.
+
+## Correction
+
+The text above says that the model "uses only values public on the filing day". That is not true for one of its figures: the **industry** is the one the SEC shows today, as the page of the first test says. An independent agent pointed this out. Without the
+industry the model would pick 144 of the same 200 reports for 2025 and hold 13 changed ones instead of 12, so it does not flatter the result. The sealed lists stay as they are.
+
+## Check
+
+The agent recounted all four orders of 2025 with its own queries (12, 11, 11, 4), the share of all reports, and the year 2021 (41), rebuilt both sealed lists without a difference, and confirmed the fingerprints. It found no training outcome from after January 1 of
+the filing year.
+
+Rerun: `python scripts/experiments/company_lists.py early --cache FILE`, which needs the private file.

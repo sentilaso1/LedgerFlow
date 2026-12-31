@@ -398,3 +398,8 @@ Two figures on construction and property loans were added to the 20 of the model
 
 22 December lists of 100 banks, failures between day 366 and day 1096: model trained for this horizon 119 of 2,200 places, present watchlist score 120, construction loans to capital 151 (125 of them on the lists of 2005 to 2009). 220 were needed.
 [Nothing was sealed](experiments/2027-01-01-three-year-list.md).
+
+## Company lists sealed, early look (measured 2027-01-01)
+
+200 annual reports filed in 2025 whose profit the model expects to change, sealed before any outcome was looked at. Changed by 2026-12-28: 12, best simple order 11, average of 2016 to 2024 at the same point 21.1.
+Behind; [the final count is due in January 2028](experiments/2027-01-01-company-lists-sealed.md).

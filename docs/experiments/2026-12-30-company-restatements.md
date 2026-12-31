@@ -84,6 +84,7 @@ above it. Both numbers say the same thing: about 15%, give or take 2. A reader s
 ## Next
 
 The reports filed in 2025 were not used here. Their two years end in 2027. If the same model, unchanged, reaches 15% on them, it can be built.
+**The lists of 2025 and 2026 were [sealed on 2027-01-01](2027-01-01-company-lists-sealed.md). An early look at 2025 shows the model behind:** 12 changed reports, 11 by the best simple order.
 
 The outcome also mixes corrected errors with new accounting rules applied to old years. A
 [second test](2026-12-30-nonreliance-notices.md) uses the notices in which companies withdraw their own figures.
