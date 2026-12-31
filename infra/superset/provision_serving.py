@@ -46,6 +46,27 @@ METRICS = [
      "Share of traded size where the buyer accepted the seller's price. 50 is balanced."),
     ("minutes", "Minutes with trades", "count()", ",d", "One minute bars that hold at least one trade."),
 ]
+# One row per product and whole hour. The first and the last captured hour of a product are cut, so they are left out.
+HOURS_TABLE = "crypto_hours"
+HOURS_TIME = "hour_start"
+HOURS_SQL = """SELECT product_id, hour_start, toHour(hour_start) AS hour_of_day, value_usd, minutes_with_trades
+FROM (
+    SELECT product_id, toStartOfHour(bar_minute) AS hour_start, sum(notional) AS value_usd, count() AS minutes_with_trades,
+           min(hour_start) OVER (PARTITION BY product_id) AS first_hour, max(hour_start) OVER (PARTITION BY product_id) AS last_hour
+    FROM serving.bars_1m
+    GROUP BY product_id, hour_start
+)
+WHERE hour_start > first_hour AND hour_start < last_hour"""
+HOUR_METRICS = [
+    ("typical_hour_usd", "Typical hour (USD)", "quantileExact(0.5)(value_usd)", ",.0f", "Half of the hours traded more, half less."),
+    ("quiet_hour_usd", "Quiet hour (USD)", "quantileExact(0.1)(value_usd)", ",.0f", "One hour in ten traded less than this."),
+    ("sale_5pct_usd", "5% of a quiet hour (USD)", "0.05 * quantileExact(0.1)(value_usd)", ",.0f",
+     "Selling this much in one quiet hour would be a twentieth of the trading."),
+    ("hours", "Whole hours counted", "count()", ",d", "Hours between the first and the last captured hour."),
+    ("minutes_without", "Minutes without a trade", "sum(60 - minutes_with_trades)", ",d", "Within the counted hours."),
+    ("first_hour_utc", "From (UTC)", "formatDateTime(min(hour_start), '%Y-%m-%d %H:%i')", "", "First whole hour."),
+    ("last_hour_utc", "To (UTC)", "formatDateTime(max(hour_start) + INTERVAL 1 HOUR, '%Y-%m-%d %H:%i')", "", "End of the last whole hour."),
+]
 DESCRIPTION_MD = """## Crypto Market Intraday
 
 Coinbase trades of BTC-USD and ETH-USD in one minute bars, read from **ClickHouse**. This is a copy for fast dashboards: it is
@@ -53,7 +74,12 @@ loaded from a published Iceberg snapshot and compared with Trino before these vi
 
 **Reading it.** Times are UTC. *Average price* is weighted by size. *Buyer-driven share* above 50% means that more size was
 traded by buyers accepting the asking price than by sellers accepting the bid; it describes the past and predicts nothing.
-Only the captured days exist, and a period without a capture has no bars: it is missing, not zero."""
+Only the captured days exist, and a period without a capture has no bars: it is missing, not zero. The table below shows the period.
+Price axes do not start at zero, so moves look larger than they are.
+
+**Planning a sale.** In a *typical hour* half of the hours traded more and half less. In a *quiet hour* only one hour in ten traded less.
+*5% of a quiet hour* is a yardstick for size, not a limit: it covers Coinbase only and says nothing about the price
+you will get. The hours of the day rest on about one week, a holiday week, so use them as a first impression and not as a rule."""
 
 
 def connection() -> tuple[str, dict[str, str]]:
@@ -88,27 +114,29 @@ def provision_database(api: Api) -> int:
     return api.call("POST", "database/", json=body)["id"]
 
 
-def provision_dataset(api: Api, db_id: int) -> int:
-    existing = api.find("dataset", "table_name", TABLE, extra_filters=f",(col:schema,opr:eq,value:{SCHEMA})")
+def provision_dataset(api: Api, db_id: int, table: str, time: str, metric_specs: list[tuple], text: str, sql: str | None = None) -> int:
+    existing = api.find("dataset", "table_name", table, extra_filters=f",(col:schema,opr:eq,value:{SCHEMA})")
+    query = {"sql": sql} if sql else {}
     if existing:
         ds_id = existing["id"]
     else:
-        ds_id = api.call("POST", "dataset/", json={"database": db_id, "schema": SCHEMA, "table_name": TABLE})["id"]
+        ds_id = api.call("POST", "dataset/", json={"database": db_id, "schema": SCHEMA, "table_name": table, **query})["id"]
+    if sql:
+        api.call("PUT", f"dataset/{ds_id}", json=query)
     api.call("PUT", f"dataset/{ds_id}", params={"override_columns": "true"}, json={})  # read the columns again
     ids = {m["metric_name"]: m["id"] for m in api.call("GET", f"dataset/{ds_id}")["result"]["metrics"]}
     extra = json.dumps({"certification": CERTIFICATION})
-    metrics = [{"metric_name": name, "verbose_name": label, "expression": sql, "d3format": fmt, "description": text,
+    metrics = [{"metric_name": name, "verbose_name": label, "expression": expression, "d3format": fmt or None, "description": note,
                 "extra": extra, **({"id": ids[name]} if name in ids else {})}
-               for name, label, sql, fmt, text in METRICS]
+               for name, label, expression, fmt, note in metric_specs]
     api.call("PUT", f"dataset/{ds_id}", json={
-        "description": "One minute price bars per product, computed by ClickHouse from the published trades.",
-        "extra": extra, "metrics": metrics, "main_dttm_col": TIME})
+        "description": text, "extra": extra, "metrics": metrics, "main_dttm_col": time})
     return ds_id
 
 
-def any_time() -> dict:
+def any_time(column: str = TIME) -> dict:
     """An open time filter, which the dashboard's time range control fills in."""
-    return {"expressionType": "SIMPLE", "subject": TIME, "operator": "TEMPORAL_RANGE", "comparator": "No filter",
+    return {"expressionType": "SIMPLE", "subject": column, "operator": "TEMPORAL_RANGE", "comparator": "No filter",
             "clause": "WHERE"}
 
 
@@ -146,6 +174,32 @@ def busiest_minutes() -> tuple[dict, list[dict]]:
     return form, [_query(adhoc, groupby, metrics, orderby=[["notional_usd", False]], row_limit=50)]
 
 
+def by_hour_of_day(product: str) -> tuple[dict, list[dict]]:
+    adhoc = [any_time(HOURS_TIME), {"expressionType": "SIMPLE", "clause": "WHERE", "subject": "product_id", "operator": "==",
+                                    "comparator": product}]
+    metric, axis = "typical_hour_usd", "hour_of_day"
+    form = {"viz_type": "echarts_timeseries_bar", "x_axis": axis, "metrics": [metric], "groupby": ["product_id"], "adhoc_filters": adhoc,
+            "row_limit": 100, "show_legend": False, "y_axis_format": "SMART_NUMBER", "rich_tooltip": True, "orientation": "vertical",
+            "xAxisForceCategorical": True, "x_axis_sort_asc": True, "x_axis_sort_series": "name", "x_axis_sort_series_ascending": True,
+            "truncateYAxis": False, "y_axis_bounds": [None, None], "x_axis_title": "Hour of the day, UTC", "x_axis_title_margin": 25}
+    x = {"columnType": "BASE_AXIS", "sqlExpression": axis, "label": axis, "expressionType": "SQL"}
+    return form, [_query(adhoc, [x, "product_id"], [metric], orderby=[[axis, True]], row_limit=100)]
+
+
+def sale_size() -> tuple[dict, list[dict]]:
+    adhoc, groupby = [any_time(HOURS_TIME)], ["product_id"]
+    metrics = ["sale_5pct_usd", "quiet_hour_usd", "typical_hour_usd", "first_hour_utc", "last_hour_utc", "hours", "minutes_without"]
+    form = {"viz_type": "table", "query_mode": "aggregate", "groupby": groupby, "metrics": metrics, "all_columns": [],
+            "adhoc_filters": adhoc, "row_limit": 100, "order_desc": True, "timeseries_limit_metric": "typical_hour_usd",
+            "show_cell_bars": False, "percent_metrics": [], "server_pagination": False}
+    return form, [_query(adhoc, groupby, metrics, orderby=[["typical_hour_usd", False]], row_limit=100)]
+
+
+HOUR_CHARTS = {
+    "size": ("How large is a sale? Quiet and typical hours", sale_size()),
+    "btc_day": ("BTC-USD: typical hour by time of day (USD, UTC)", by_hour_of_day("BTC-USD")),
+    "eth_day": ("ETH-USD: typical hour by time of day (USD, UTC)", by_hour_of_day("ETH-USD")),
+}
 CHARTS = {
     "trades": ("Crypto: trades", big_number("trades", ",d", "in the selected period")),
     "value": ("Crypto: traded value (USD)", big_number("notional_usd", "SMART_NUMBER", "price times size, B = billion")),
@@ -155,9 +209,10 @@ CHARTS = {
     "value_ts": ("Traded value per hour (USD)",
                  over_time("notional_usd", "SMART_NUMBER", viz="echarts_timeseries_bar", stack=True)),
     "buyers_ts": ("Buyer-driven share % per hour", over_time("buyer_share_pct", ".0f")),
-    "busiest": ("Busiest minutes by traded value", busiest_minutes()),
+    "busiest": ("The 50 busiest minutes by traded value", busiest_minutes()),
 }
-ROWS = [[("md", 12, 26)], [("trades", 4, 18), ("value", 4, 18), ("buyers", 4, 18)], [("btc", 6, 44), ("eth", 6, 44)],
+ROWS = [[("md", 12, 38)], [("trades", 4, 18), ("value", 4, 18), ("buyers", 4, 18)], [("size", 12, 22)],
+        [("btc_day", 6, 40), ("eth_day", 6, 40)], [("btc", 6, 44), ("eth", 6, 44)],
         [("value_ts", 6, 44), ("buyers_ts", 6, 44)], [("busiest", 12, 50)]]
 
 
@@ -173,7 +228,7 @@ def layout(chart_ids: dict[str, int]) -> dict:
                        "meta": {"background": "BACKGROUND_TRANSPARENT"}}
         for key, width, height in row:
             kind = "MARKDOWN" if key == "md" else "CHART"
-            meta = {"code": DESCRIPTION_MD} if key == "md" else {"chartId": chart_ids[key], "sliceName": CHARTS[key][0]}
+            meta = {"code": DESCRIPTION_MD} if key == "md" else {"chartId": chart_ids[key], "sliceName": (CHARTS | HOUR_CHARTS)[key][0]}
             item = f"{kind}-{key}"
             out[item] = {"type": kind, "id": item, "children": [], "parents": ["ROOT_ID", "GRID_ID", row_id],
                          "meta": {"width": width, "height": height, **meta}}
@@ -196,11 +251,16 @@ def native_filters(ds_id: int) -> list[dict]:
 
 
 def provision(api: Api) -> None:
-    ds_id = provision_dataset(api, provision_database(api))
+    db_id = provision_database(api)
+    ds_id = provision_dataset(api, db_id, TABLE, TIME, METRICS,
+                              "One minute price bars per product, computed by ClickHouse from the published trades.")
+    hours_id = provision_dataset(api, db_id, HOURS_TABLE, HOURS_TIME, HOUR_METRICS,
+                                 "Traded value per product and whole hour, from the one minute bars.", HOURS_SQL)
     existing = api.find("dashboard", "slug", SLUG)
     dash_id = existing["id"] if existing else api.call(
         "POST", "dashboard/", json={"dashboard_title": TITLE, "slug": SLUG, "published": True})["id"]
-    chart_ids = {key: upsert_chart(api, name, ds_id, built, dash_id) for key, (name, built) in CHARTS.items()}
+    chart_ids = {key: upsert_chart(api, name, source, built, dash_id)
+                 for source, group in ((ds_id, CHARTS), (hours_id, HOUR_CHARTS)) for key, (name, built) in group.items()}
     metadata = {"native_filter_configuration": native_filters(ds_id), "refresh_frequency": 0, "color_scheme": "supersetColors",
                 "label_colors": COLORS, "expanded_slices": {}, "timed_refresh_immune_slices": [], "default_filters": "{}",
                 "chart_configuration": {}}
@@ -217,7 +277,7 @@ def check(api: Api) -> int:
         return 1
     failed, shown = 0, {}
     charts = {c["slice_name"]: c["id"] for c in api.call("GET", f"dashboard/{dash['id']}/charts")["result"]}
-    for name, _ in CHARTS.values():
+    for name, _ in (CHARTS | HOUR_CHARTS).values():
         if name not in charts:
             failed += 1
             print(f"FAIL {name}: not on the dashboard")

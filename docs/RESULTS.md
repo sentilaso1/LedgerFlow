@@ -408,4 +408,4 @@ Behind; [the final count is due in January 2028](experiments/2027-01-01-company-
 
 - `marts.fct_crypto_trade`, 8,987,062 trades: full build 5.8 s, a run with nothing new 1.2 s. Two repairs of removed batches gave the checksum of the full build. [Details](ds/crypto_bars.md).
 - Drill with a real broker and a real sink: 2 of 2 rejected messages arrived in the dead-letter topic byte for byte, one of them with a byte that is not valid text; 2 of 2 valid trades were stored.
-- Crypto Market Intraday dashboard: 8 of 8 charts return rows; trades, traded value and buyer-driven share equal the trades in ClickHouse.
+- Crypto Market Intraday dashboard: 11 of 11 charts return rows; trades, traded value and buyer-driven share equal the trades in ClickHouse; typical and quiet hours equal a separate query in Trino.

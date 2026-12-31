@@ -256,7 +256,8 @@ python -m ledgerflow.serving bench --runs 20 --out reports/clickhouse_bench.json
 
 ### Dashboard
 
-The Superset dashboard **Crypto Market Intraday** reads `serving.bars_1m` as the user `bi`. It is created when Superset starts
+The Superset dashboard **Crypto Market Intraday** reads `serving.bars_1m` as the user `bi`: prices, traded value, the traded value of a
+typical and a quiet hour, and the hours of the day. An agent tried it in the role of an analyst ([trial](../user-trials/2027-01-01-crypto-dashboard.md)). It is created when Superset starts
 (profile `bi`) while ClickHouse is running, and skipped otherwise.
 
 ```bash
