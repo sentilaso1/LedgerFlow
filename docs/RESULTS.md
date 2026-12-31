@@ -383,3 +383,8 @@ Four local figures were added to the 20 of the model. Hit counties found: 205 of
 
 Of 30 random links by tax number 26 were right when checked in annual reports, of 30 by name also 26; 28 were needed. Sixteen known cases had shown no wrong link.
 [No table was published](experiments/2026-12-31-bank-sec-parents.md).
+
+## Replay of 2008 by loan losses (measured 2027-01-01)
+
+Failures from 2008 to 2010 in the weakest tenth of December 2007, of 322: scenario with the loss rates of 1991 and 1992 144, construction loans divided by equity plus allowance 163, watchlist score 107.
+The scenario missed Washington Mutual, IndyMac, BankUnited, Downey and Corus. [Nothing was added](experiments/2027-01-01-loan-loss-replay-2008.md).

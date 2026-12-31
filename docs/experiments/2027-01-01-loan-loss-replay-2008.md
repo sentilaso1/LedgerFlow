@@ -1,5 +1,7 @@
 # Replay of 2008: if borrowers stop paying, which bank runs out of equity first?
 
+**Result: two of four marks were missed and nothing is added.** A much simpler figure, construction loans compared with equity, found more failures than the scenario did.
+
 Date: 2027-01-01. Everything down to the line "Result" was pushed before any bank was ranked by this method and before any ranking was compared with a failure.
 
 ## Why a second method
@@ -34,3 +36,54 @@ If all four hold, the breaking point goes into the private report as a second ca
 
 Reported without a mark: for Washington Mutual, IndyMac, Downey Savings, BankUnited, Corus Bank, Colonial Bank and Integrity Bank, whether each is in the weakest tenth, every miss named; how many banks of the weakest tenth did not fail; and how many
 times the losses of 1991 and 1992 the years 2008 to 2010 really brought.
+
+---
+
+# Result (computed 2027-01-01, after the text above was pushed in commit `67eb634`)
+
+| Mark | Needed | Result | |
+| --- | --- | --- | --- |
+| 1. Failures up to 2010 in the weakest tenth of December 2007 | 50% | 144 of 322, 44.7% | **fail** |
+| 2. More than the best simple order | 180 | 144; construction loans alone found 163 | **fail** |
+| 3. The same from December 2006 | 40% | 137 of 316, 43.4% | pass |
+| 4. Rank correlation of stress loss and real loss | 0.3 | 0.51 in 7,424 banks | pass |
+
+| Weakest tenth of December 2007, 865 banks, ordered by | Failures 2008 to 2010, of 322 |
+| --- | ---: |
+| Construction loans divided by equity plus allowance | 163 (50.6%) |
+| Breaking point of this scenario | 144 (44.7%) |
+| Score of the watchlist model that day | 107 (33.2%) |
+| Risk-based capital ratio | 88 (27.3%) |
+| Equity to assets | 52 (16.1%) |
+
+None of these lists is a warning: 702 of the 865 banks with the most construction loans did not fail by the end of 2010.
+
+| Bank | Failed | Breaking point | Weakest tenth ends at 3.11 | Loans, September 2007 |
+| --- | --- | ---: | --- | --- |
+| Integrity Bank | 2008-08-29 | 1.49 | in it | |
+| Colonial Bank | 2009-08-14 | 3.04 | in it | |
+| Corus Bank | 2009-09-11 | 3.61 | **missed** | 80% construction |
+| IndyMac | 2008-07-11 | 6.88 | **missed** | 84% homes |
+| Washington Mutual | 2008-09-25 | 7.85 | **missed** | 78% homes |
+| BankUnited | 2009-05-21 | 9.55 | **missed** | 90% homes |
+| Downey Savings | 2008-11-21 | 25.01 | **missed** | 98% homes |
+
+## What it means
+
+- **The crisis before misleads about the next one.** Home loans lost 0.4% over 1991 and 1992. A scenario built on that calls lenders of home loans safe, and four of the five misses are such lenders.
+- Banks that were still there at the end of 2010 lost 2.8 times as much from 2008 to 2010 as the scenario says. That includes loans they took over from other banks.
+- The scenario ranks losses well. It is worse at failures than one plain figure.
+- **The watchlist model does not see construction loans at all**, and it found 107 failures where that figure alone found 163. This is a finding made on these data, not a tested improvement. A test in the model needs its own marks.
+
+## Two slips in the procedure
+
+- Savings institutions do not report farmland loans on their own, and the rules above would have left them out. This was noticed before computing, and their farmland loans were counted in "the rest". But the push of that change was refused by the
+  tooling and the computation ran, so **the change was not public beforehand**. By the first text (`--first-rules`) the verdict is the same: 44.6%, 124 against 145, 45.2% and 0.51.
+- For mark 3 the first run also counted failures of 2007. The rule says 2008 to 2010. Corrected: 43.4% instead of 42.9%.
+
+## Check
+
+An independent agent wrote its own code from the rules and got the same numbers, compared 342 raw values with the FDIC's service without a difference, and found the second slip. It read the first text more strictly, leaving savings institutions
+out of the loss rates too: 47.5% and 132 against 145, still a miss on both marks.
+
+Rerun: `python scripts/experiments/loan_loss_replay_2008.py --cache DIR`.
