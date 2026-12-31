@@ -64,7 +64,8 @@ Share of the failures within 12 months that sat in the tenth of banks with the m
 | 2014 to 2025 | 28% | 10% |
 
 It says little in calm years and a lot in both crises. A likely reason why the model does not gain: it is trained to find failures within 12 months. By then the bad loans are already in the report, whatever they were
-lent for. Construction loans tell more two or three years ahead, a question this model was never asked. This was not tested.
+lent for. Construction loans tell more two or three years ahead, a question this model was never asked. This was not tested
+here. **Later the same day it was, and the guess found no support:** [a model for three years](2027-01-01-three-year-list.md) did no better.
 
 ## Check
 

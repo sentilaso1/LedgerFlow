@@ -393,3 +393,8 @@ The scenario missed Washington Mutual, IndyMac, BankUnited, Downey and Corus. [N
 
 Two figures on construction and property loans were added to the 20 of the model. Failed banks caught 2007 to 2013: 250 of 509, as before. Since 2014: 44 of 58, as before. Figures exchanged between banks gave 248 on average.
 [Nothing was added](experiments/2027-01-01-construction-loans.md).
+
+## A list for two and three years ahead (measured 2027-01-01)
+
+22 December lists of 100 banks, failures between day 366 and day 1096: model trained for this horizon 119 of 2,200 places, present watchlist score 120, construction loans to capital 151 (125 of them on the lists of 2005 to 2009). 220 were needed.
+[Nothing was sealed](experiments/2027-01-01-three-year-list.md).
