@@ -1,5 +1,7 @@
 # Do local house prices and unemployment show a banking crisis earlier?
 
+**Result: no. Three of five marks were missed by a wide margin and nothing is added.** The numbers are at the end; everything above them was written first.
+
 Written on 2026-12-31, before any model with these figures was trained. Only coverage and the size of revisions had been looked at.
 
 ## Why
@@ -43,3 +45,42 @@ All five must hold. Then the four figures are proposed for the watchlist model a
 unemployment are closed for these years.
 
 Reported without a mark: banks caught 2001 to 2013, and the list of December 2007 alone.
+
+## Result, 2026-12-31
+
+Script: `scripts/experiments/local_economy.py`. 1,683,293 bank-quarters; 97% or more have each figure, 54% a metro index. Without the new figures the script gives exactly the scores of the watchlist.
+
+| Mark | Needed | Result | |
+| --- | --- | --- | --- |
+| 1. Hit counties found, of 440 | 230 | 205, today 208 | **fail** |
+| 2. Start of the crisis, of 170 | 60 | 41, today 40 | **fail** |
+| 3. Failed banks caught since 2014, of 58 | 42 | 46, today 44 | pass |
+| 4. More than with wrong places | 22 more | 4 fewer: the wrong places gave 209, 202 and 217 | **fail** |
+| 5. With figures as first published | 90% | 173 against 172 | pass |
+
+Without a mark: from 2007 to 2013 the 25 a quarter caught 236 of 509 failed banks, against 250 today. The list of December 2007 held 6 of 70 hit counties, against 7.
+
+Two more banks since 2014 are no gain: the models with wrong places caught 45, 45 and 46.
+
+### What this does and does not say
+
+House prices do go with failures. Of the 140 banks on the scoring date in December 2008 that failed within a year, 67 were in the fifth of banks whose house prices had fallen most and 12 in the fifth with the best
+prices. But the model does not rank better when it is told so. A likely reason is that the bad loans were already in the bank's own report by then. This was not tested.
+
+In December 2007 the falls were still small in most places, and the outcomes the model could learn from ended with 2006.
+
+House prices were later revised downwards: the change over one year that was published at the end of 2008 was 1.9 points better on average than the same change today. Tests that use today's index see a crisis
+too clearly. Here it made no difference.
+
+Limits: the place is the head office as listed today, not where the loans were made. Unemployment is by state only.
+
+### Check
+
+Before the result was accepted, 300 random rows were recomputed from the raw files: no difference. An independent agent then built the four figures and the two models for December 2007 and 2008 with its own
+code: 40 and 41 of 170 and the same scores. It also recounted 208 and 205 of 440. It did not recompute mark 5. In the exchange of places up to two places kept their own figures by chance; the effect is far too small to matter.
+
+A first run counted the banks of mark 3 by the year of the failure and not by the year of the list, as the backtest does. That gave 43 of 56. The table above uses the backtest's way.
+
+### What happens now
+
+As fixed above, house prices and unemployment are closed for these years.

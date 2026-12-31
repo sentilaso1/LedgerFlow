@@ -373,3 +373,8 @@ A county counts as hit when failed banks held 10% or more of its deposits. Lists
 have been on them: 47.3%. Past failure rates by equity gave 170 (38.6%). The mark was 50%.
 In 285 hit counties the number of bank branches fell 4.4 points more within three years than in similar counties of the same state (95% range 2.1 to 6.8; 0.4 the other way in the three years before). The mark was 5.
 [Both were missed, so there is no ranking](experiments/2026-12-31-county-exposure.md), only a [lookup table](ds/county_bank_deposits.md). An independent recomputation gave the same marks.
+
+## House prices and unemployment in the watchlist model (measured 2026-12-31)
+
+Four local figures were added to the 20 of the model. Hit counties found: 205 of 440 against 208, and 41 of 170 against 40 at the start of the crisis. Figures given to the wrong places found 209 on average.
+[Nothing was added](experiments/2026-12-31-local-economy.md).
