@@ -1,5 +1,7 @@
 # Which SEC company stands behind a bank?
 
+**Result: no table is published.** Both versions missed a mark. In version 2, 26 of 30 links by tax number and 26 of 30 by name were right, and 28 were needed. The two weaker ways were mostly wrong.
+
 Date: 2026-12-31. The rules and marks below were pushed before the links were built and before any link was checked by hand.
 
 ## Why
@@ -66,3 +68,36 @@ Marks:
 3. **One answer** per bank and day, as before.
 
 If mark 2 or 3 is missed, or a main group of mark 1, there is no version 3 on these files: the table stays unpublished.
+
+## Result of version 2, 2027-01-01
+
+1,834 links for 1,364 banks and 979 filers. Two agents that had not built the links and were not shown how they were made read the annual reports of 100 random links.
+
+| Mark | Needed | Result | |
+| --- | --- | --- | --- |
+| 1. By tax number | 28 of 30 | 26 | **fail** |
+| 1. By name, same state | 28 of 30 | 26 | **fail** |
+| 1. By name, other state | 18 of 20 | 2 | **fail** |
+| 1. By bank name | 18 of 20 | 5 | **fail** |
+| 2. The seven known cases | 7 | 7 | pass |
+| 2. Nine cases nobody had looked up | 7 right, none wrong | 7 right, 2 "none found" | pass |
+| 3. One answer per bank and day | no overlap | none | pass |
+
+Without the two weak ways Washington Mutual, IndyMac and NetBank would have no company again.
+
+### What went wrong
+
+- **By tax number and by name.** In 4 of the 8 wrong links the period began after the bank's certificate had ended. The Federal Reserve number lives on after a merger, the FDIC certificate does not, and the rules did not
+  cut the link there. In the whole table 72 of these 1,503 links have that fault. Three more are wrong at the day of a merger: the period ends just before or starts on the day the owner changed. One is a different company of the same name.
+- **By name, other state, and by bank name.** Bank names repeat. The only filer of a name in the country is usually another bank whose namesake never reported to the SEC. The known cases had hidden this: famous banks have rare names.
+
+The known cases passed and the random sample did not. A check on well-known cases alone would have let this table through.
+
+### Changes made while building
+
+"FSB" and other short forms of legal forms were first treated as names; they were added to the common words after the first build of version 2, when IndyMac was still missing. The nine new cases and the samples were opened after that.
+
+### What happens now
+
+As fixed above, there is no version 3 on these files. The code stays as an experiment with its tests, `scripts/experiments/bank_sec_parents.py`, and nothing in the pipeline uses it. Cutting links at the end of the certificate is the obvious repair.
+Whether it would be enough is not known: this sample has been used up, and a new attempt needs a new one, with its own marks.

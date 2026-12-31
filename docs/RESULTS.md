@@ -378,3 +378,8 @@ In 285 hit counties the number of bank branches fell 4.4 points more within thre
 
 Four local figures were added to the 20 of the model. Hit counties found: 205 of 440 against 208, and 41 of 170 against 40 at the start of the crisis. Figures given to the wrong places found 209 on average.
 [Nothing was added](experiments/2026-12-31-local-economy.md).
+
+## Banks linked to the SEC company behind them (measured 2027-01-01)
+
+Of 30 random links by tax number 26 were right when checked in annual reports, of 30 by name also 26; 28 were needed. Sixteen known cases had shown no wrong link.
+[No table was published](experiments/2026-12-31-bank-sec-parents.md).
