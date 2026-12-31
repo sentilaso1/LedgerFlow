@@ -411,7 +411,7 @@ def _finish_run(runner: Runner, run_id: str, t0: float, exit_code: int) -> int:
 
 def run(args: argparse.Namespace) -> int:
     datasets = [d.strip() for d in args.datasets.split(",") if d.strip()]
-    unknown = set(datasets) - set(fd.ALL_DATASETS) - set(fd.OPTIONAL_DATASETS)
+    unknown = set(datasets) - set(fd.ALL_DATASETS)
     if not datasets or unknown:
         print(f"unknown datasets: {sorted(unknown)}", file=sys.stderr)
         return 2

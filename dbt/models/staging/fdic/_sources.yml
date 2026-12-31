@@ -17,6 +17,8 @@ sources:
       - name: fdic_institutions
       - name: fdic_history
       - name: fdic_failures
+      - name: fdic_branches
+        description: Summary of Deposits branch survey rows from 1994 onward, one partition per year (YEAR).
       - name: treasury_dts_operating_cash
         description: Daily Treasury Statement table I (operating cash balance), Fiscal Data API strings. A missing value is the text null.
       - name: treasury_dts_deposits_withdrawals

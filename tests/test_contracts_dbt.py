@@ -254,3 +254,54 @@ def test_fdic_securities_contract_and_macros():
     assert "as double" not in sql
     assert "'repdte_format'" in sql and "'cert_not_null'" in sql and "'repdte_not_null'" in sql
     assert "cast(null as varchar)" in sql
+
+
+def test_fdic_branches_contract_and_macros():
+    branches = get_contract("fdic_branches")
+    assert branches.validate() == []
+    assert branches.domain == "banking"
+    assert branches.source.url == "https://api.fdic.gov/banks/sod"
+    assert branches.grain == "One row per branch (CERT, BRNUM) per year (June 30)."
+    assert branches.primary_key == ("id",)
+    assert branches.owner == "data-platform"
+    assert branches.freshness_sla_hours == 24 * 400
+    assert [c.name for c in branches.columns] == [
+        "id",
+        "cert",
+        "year",
+        "brnum",
+        "uninumbr",
+        "namefull",
+        "namebr",
+        "citybr",
+        "stalpbr",
+        "county_fips",
+        "cntynamb",
+        "zipbr",
+        "brsertyp",
+        "bkmo",
+        "depsumbr",
+        "depsum",
+        "asset",
+        "rssdid",
+        "rssdhcr",
+        "namehcr",
+        "sims_latitude",
+        "sims_longitude",
+    ]
+    not_null_cols = [c.name for c in branches.columns if not c.nullable]
+    assert not_null_cols == ["id", "cert", "year", "brnum", "county_fips", "depsumbr"]
+    money = [c for c in branches.columns if c.name in ("depsumbr", "depsum", "asset")]
+    assert all(c.logical_type == "decimal(20,0)" and c.unit == "USD thousands" for c in money)
+    coords = [c for c in branches.columns if c.name in ("sims_latitude", "sims_longitude")]
+    assert all(c.logical_type == "double" and c.nullable and c.unit is None for c in coords)
+    assert [inv.invariant_id for inv in branches.invariants] == ["row_count_reconciliation"]
+
+    keys = list(CONTRACTS)
+    assert keys[keys.index("fdic_failures") + 1] == "fdic_branches"
+
+    sql = render_macros(branches)
+    assert 'trim("stcntybr")' in sql and 'as "county_fips"' in sql
+    assert '"depsumbr" < 0' in sql and "'depsumbr_non_negative'" in sql
+    assert "cast(null as varchar)" in sql
+

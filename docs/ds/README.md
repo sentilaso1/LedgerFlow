@@ -7,6 +7,7 @@ Read the datasheet before you use a table in a model.
 | --- | --- | --- |
 | [bank_failure_features.md](bank_failure_features.md) | `ds.bank_failure_features` | Predict whether a US bank fails within 12 months. Point in time, labelled, split by time with an embargo |
 | [bank_watch.md](bank_watch.md) | `ds.bank_watch_scores`, `marts.fct_bank_solvency` | Which banks to review first each quarter, with a backtest against simple ratios |
+| [county_bank_deposits.md](county_bank_deposits.md) | `marts.fct_county_bank_deposits` | Which bank holds which share of a county's deposits, 1994 to now. For lookup, not a risk ranking |
 | [macro_daily.md](macro_daily.md) | `ds.macro_daily`, `ds.bank_failure_features_macro` | Daily Treasury, yield curve and EUR/USD features to join as of a date |
 | [company_fundamentals_pit.md](company_fundamentals_pit.md) | `ds.company_fundamentals_pit`, `marts.fct_financial_fact` | Company financial statement values as known on each month end. Bitemporal, with restatements |
 | [annual_report_signs.md](annual_report_signs.md) | `ds.annual_report_signs` | Two signs that go with annual reports the company later withdraws, with links to the filings |

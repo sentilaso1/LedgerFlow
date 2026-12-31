@@ -17,7 +17,7 @@ Sources and access status (checked from the development machine):
 
 | Domain | Source | Access |
 | --- | --- | --- |
-| Banking | FDIC BankFind API (financials, institutions, structure events, failures) | Reachable, HTTP 200 |
+| Banking | FDIC BankFind API (financials, institutions, structure events, failures, branch deposits) | Reachable, HTTP 200 |
 | Treasury and macro | US Treasury Fiscal Data API (Daily Treasury Statement, Debt to the Penny) | Reachable |
 | Treasury and macro | Treasury yield curve CSV, ECB daily reference rates | Reachable |
 | Companies | SEC EDGAR bulk company facts | Reachable; SEC requires a User-Agent with a contact email |

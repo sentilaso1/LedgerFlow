@@ -388,6 +388,65 @@ FDIC_FAILURES = Contract(
     freshness_sla_hours=24 * 100,
 )
 
+# ------------------------------------------------------------------ branches
+
+_BRANCHES_COLUMNS = (
+    Column("id", "string", False, "FDIC identifier of the branch-year record."),
+    Column("cert", "int", False, "FDIC certificate number identifying the institution."),
+    Column("year", "int", False, "Summary of Deposits survey year (as of June 30)."),
+    Column("brnum", "int", False, "Branch number within the institution (0 = main office)."),
+    Column("uninumbr", "int", True, "FDIC unique branch identifier across years."),
+    Column("namefull", "string", True, "Bank name."),
+    Column("namebr", "string", True, "Branch name."),
+    Column("citybr", "string", True, "City of the branch office."),
+    Column("stalpbr", "string", True, "Two-letter state abbreviation of the branch office."),
+    Column("county_fips", "int", False, "Five-digit state and county FIPS code.", source="STCNTYBR"),
+    Column("cntynamb", "string", True, "County name of the branch office."),
+    Column("zipbr", "string", True, "Postal ZIP code of the branch office."),
+    Column("brsertyp", "int", True, "Office type code (11 = full service brick and mortar)."),
+    Column("bkmo", "int", True, "Main office indicator (1 = main office)."),
+    Column("depsumbr", _MONEY, False, "Branch deposits as of June 30.", unit=_UNIT),
+    Column("depsum", _MONEY, True, "Bank domestic deposits.", unit=_UNIT),
+    Column("asset", _MONEY, True, "Total assets of the institution.", unit=_UNIT),
+    Column("rssdid", "int", True, "Federal Reserve RSSD identifier of the institution."),
+    Column("rssdhcr", "int", True, "Federal Reserve RSSD identifier of the regulatory high holder."),
+    Column("namehcr", "string", True, "Name of the regulatory high holder."),
+    Column("sims_latitude", "double", True, "Branch latitude in decimal degrees."),
+    Column("sims_longitude", "double", True, "Branch longitude in decimal degrees."),
+)
+
+FDIC_BRANCHES = Contract(
+    name="fdic_branches",
+    domain="banking",
+    description=(
+        "FDIC Summary of Deposits annual branch survey, one row per insured institution office as of "
+        "June 30 from 1994 onward. Amounts are reported in USD thousands."
+    ),
+    source=_src("sod"),
+    grain="One row per branch (CERT, BRNUM) per year (June 30).",
+    primary_key=("id",),
+    columns=_BRANCHES_COLUMNS,
+    rules=_casts(_BRANCHES_COLUMNS)
+    + (
+        Rule("id_not_null", "Record id must be present.", "id", "not_null"),
+        Rule("cert_not_null", "Certificate number must be present.", "cert", "not_null"),
+        Rule("year_not_null", "Survey year must be present.", "year", "not_null"),
+        Rule("brnum_not_null", "Branch number must be present.", "brnum", "not_null"),
+        Rule("county_fips_not_null", "County FIPS code must be present.", "county_fips", "not_null"),
+        Rule("depsumbr_not_null", "Branch deposits must be present.", "depsumbr", "not_null"),
+        Rule(
+            "depsumbr_non_negative",
+            "Branch deposits must not be negative.",
+            "depsumbr",
+            "range",
+            {"min": 0},
+        ),
+    ),
+    invariants=(_reconciliation("branches"),),
+    owner="data-platform",
+    freshness_sla_hours=24 * 400,
+)
+
 # ------------------------------------------------- Treasury, rates and FX (phase 4)
 
 _USD_M = "decimal(20,0)"
@@ -937,6 +996,7 @@ CONTRACTS: dict[str, Contract] = {
         FDIC_INSTITUTIONS,
         FDIC_HISTORY,
         FDIC_FAILURES,
+        FDIC_BRANCHES,
         TREASURY_DTS_OPERATING_CASH,
         TREASURY_DTS_FLOWS,
         TREASURY_DTS_DEBT,

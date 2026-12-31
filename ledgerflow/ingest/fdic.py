@@ -60,8 +60,15 @@ SPECS: dict[str, DatasetSpec] = {
     "failures": DatasetSpec("failures", "failures", uniform_keys=True),
 }
 AGG_NAME = "financials_agg"
-ALL_DATASETS = ["financials_agg", "institutions", "history", "failures", "financials", "securities"]
-OPTIONAL_DATASETS = ["branches"]
+ALL_DATASETS = [
+    "financials_agg",
+    "institutions",
+    "history",
+    "failures",
+    "financials",
+    "securities",
+    "branches",
+]
 
 
 def page_offsets(total: int, page_size: int = PAGE_SIZE) -> list[int]:

@@ -8,7 +8,7 @@ with latest as (
             row_number() over (partition by dataset, partition order by finished_at desc) as rn
         from {{ source('bronze', 'ingest_manifest') }}
         where status = 'ok'
-            and dataset in ('financials', 'securities', 'institutions', 'history', 'failures')
+            and dataset in ('financials', 'securities', 'institutions', 'history', 'failures', 'branches')
     )
     where rn = 1
 ),
@@ -22,6 +22,9 @@ bronze_n as (
     union all select 'institutions', 'all', count(*) from {{ source('bronze', 'fdic_institutions') }}
     union all select 'history', 'all', count(*) from {{ source('bronze', 'fdic_history') }}
     union all select 'failures', 'all', count(*) from {{ source('bronze', 'fdic_failures') }}
+    union all
+    select 'branches' as dataset, 'year=' || coalesce(year, '') as partition, count(*) as n
+    from {{ source('bronze', 'fdic_branches') }} group by 2
 ),
 
 processed_n as (
@@ -42,6 +45,12 @@ processed_n as (
     union all select 'history', 'all', count(*) from {{ ref('fdic_history_quarantine') }}
     union all select 'failures', 'all', count(*) from {{ ref('fdic_failures') }}
     union all select 'failures', 'all', count(*) from {{ ref('fdic_failures_quarantine') }}
+    union all
+    select 'branches' as dataset, 'year=' || cast(year as varchar) as partition, count(*) as n
+    from {{ ref('fdic_branches') }} group by 2
+    union all
+    select 'branches', 'year=' || coalesce(year, ''), count(*)
+    from {{ ref('fdic_branches_quarantine') }} group by 2
 ),
 
 processed as (

@@ -91,6 +91,79 @@ ECB euro foreign exchange reference rates, one row per currency per TARGET busin
 | --- | --- | --- |
 | row_count_reconciliation | For every ingested fx_daily partition in the latest successful run, rows reported by the source equal rows landed in bronze equal silver plus quarantine rows. | `SELECT * FROM bronze.ingest_manifest WHERE dataset = 'fx_daily' AND expected_rows <> bronze_rows` |
 
+## fdic_branches
+
+FDIC Summary of Deposits annual branch survey, one row per insured institution office as of June 30 from 1994 onward. Amounts are reported in USD thousands.
+
+- Domain: banking
+- Source: FDIC, <https://api.fdic.gov/banks/sod>
+- Access: Public BankFind REST API, paginated JSON, no API key required.
+- License: US government work, public domain.
+- Grain: One row per branch (CERT, BRNUM) per year (June 30).
+- Primary key: id
+- Duplicate primary key: the first row by `_ingested_at desc, _page, _row_in_page` is kept; later copies are quarantined with reason `duplicate_key`.
+- Owner: data-platform
+- Freshness SLA: 9600 hours
+
+### Columns
+
+| Name | Source field | Type | Nullable | Unit | Sensitivity | Valid range | Description |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| id | ID | string | no |  | public | all | FDIC identifier of the branch-year record. |
+| cert | CERT | int | no |  | public | all | FDIC certificate number identifying the institution. |
+| year | YEAR | int | no |  | public | all | Summary of Deposits survey year (as of June 30). |
+| brnum | BRNUM | int | no |  | public | all | Branch number within the institution (0 = main office). |
+| uninumbr | UNINUMBR | int | yes |  | public | all | FDIC unique branch identifier across years. |
+| namefull | NAMEFULL | string | yes |  | public | all | Bank name. |
+| namebr | NAMEBR | string | yes |  | public | all | Branch name. |
+| citybr | CITYBR | string | yes |  | public | all | City of the branch office. |
+| stalpbr | STALPBR | string | yes |  | public | all | Two-letter state abbreviation of the branch office. |
+| county_fips | STCNTYBR | int | no |  | public | all | Five-digit state and county FIPS code. |
+| cntynamb | CNTYNAMB | string | yes |  | public | all | County name of the branch office. |
+| zipbr | ZIPBR | string | yes |  | public | all | Postal ZIP code of the branch office. |
+| brsertyp | BRSERTYP | int | yes |  | public | all | Office type code (11 = full service brick and mortar). |
+| bkmo | BKMO | int | yes |  | public | all | Main office indicator (1 = main office). |
+| depsumbr | DEPSUMBR | decimal(20,0) | no | USD thousands | public | all | Branch deposits as of June 30. |
+| depsum | DEPSUM | decimal(20,0) | yes | USD thousands | public | all | Bank domestic deposits. |
+| asset | ASSET | decimal(20,0) | yes | USD thousands | public | all | Total assets of the institution. |
+| rssdid | RSSDID | int | yes |  | public | all | Federal Reserve RSSD identifier of the institution. |
+| rssdhcr | RSSDHCR | int | yes |  | public | all | Federal Reserve RSSD identifier of the regulatory high holder. |
+| namehcr | NAMEHCR | string | yes |  | public | all | Name of the regulatory high holder. |
+| sims_latitude | SIMS_LATITUDE | double | yes |  | public | all | Branch latitude in decimal degrees. |
+| sims_longitude | SIMS_LONGITUDE | double | yes |  | public | all | Branch longitude in decimal degrees. |
+
+### Rules
+
+| Rule | Column | Kind | Params | Severity | Description |
+| --- | --- | --- | --- | --- | --- |
+| cert_castable | cert | castable |  | reject | cert must be a valid int when present. |
+| year_castable | year | castable |  | reject | year must be a valid int when present. |
+| brnum_castable | brnum | castable |  | reject | brnum must be a valid int when present. |
+| uninumbr_castable | uninumbr | castable |  | reject | uninumbr must be a valid int when present. |
+| county_fips_castable | county_fips | castable |  | reject | county_fips must be a valid int when present. |
+| brsertyp_castable | brsertyp | castable |  | reject | brsertyp must be a valid int when present. |
+| bkmo_castable | bkmo | castable |  | reject | bkmo must be a valid int when present. |
+| depsumbr_castable | depsumbr | castable |  | reject | depsumbr must be a valid decimal(20,0) when present. |
+| depsum_castable | depsum | castable |  | reject | depsum must be a valid decimal(20,0) when present. |
+| asset_castable | asset | castable |  | reject | asset must be a valid decimal(20,0) when present. |
+| rssdid_castable | rssdid | castable |  | reject | rssdid must be a valid int when present. |
+| rssdhcr_castable | rssdhcr | castable |  | reject | rssdhcr must be a valid int when present. |
+| sims_latitude_castable | sims_latitude | castable |  | reject | sims_latitude must be a valid double when present. |
+| sims_longitude_castable | sims_longitude | castable |  | reject | sims_longitude must be a valid double when present. |
+| id_not_null | id | not_null |  | reject | Record id must be present. |
+| cert_not_null | cert | not_null |  | reject | Certificate number must be present. |
+| year_not_null | year | not_null |  | reject | Survey year must be present. |
+| brnum_not_null | brnum | not_null |  | reject | Branch number must be present. |
+| county_fips_not_null | county_fips | not_null |  | reject | County FIPS code must be present. |
+| depsumbr_not_null | depsumbr | not_null |  | reject | Branch deposits must be present. |
+| depsumbr_non_negative | depsumbr | range | {"min": 0} | reject | Branch deposits must not be negative. |
+
+### Invariants
+
+| Invariant | Description | SQL hint |
+| --- | --- | --- |
+| row_count_reconciliation | For every ingested branches partition in the latest successful run, rows reported by the source equal rows landed in bronze equal silver plus quarantine rows. | `SELECT * FROM bronze.ingest_manifest WHERE dataset = 'branches' AND expected_rows <> bronze_rows` |
+
 ## fdic_failures
 
 Bank failures and FDIC assistance transactions since 1934.

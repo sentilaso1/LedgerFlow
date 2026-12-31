@@ -68,7 +68,7 @@ def test_page_url_with_fields_and_unchanged_without():
         "&fields=CERT%2CREPDTE%2CSC%2CSCAF%2CSCAA%2CSCHF%2CSCHA%2CSCHTMRES%2CSCEQFV%2CBRO"
     )
     assert fd.SPECS["securities"].table == "bronze.fdic_securities"
-    assert fd.ALL_DATASETS[-1] == "securities"
+    assert fd.ALL_DATASETS[-2:] == ["securities", "branches"]
     assert fd.SECURITIES_FIRST_REPDTE == "19940331"
 
 
@@ -397,11 +397,11 @@ def test_branches_page_url_and_fetch_count():
     assert "limit=1&offset=0" in client.urls[0] and "filters=YEAR%3A2024" in client.urls[0]
 
 
-def test_default_datasets_do_not_include_branches(monkeypatch):
+def test_default_datasets_include_branches(monkeypatch):
     from ledgerflow.ingest import __main__ as ingest_main
 
-    assert "branches" not in fd.ALL_DATASETS
-    assert fd.OPTIONAL_DATASETS == ["branches"]
+    assert fd.ALL_DATASETS[-1] == "branches"
+    assert not hasattr(fd, "OPTIONAL_DATASETS")
 
     branches_calls = []
     monkeypatch.setattr(ingest_main, "load_settings", lambda: None)
@@ -425,7 +425,8 @@ def test_default_datasets_do_not_include_branches(monkeypatch):
 
     monkeypatch.setattr(ingest_main, "Runner", make_default_runner)
     assert ingest_main.main(["fdic"]) == 0
-    assert branches_calls == []
+    assert len(branches_calls) == 1
+    assert branches_calls[0][0][0] == fd.BRANCHES_FIRST_YEAR
 
     # Requesting branches explicitly via CLI works without fetching financials_agg.
     client = FakeClient([_branches_page(2024, [101], total=1), _branches_page(2024, [101])])

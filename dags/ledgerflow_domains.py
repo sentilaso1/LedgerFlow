@@ -42,6 +42,18 @@ def _params_for_domain(domain: str) -> dict[str, Param]:
                 pattern=common.REPDTE_PATTERN,
                 description="Last FDIC report date (YYYYMMDD).",
             ),
+            "year_from": Param(
+                "1994",
+                type="string",
+                pattern=common.YEAR_FROM_PATTERN,
+                description="First Summary of Deposits year (YYYY).",
+            ),
+            "year_to": Param(
+                "",
+                type=["null", "string"],
+                pattern=common.YEAR_TO_PATTERN,
+                description="Last Summary of Deposits year (YYYY); blank uses the current year.",
+            ),
             "force": Param(
                 False,
                 type="boolean",
@@ -92,6 +104,8 @@ def _ingest_env_for_domain(domain: str) -> dict[str, str]:
             **base,
             "LF_REPDTE_FROM": "{{ params.repdte_from }}",
             "LF_REPDTE_TO": "{{ params.repdte_to }}",
+            "LF_YEAR_FROM": "{{ params.year_from }}",
+            "LF_YEAR_TO": "{{ params.year_to or '' }}",
             "LF_FORCE": "{{ '1' if params.force else '0' }}",
         }
     if domain == "macro":

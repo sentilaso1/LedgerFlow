@@ -135,3 +135,43 @@ models:
       - name: run_risk_assessable
         description: True when both adjusted_equity_to_assets_pct and uninsured_deposits_pct are non-null.
         data_tests: [not_null]
+
+  - name: fct_county_bank_deposits
+    description: >
+      Booked bank deposits and local deposit market shares by county, survey year (June 30), and
+      institution from the FDIC Summary of Deposits (1994 onward). Deposits are booked deposits in
+      USD thousands: large banks book customers of other places at the main office.
+    meta:
+      owner: data-platform
+      consumer: banking and regional competition analysts studying county deposit concentration and branch footprint
+      freshness: published once a year by FDIC in September (as of June 30); rebuilt after each ingestion run
+    columns:
+      - name: year
+        description: Summary of Deposits survey year (as of June 30).
+        data_tests: [not_null]
+      - name: county_fips
+        description: Five-digit state and county FIPS code, left-padded with zeros.
+        data_tests: [not_null]
+      - name: county_name
+        description: County name standardized to one value per year and county (max of reported cntynamb).
+      - name: state
+        description: Two-letter state or territory abbreviation standardized per year and county (max of stalpbr).
+      - name: cert
+        description: FDIC certificate number identifying the institution.
+        data_tests: [not_null]
+      - name: bank_name
+        description: Institution name reported in the survey year (max of namefull).
+      - name: branches
+        description: Number of offices of the institution in the county in that survey year.
+      - name: main_office_here
+        description: True when the institution's main office (bkmo = 1) is located in the county.
+      - name: deposits_usd_k
+        description: Booked deposits of the institution across its offices in the county, in USD thousands.
+      - name: county_deposits_usd_k
+        description: Total booked deposits across all institutions in the county and survey year, in USD thousands.
+      - name: deposit_share
+        description: Share of county booked deposits held by the institution (double in [0, 1]; NULL when county_deposits_usd_k is 0).
+      - name: share_rank
+        description: Rank of the institution within (year, county_fips) ordered by deposits_usd_k descending, then cert ascending.
+      - name: banks_in_county
+        description: Number of distinct FDIC-insured institutions with offices in the county in that survey year.

@@ -366,3 +366,10 @@ figure and 4.01% for all reports. The mark was 15%. This is too close to build o
 companies with most earlier notices it was 11.2%, among the 200 latest filings 12.7%, and on a model's lists 13.9%. The model adds too
 little, so [the two simple signs are the result](experiments/2026-12-30-nonreliance-notices.md): 14.9% of reports with both signs were withdrawn, 3.0% with neither.
 These two are shares of all reports; the shares before them count only reports with a known outcome. On that basis the signs give 19.4% and 3.2%.
+
+## Counties hit by bank failures (measured 2026-12-31)
+
+A county counts as hit when failed banks held 10% or more of its deposits. Lists of 100 counties a year made from the scores, 2001 to 2024, contained 208 of the 440 hit counties that could
+have been on them: 47.3%. Past failure rates by equity gave 170 (38.6%). The mark was 50%.
+In 285 hit counties the number of bank branches fell 4.4 points more within three years than in similar counties of the same state (95% range 2.1 to 6.8; 0.4 the other way in the three years before). The mark was 5.
+[Both were missed, so there is no ranking](experiments/2026-12-31-county-exposure.md), only a [lookup table](ds/county_bank_deposits.md). An independent recomputation gave the same marks.

@@ -117,7 +117,9 @@ def test_watch_dag_chain_and_paths(dag_bag: Any) -> None:
 
 def test_params_env_isolation_and_jinja_syntax(dag_bag: Any) -> None:
     """Params exist on batch DAGs, never interpolate into bash_command, and templates parse cleanly."""
-    assert {"repdte_from", "repdte_to", "force"} <= set(dag_bag.dags["ledgerflow_fdic"].params)
+    assert {"repdte_from", "repdte_to", "year_from", "year_to", "force"} <= set(
+        dag_bag.dags["ledgerflow_fdic"].params
+    )
     assert {"year_from", "year_to", "force"} <= set(dag_bag.dags["ledgerflow_macro"].params)
     assert {"buckets", "force"} <= set(dag_bag.dags["ledgerflow_sec"].params)
 

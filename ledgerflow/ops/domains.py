@@ -179,6 +179,7 @@ FDIC_DOMAIN = DomainSpec(
         GoldTable(SCHEMA_MARTS, "fct_bank_solvency"),
         GoldTable(SCHEMA_MARTS, "dim_institution"),
         GoldTable(SCHEMA_MARTS, "fct_bank_failure"),
+        GoldTable(SCHEMA_MARTS, "fct_county_bank_deposits"),
         GoldTable(SCHEMA_MARTS, "agg_banking_quarter"),
         GoldTable(SCHEMA_MARTS, "agg_banking_state_quarter"),
         GoldTable(SCHEMA_MARTS, "agg_banking_size_quarter"),
@@ -191,6 +192,7 @@ FDIC_DOMAIN = DomainSpec(
         _fdic_recon("institutions"),
         _fdic_recon("history"),
         _fdic_recon("failures"),
+        _fdic_recon("branches"),
     ),
     sla_datasets=(
         _fdic_sla("financials"),
@@ -198,6 +200,7 @@ FDIC_DOMAIN = DomainSpec(
         _fdic_sla("institutions"),
         _fdic_sla("history"),
         _fdic_sla("failures"),
+        _fdic_sla("branches"),
     ),
 )
 

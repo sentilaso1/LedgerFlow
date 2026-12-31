@@ -151,6 +151,14 @@ def _ingest_snippet_for_source(source: str) -> str:
                     'args=(fdic --run-id "$LF_RUN_ID" '
                     '--repdte-from "$LF_REPDTE_FROM" --repdte-to "$LF_REPDTE_TO")'
                 ),
+                'if [ -n "${LF_YEAR_FROM:-}" ]; then',
+                '  [[ "$LF_YEAR_FROM" =~ ^[0-9]{4}$ ]] || { echo "invalid year_from" >&2; exit 2; }',
+                '  args+=(--year-from "$LF_YEAR_FROM")',
+                "fi",
+                'if [ -n "${LF_YEAR_TO:-}" ]; then',
+                '  [[ "$LF_YEAR_TO" =~ ^[0-9]{4}$ ]] || { echo "invalid year_to" >&2; exit 2; }',
+                '  args+=(--year-to "$LF_YEAR_TO")',
+                "fi",
                 'if [ "${LF_FORCE:-0}" = "1" ]; then args+=(--force); fi',
                 '"$PY_BIN" -m ledgerflow.ingest "${args[@]}"',
             ]

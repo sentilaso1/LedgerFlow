@@ -42,6 +42,7 @@ def test_domains_match_specification():
         "marts.fct_bank_solvency",
         "marts.dim_institution",
         "marts.fct_bank_failure",
+        "marts.fct_county_bank_deposits",
         "marts.agg_banking_quarter",
         "marts.agg_banking_state_quarter",
         "marts.agg_banking_size_quarter",
@@ -54,6 +55,7 @@ def test_domains_match_specification():
         "institutions",
         "history",
         "failures",
+        "branches",
     ]
     assert [s.contract_name for s in fdic.sla_datasets] == [
         "fdic_financials",
@@ -61,6 +63,7 @@ def test_domains_match_specification():
         "fdic_institutions",
         "fdic_history",
         "fdic_failures",
+        "fdic_branches",
     ]
 
     macro = get_domain("macro")
@@ -110,9 +113,9 @@ def test_iceberg_schemas_and_gold_deduplication():
         "stream",
     )
     # bank_failure_features_macro is shared by fdic and macro; ALL_GOLD_TABLES lists it once.
-    assert len(ALL_GOLD_TABLES) == 23
-    assert len({g.qualified_name for g in ALL_GOLD_TABLES}) == 23
-    assert len({g.name for g in ALL_GOLD_TABLES}) == 23
+    assert len(ALL_GOLD_TABLES) == 24
+    assert len({g.qualified_name for g in ALL_GOLD_TABLES}) == 24
+    assert len({g.name for g in ALL_GOLD_TABLES}) == 24
 
 
 def test_every_declared_dbt_model_and_contract_exists():

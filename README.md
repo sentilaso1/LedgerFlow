@@ -28,6 +28,7 @@ Bank answers are tested on every quarter since 2001, the last row on annual repo
 | What if rates rise or depositors leave? | A calculator answers for one bank. With 40% of uninsured deposits leaving it explains all three failures of spring 2023, but [152 to 294 other banks per quarter look the same, and nearly all were fine](docs/experiments/2026-12-30-rate-and-run-scenarios.md), so it is not used as a warning |
 | Can sound banks that are about to weaken be found a year ahead? | Not well enough. Two attempts beat every single ratio, the better one with 113 banks against 60, but [only 8.6% of its warnings came true](docs/experiments/2026-12-30-early-weakening-second-try.md) and 10% was the mark, so neither was added |
 | Which annual reports will the company itself withdraw? | Two signs help without a model: it withdrew figures in the last five years, and it filed more than 105 days after the year end. [With both, 15% were withdrawn within two years; with neither, 3%](docs/experiments/2026-12-30-nonreliance-notices.md) |
+| When a bank fails, can the counties it hits be named beforehand? | Not well enough. The scores found 47.3% of them, better than equity alone (38.6%), but [the mark was 50%](docs/experiments/2026-12-31-county-exposure.md). Hit counties lost 4.4 points more of their branches than similar ones in three years; the mark was 5. So there is a lookup table and no ranking |
 
 The second check was designed after 2023, so its past hits are not proof. To test the list on the future, each quarter's
 version is fingerprinted in [docs/watch/forecasts.json](docs/watch/forecasts.json) before the outcomes exist. The [track record](https://sentilaso1.github.io/LedgerFlow/bank-watch/track-record.html) scores it a year later, by rules fixed in advance. The public page names
@@ -71,6 +72,7 @@ Airflow runs the pipelines, Prometheus and Grafana watch them, and everything ru
 | --- | --- | --- |
 | Data scientist | Predict bank failure within 12 months | `ds.bank_failure_features` (point-in-time, labelled) |
 | Bank analyst, treasurer | Which banks to review this quarter, and how many | `ds.bank_watch_scores`, bank watchlist report |
+| County official, regional analyst | Which banks hold a county's deposits, 1994 to now | [`marts.fct_county_bank_deposits`](docs/ds/county_bank_deposits.md) |
 | Data scientist | Leak-free company fundamentals | `ds.company_fundamentals_pit` (bitemporal) |
 | Financial analyst | Which annual reports to read closely before using the numbers | [`ds.annual_report_signs`](docs/ds/annual_report_signs.md) |
 | Data scientist | Macro features for as-of joins | `ds.macro_daily` |
@@ -88,7 +90,7 @@ grain, rules and limits.
 
 | Domain | Source | Content |
 | --- | --- | --- |
-| Banking | FDIC BankFind API | Quarterly call reports, institutions, structure events, failures |
+| Banking | FDIC BankFind API | Quarterly call reports, institutions, structure events, failures, yearly deposits of every branch |
 | Treasury and macro | US Treasury Fiscal Data, Treasury yield CSV, ECB | Daily cash statement, public debt, yield curve, exchange rates |
 | Companies | SEC EDGAR bulk company facts | XBRL financial statement facts with filing dates |
 | Markets | Coinbase Exchange public API | Real-time BTC-USD and ETH-USD trades |
