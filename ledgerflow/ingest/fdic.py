@@ -13,6 +13,7 @@ log = logging.getLogger("ledgerflow.ingest")
 BASE_URL = "https://api.fdic.gov/banks"
 PAGE_SIZE = 10_000
 SECURITIES_FIRST_REPDTE = "19940331"  # fair values start with 1994
+BRANCHES_FIRST_YEAR = 1994
 
 
 class SourceError(RuntimeError):
@@ -43,12 +44,24 @@ SPECS: dict[str, DatasetSpec] = {
         uniform_keys=True,
         fields="CERT,REPDTE,SC,SCAF,SCAA,SCHF,SCHA,SCHTMRES,SCEQFV,BRO",
     ),
+    "branches": DatasetSpec(
+        "branches",
+        "sod",
+        partitioned=True,
+        uniform_keys=True,
+        fields=(
+            "CERT,YEAR,BRNUM,UNINUMBR,NAMEFULL,NAMEBR,CITYBR,STALPBR,STCNTYBR,CNTYNAMB,"
+            "ZIPBR,BRSERTYP,BKMO,DEPSUMBR,DEPSUM,ASSET,RSSDID,RSSDHCR,NAMEHCR,"
+            "SIMS_LATITUDE,SIMS_LONGITUDE"
+        ),
+    ),
     "institutions": DatasetSpec("institutions", "institutions"),
     "history": DatasetSpec("history", "history", filters="ORG_ROLE_CDE:FI"),
     "failures": DatasetSpec("failures", "failures", uniform_keys=True),
 }
 AGG_NAME = "financials_agg"
 ALL_DATASETS = ["financials_agg", "institutions", "history", "failures", "financials", "securities"]
+OPTIONAL_DATASETS = ["branches"]
 
 
 def page_offsets(total: int, page_size: int = PAGE_SIZE) -> list[int]:
@@ -165,6 +178,17 @@ def _validate(spec: DatasetSpec, data: FetchedDataset, label: str) -> None:
                 if set(rec) != first_keys:
                     log.warning("%s %s: key set differs from first record; using union", spec.name, label)
                     return
+
+
+def fetch_count(
+    client: JsonClient, spec: DatasetSpec, extra_filter: str = "", base_url: str = BASE_URL
+) -> tuple[str, int]:
+    """Return `(source_index, total)` from a single `limit=1` probe request."""
+    resp = client.get_json(page_url(spec, 0, limit=1, extra_filter=extra_filter, base_url=base_url))
+    payload = resp.payload
+    if "errors" in payload or "meta" not in payload:
+        raise SourceError(f"unexpected API response: {str(payload)[:300]}")
+    return payload["meta"]["index"]["name"], int(payload["meta"]["total"])
 
 
 def fetch_agg(client: JsonClient, base_url: str = BASE_URL) -> tuple[str, int, list[dict[str, Any]], Response]:

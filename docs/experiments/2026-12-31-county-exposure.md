@@ -1,5 +1,7 @@
 # When a bank fails, which counties are hit, and does it matter there?
 
+**Result: both questions just missed their marks. No ranking or map of counties is built.** The numbers are at the end; everything above them was written first.
+
 Written on 2026-12-31, before any result was computed. Only a sample of the branch data had been looked at, to check that counties and amounts are filled in.
 
 ## Who would use it, to decide what
@@ -66,3 +68,56 @@ Reported without a mark: the change in deposits, and in concentration (sum of sq
 | fail | any | No ranking. A plain table of who holds which share of a county, for looking up one county |
 
 Public files name no open bank, and no county together with a value from which an open bank could be recognised: in many counties one bank holds most deposits.
+
+## Result, 2026-12-31
+
+33 years, 2,898,836 branches, 3,236 county codes, 619 failures since July 1994. Script: `scripts/experiments/county_exposure.py`.
+
+### Question 1: 47.3%, needed 50%
+
+472 counties were hit, 440 of them could have been on a list.
+
+| | Found | Share |
+| --- | ---: | ---: |
+| Scores | 208 | 47.3% |
+| Past failure rate by equity | 170 | 38.6% |
+
+| Mark | Result | |
+| --- | --- | --- |
+| 1a. At least 50% | 47.3% | **fail** |
+| 1b. At least 5 points better | 8.6 points | pass |
+
+The first two lists of the crisis were the weak ones: 7 of 70 for December 2007 and 33 of 100 for December 2008. The scores learn from past failures, and there had been hardly any for years. Outside the
+lists of 2008 to 2011 they found 43 of 122.
+
+### Question 2: 4.4 points, needed 5
+
+285 hit counties in 37 states, with 4.4 comparison counties each on average. 64 more had fewer than 5 branches and 58 had no comparison county.
+
+| Difference to the comparison counties | Three years before | Three years after | 95% range after |
+| --- | ---: | ---: | --- |
+| Branches of all banks | 0.4 points | -4.4 points | -6.8 to -2.1 |
+| Deposits | 0.3 points | -9.3 points | -12.1 to -6.3 |
+| Concentration (0 to 10,000) | -75 | 70 | -39 to 204 |
+
+| Mark | Result | |
+| --- | --- | --- |
+| 2a. At least 5 points more lost | 4.4 | **fail** |
+| 2b. Range below 0 | up to -2.1 | pass |
+| 2c. Before less than half | 0.4 against 4.4 | pass |
+
+So hit counties did lose more branches than similar ones, and that was not under way before. The loss is smaller than what was fixed as worth acting on: 6.7% of branches in three years, of which about
+two thirds go with the failure. In the 89 counties where the failed banks held a quarter or more, the difference was 6.8 points. That group was looked at afterwards and proves nothing;
+a new test would need new failures.
+
+Deposits fell behind by 9.3 points. This had no mark. Part of it can be bookkeeping, when the buyer books the deposits elsewhere.
+
+### Check
+
+An independent agent wrote its own version from the rules above and got the same marks: 208 and 170 of 440, and -4.3 points. It found one error in the script: the years in which comparison counties
+had to be free of failures ran one year too long. Fixed; the difference went from -4.41 to -4.38. It tried 24 readings of the unclear points of question 2, such as how to measure the nearest
+county: -4.6 to -4.3, never 5. Leaving out the territories, or the states whose county codes changed, changes no mark.
+
+### What happens now
+
+As fixed above for this case: no ranking. A plain table of who holds which share of a county's deposits, for looking up one county.

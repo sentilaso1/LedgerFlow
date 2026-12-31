@@ -348,3 +348,258 @@ def test_cli_fetches_agg_when_only_securities_requested(monkeypatch):
     assert "agg_by=REPDTE" in client.urls[0]
     assert "fields=CERT%2CREPDTE" in client.urls[1]
     assert ("bronze.fdic_securities", "repdte", "20220930") in bronze.partitions
+
+
+def _branches_page(
+    year: int, uninumbrs: list[int], *, total: int | None = None, index: str = "sod_20261001"
+):
+    records = [
+        {
+            "data": {
+                "ID": f"{u}_{year}",
+                "CERT": 3511,
+                "YEAR": year,
+                "BRNUM": i,
+                "UNINUMBR": u,
+                "DEPSUMBR": 1000 * (i + 1),
+            },
+            "score": 0,
+        }
+        for i, u in enumerate(uninumbrs)
+    ]
+    row_total = len(uninumbrs) if total is None else total
+    return {"meta": {"total": str(row_total), "index": {"name": index}}, "data": records}
+
+
+def test_branches_page_url_and_fetch_count():
+    spec = fd.SPECS["branches"]
+    assert spec.table == "bronze.fdic_branches"
+    assert spec.endpoint == "sod"
+    assert spec.sort_by == "CERT"
+    assert spec.partitioned is True and spec.uniform_keys is True
+    assert fd.BRANCHES_FIRST_YEAR == 1994
+
+    expected_fields = (
+        "CERT%2CYEAR%2CBRNUM%2CUNINUMBR%2CNAMEFULL%2CNAMEBR%2CCITYBR%2CSTALPBR"
+        "%2CSTCNTYBR%2CCNTYNAMB%2CZIPBR%2CBRSERTYP%2CBKMO%2CDEPSUMBR%2CDEPSUM%2CASSET"
+        "%2CRSSDID%2CRSSDHCR%2CNAMEHCR%2CSIMS_LATITUDE%2CSIMS_LONGITUDE"
+    )
+    assert fd.page_url(spec, 0, extra_filter="YEAR:2024") == (
+        "https://api.fdic.gov/banks/sod?"
+        "limit=10000&offset=0&sort_by=CERT&sort_order=ASC"
+        f"&filters=YEAR%3A2024&fields={expected_fields}"
+    )
+
+    client = FakeClient([_branches_page(2024, [101], total=78500, index="sod_20261001")])
+    source_index, total = fd.fetch_count(client, spec, "YEAR:2024")
+    assert source_index == "sod_20261001" and total == 78500
+    assert len(client.urls) == 1
+    assert "limit=1&offset=0" in client.urls[0] and "filters=YEAR%3A2024" in client.urls[0]
+
+
+def test_default_datasets_do_not_include_branches(monkeypatch):
+    from ledgerflow.ingest import __main__ as ingest_main
+
+    assert "branches" not in fd.ALL_DATASETS
+    assert fd.OPTIONAL_DATASETS == ["branches"]
+
+    branches_calls = []
+    monkeypatch.setattr(ingest_main, "load_settings", lambda: None)
+    orig_runner = ingest_main.Runner
+
+    def make_default_runner(settings, run_id, source="fdic"):
+        r = orig_runner(
+            settings,
+            run_id,
+            client=FakeClient([]),
+            source=source,
+            landing=FakeLanding(),
+            bronze=FakeBronze(),
+        )
+        agg = [{"REPDTE": "20240331", "count": "1", "_index": "i"}]
+        monkeypatch.setattr(r, "run_agg", lambda write: agg)
+        monkeypatch.setattr(r, "run_whole", lambda spec: None)
+        monkeypatch.setattr(r, "run_partitioned", lambda *a, **kw: None)
+        monkeypatch.setattr(r, "run_branches", lambda *a, **kw: branches_calls.append((a, kw)))
+        return r
+
+    monkeypatch.setattr(ingest_main, "Runner", make_default_runner)
+    assert ingest_main.main(["fdic"]) == 0
+    assert branches_calls == []
+
+    # Requesting branches explicitly via CLI works without fetching financials_agg.
+    client = FakeClient([_branches_page(2024, [101], total=1), _branches_page(2024, [101])])
+    landing, bronze = FakeLanding(), FakeBronze()
+    monkeypatch.setattr(
+        ingest_main,
+        "Runner",
+        lambda settings, run_id, source="fdic": orig_runner(
+            settings, run_id, client=client, source=source, landing=landing, bronze=bronze
+        ),
+    )
+    rc = ingest_main.main(
+        ["fdic", "--datasets", "branches", "--year-from", "2024", "--year-to", "2024", "--workers", "1"]
+    )
+    assert rc == 0
+    assert len(client.urls) == 2 and all("/sod?" in u for u in client.urls)
+    assert ("bronze.fdic_branches", "year", "2024") in bronze.partitions
+
+
+def test_branches_one_partition_per_year():
+    from ledgerflow.ingest.__main__ import Runner
+
+    client = FakeClient(
+        [
+            _branches_page(2023, [101], total=2),
+            _branches_page(2023, [101, 102]),
+            _branches_page(2024, [201], total=1),
+            _branches_page(2024, [201]),
+        ]
+    )
+    landing, bronze = FakeLanding(), FakeBronze()
+    runner = Runner(None, "run-br", client=client, landing=landing, bronze=bronze)  # type: ignore[arg-type]
+
+    runner.run_branches(2023, 2024, workers=1, force=False)
+
+    assert len(client.urls) == 4
+    assert "limit=1&" in client.urls[0] and "filters=YEAR%3A2023" in client.urls[0]
+    assert "limit=10000&" in client.urls[1] and "filters=YEAR%3A2023" in client.urls[1]
+    assert "limit=1&" in client.urls[2] and "filters=YEAR%3A2024" in client.urls[2]
+    assert "limit=10000&" in client.urls[3] and "filters=YEAR%3A2024" in client.urls[3]
+
+    assert set(bronze.partitions) == {
+        ("bronze.fdic_branches", "year", "2023"),
+        ("bronze.fdic_branches", "year", "2024"),
+    }
+    assert landing.pages == [
+        ("branches", "year=2023", 1, "json"),
+        ("branches", "year=2024", 1, "json"),
+    ]
+    tbl_2023 = bronze.partitions[("bronze.fdic_branches", "year", "2023")]
+    tbl_2024 = bronze.partitions[("bronze.fdic_branches", "year", "2024")]
+    assert str(tbl_2023.schema.field("year").type) == "string"
+    assert tbl_2023["year"].to_pylist() == ["2023", "2023"]
+    assert tbl_2024["year"].to_pylist() == ["2024"]
+    assert "_partition" not in tbl_2023.column_names
+    assert runner.stats["branches"].bronze == 3 and runner.stats["branches"].failed == 0
+
+
+def test_branches_skip_when_unchanged():
+    from ledgerflow.ingest.__main__ import Runner
+
+    bronze = FakeBronze()
+    c1 = FakeClient([_branches_page(2024, [101], total=2), _branches_page(2024, [101, 102])])
+    r1 = Runner(None, "r1", client=c1, landing=FakeLanding(), bronze=bronze)  # type: ignore[arg-type]
+    r1.run_branches(2024, 2024, workers=1, force=False)
+    assert r1.stats["branches"].bronze == 2 and r1.stats["branches"].skipped == 0
+
+    # Same snapshot index and row count -> skipped after the limit=1 count probe.
+    c2 = FakeClient([_branches_page(2024, [101], total=2)])
+    r2 = Runner(None, "r2", client=c2, landing=FakeLanding(), bronze=bronze)  # type: ignore[arg-type]
+    r2.run_branches(2024, 2024, workers=1, force=False)
+    assert len(c2.urls) == 1 and "limit=1&" in c2.urls[0]
+    assert r2.stats["branches"].skipped == 1 and r2.stats["branches"].bronze == 0
+
+    # Force reloads even when snapshot and count match.
+    c3 = FakeClient([_branches_page(2024, [101], total=2), _branches_page(2024, [101, 102])])
+    r3 = Runner(None, "r3", client=c3, landing=FakeLanding(), bronze=bronze)  # type: ignore[arg-type]
+    r3.run_branches(2024, 2024, workers=1, force=True)
+    assert len(c3.urls) == 2 and r3.stats["branches"].skipped == 0 and r3.stats["branches"].bronze == 2
+
+
+def test_branches_empty_newest_year_is_no_failure(capsys):
+    from ledgerflow.ingest.__main__ import Runner
+
+    client = FakeClient(
+        [
+            _branches_page(2025, [101], total=1),
+            _branches_page(2025, [101]),
+            _branches_page(2026, [], total=0),
+        ]
+    )
+    bronze = FakeBronze()
+    runner = Runner(
+        None,  # type: ignore[arg-type]
+        "run-newest",
+        client=client,
+        landing=FakeLanding(),
+        bronze=bronze,
+    )
+
+    runner.run_branches(2025, 2026, workers=1, force=False)
+
+    assert len(client.urls) == 3
+    assert set(bronze.partitions) == {("bronze.fdic_branches", "year", "2025")}
+    assert runner.stats["branches"].failed == 0
+    assert runner.stats["branches"].skipped == 1
+    assert runner.stats["branches"].bronze == 1
+    out = capsys.readouterr().out
+    assert "2026" in out and "skipped" in out
+
+
+def test_branches_empty_older_year_is_failure(capsys, monkeypatch):
+    from ledgerflow.ingest import __main__ as ingest_main
+    from ledgerflow.ingest.__main__ import Runner
+
+    client = FakeClient(
+        [
+            _branches_page(2024, [], total=0),
+            _branches_page(2025, [101], total=1),
+            _branches_page(2025, [101]),
+        ]
+    )
+    bronze = FakeBronze()
+    runner = Runner(
+        None,  # type: ignore[arg-type]
+        "run-older",
+        client=client,
+        landing=FakeLanding(),
+        bronze=bronze,
+    )
+
+    runner.run_branches(2024, 2025, workers=1, force=False)
+
+    assert runner.stats["branches"].failed == 1
+    assert any("2024" in f for f in runner.stats["branches"].failures)
+    assert set(bronze.partitions) == {("bronze.fdic_branches", "year", "2025")}
+    assert "FAILED" in capsys.readouterr().err
+
+    # CLI exits non-zero when an older year returns 0 rows.
+    cli_client = FakeClient(
+        [
+            _branches_page(2024, [], total=0),
+            _branches_page(2025, [101], total=1),
+            _branches_page(2025, [101]),
+        ]
+    )
+    monkeypatch.setattr(ingest_main, "load_settings", lambda: None)
+    orig_runner = ingest_main.Runner
+    monkeypatch.setattr(
+        ingest_main,
+        "Runner",
+        lambda settings, run_id, source="fdic": orig_runner(
+            settings,
+            run_id,
+            client=cli_client,
+            source=source,
+            landing=FakeLanding(),
+            bronze=FakeBronze(),
+        ),
+    )
+    rc = ingest_main.main(
+        ["fdic", "--datasets", "branches", "--year-from", "2024", "--year-to", "2025", "--workers", "1"]
+    )
+    assert rc == 1
+
+
+def test_branches_row_of_another_year_is_failure():
+    from ledgerflow.ingest.__main__ import Runner
+
+    client = FakeClient([_branches_page(2024, [101], total=1), _branches_page(2023, [101])])
+    bronze = FakeBronze()
+    runner = Runner(None, "run-wrong", client=client, landing=FakeLanding(), bronze=bronze)  # type: ignore[arg-type]
+
+    runner.run_branches(2024, 2024, workers=1, force=False)
+
+    assert runner.stats["branches"].failed == 1
+    assert bronze.partitions == {}

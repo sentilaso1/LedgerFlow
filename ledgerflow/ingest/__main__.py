@@ -237,6 +237,60 @@ class Runner:
     ) -> None:
         self.run_partitioned("financials", agg_rows, lo, hi, workers, force)
 
+    def run_branches(
+        self, year_from: int, year_to: int, workers: int = 4, force: bool = False
+    ) -> None:
+        if year_from > year_to:
+            raise fd.SourceError(f"invalid year range: {year_from}..{year_to}")
+        spec = fd.SPECS["branches"]
+        years = list(range(year_from, year_to + 1))
+        stats = self._stats(spec.name)
+        latest = latest_ok_manifests(self.bronze.manifest_rows())
+
+        def work(year: int) -> None:
+            partition = f"year={year}"
+            extra_filter = f"YEAR:{year}"
+            started, t0 = utcnow(), time.time()
+            try:
+                source_index, expected = fd.fetch_count(self.client, spec, extra_filter)
+                if expected == 0:
+                    if year == year_to:
+                        stats.skipped += 1
+                        print(f"[{spec.name} {year}] skipped (0 rows, not published yet)")
+                        return
+                    raise fd.SourceError(f"{spec.name} {extra_filter}: source reports 0 rows")
+                if should_skip(latest.get((spec.name, partition)), source_index, expected, force):
+                    stats.skipped += 1
+                    print(
+                        f"[{spec.name} {year}] skipped "
+                        f"(unchanged: {expected:,} rows, index {source_index})"
+                    )
+                    return
+                data = fd.fetch_dataset(self.client, spec, extra_filter=extra_filter)
+                wrong = sum(str(rec.get("YEAR")) != str(year) for page in data.pages for rec in page.records)
+                if wrong:
+                    raise fd.SourceError(f"{spec.name} {extra_filter}: {wrong} rows carry another year")
+                self.load_one(
+                    spec.name,
+                    spec.table,
+                    data,
+                    partition,
+                    started,
+                    partition_col="year",
+                    partition_val=str(year),
+                )
+                print(
+                    f"[{spec.name} {year}] {data.landed_rows:,} rows, {len(data.pages)} pages, "
+                    f"{data.wire_bytes / 1e6:.1f} MB, {time.time() - t0:.1f}s"
+                )
+            except Exception as exc:  # keep other partitions going; reported at the end
+                stats.failed += 1
+                stats.failures.append(f"{year}: {exc}")
+                print(f"[{spec.name} {year}] FAILED: {exc}", file=sys.stderr)
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(work, years))
+
     def run_treasury_dataset(
         self,
         spec: tr.TreasurySpec,
@@ -357,10 +411,16 @@ def _finish_run(runner: Runner, run_id: str, t0: float, exit_code: int) -> int:
 
 def run(args: argparse.Namespace) -> int:
     datasets = [d.strip() for d in args.datasets.split(",") if d.strip()]
-    unknown = set(datasets) - set(fd.ALL_DATASETS)
+    unknown = set(datasets) - set(fd.ALL_DATASETS) - set(fd.OPTIONAL_DATASETS)
     if not datasets or unknown:
         print(f"unknown datasets: {sorted(unknown)}", file=sys.stderr)
         return 2
+    year_to = utcnow().year
+    if "branches" in datasets:
+        year_to = args.year_to if args.year_to is not None else year_to
+        if args.year_from > year_to:
+            print(f"--year-from ({args.year_from}) must be <= --year-to ({year_to})", file=sys.stderr)
+            return 2
     run_id = args.run_id or utcnow().strftime("%Y%m%dT%H%M%SZ")
     runner = Runner(load_settings(), run_id, source="fdic")
     t0 = time.time()
@@ -377,6 +437,8 @@ def run(args: argparse.Namespace) -> int:
                 runner.run_partitioned(
                     name, agg_rows, args.repdte_from, args.repdte_to, args.workers, args.force
                 )
+        if "branches" in datasets:
+            runner.run_branches(args.year_from, year_to, args.workers, args.force)
     except Exception as exc:
         print(f"FAILED: {exc}", file=sys.stderr)
         exit_code = 1
@@ -770,6 +832,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--datasets", default=",".join(fd.ALL_DATASETS))
     p.add_argument("--repdte-from", default="19840331")
     p.add_argument("--repdte-to", default="99991231", help="default: latest report date FDIC publishes")
+    p.add_argument("--year-from", type=int, default=fd.BRANCHES_FIRST_YEAR)
+    p.add_argument("--year-to", type=int, default=utcnow().year, help="default: current UTC year")
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--force", action="store_true", help="reload partitions even if unchanged")
     p.add_argument("--run-id", default=None)
