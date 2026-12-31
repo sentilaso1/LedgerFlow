@@ -72,7 +72,7 @@ Airflow runs the pipelines, Prometheus and Grafana watch them, and everything ru
 | --- | --- | --- |
 | Data scientist | Predict bank failure within 12 months | `ds.bank_failure_features` (point-in-time, labelled) |
 | Bank analyst, treasurer | Which banks to review this quarter, and how many | `ds.bank_watch_scores`, bank watchlist report |
-| County official, regional analyst | Which banks hold a county's deposits, 1994 to now | [`marts.fct_county_bank_deposits`](docs/ds/county_bank_deposits.md) |
+| County official, regional analyst | Which banks book the deposits at a county's branches, 1994 to now | [`marts.fct_county_bank_deposits`](docs/ds/county_bank_deposits.md) |
 | Data scientist | Leak-free company fundamentals | `ds.company_fundamentals_pit` (bitemporal) |
 | Financial analyst | Which annual reports to read closely before using the numbers | [`ds.annual_report_signs`](docs/ds/annual_report_signs.md) |
 | Data scientist | Macro features for as-of joins | `ds.macro_daily` |
