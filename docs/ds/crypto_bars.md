@@ -87,6 +87,23 @@ Snapshot taken at 16:53 UTC (the stream keeps running, so the live tables hold m
 Steady-state latency is dominated by the 30 second micro batch (about 15 s on average) plus the commit; the
 producer's own lag stayed in single-digit seconds.
 
+## How the tables are rebuilt
+
+`fct_crypto_trade` is incremental. The sink commits every micro batch at once with one `ingested_at`, so a run adds the batches that are
+not in the table yet. Bars and volatility are rebuilt in full from it.
+
+Measured on 2027-01-01 with 8,987,062 trades in 280 batches: a full build took 5.8 s, a run with nothing new 1.2 s. After removing the
+last three hours (8,059,462 trades), and again after removing one day in the middle (860,089), the next run restored a table with the
+same row count and the same checksum over all columns except the derived date as the full build. A first version compared trade ids instead of batches. It
+exceeded the memory limit of Trino and was dropped.
+
+**Do not leave deletes in this table.** The two test removals left Iceberg delete files behind. ClickHouse then had to read 14.2 million rows
+instead of 9.0 million, and its load ran out of memory. The views stayed on the last good copy. After a full refresh the load took 6.3 s. The
+pipeline itself never deletes from this table; after a manual delete, run a full refresh.
+
+SEC facts stay a full rebuild. A new filing also changes older rows, because it closes the version before it, so appending would leave
+two current versions.
+
 ## Grain and columns
 
 `fct_crypto_trade`: one row per (`product_id`, `trade_id`). `price` and `size` are exact `decimal(24,8)`,

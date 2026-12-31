@@ -39,11 +39,11 @@ SPEC = common.DrillSpec(
         "The isolated sink keeps running without failing the query, commits 2 valid rows to "
         "`<drill_ns>.coinbase_trades`, routes both corrupt payloads to "
         "`<drill_ns>.coinbase_trades_quarantine` with `missing_or_invalid:*` reasons, and reconciles "
-        "`sink_batches.rows_invalid == 2` while leaving real `coinbase.matches` and `stream.*` untouched."
+        "`sink_batches.rows_invalid == 2`, and copies both payloads byte for byte to `drill.poison.<id>.dlq`, while leaving real `coinbase.matches` and `stream.*` untouched."
     ),
     restoration=(
         "Stops and removes the ephemeral sink container, drops `<drill_ns>.*` tables and namespace in "
-        "Trino, and deletes the isolated `drill.poison.<id>` topic from Redpanda."
+        "Trino, and deletes the isolated topics `drill.poison.<id>` and `drill.poison.<id>.dlq` from Redpanda."
     ),
 )
 
@@ -76,7 +76,8 @@ def build_drill_payloads() -> tuple[tuple[bytes, bytes], ...]:
         },
         separators=(",", ":"),
     ).encode("utf-8")
-    poison_corrupt_json = b"{not-valid-json"
+    # \xff is not valid UTF-8: the dead-letter copy must keep it, while the text column in the table cannot
+    poison_corrupt_json = b"{not-valid-json\xff"
     poison_bad_decimal = json.dumps(
         {
             "trade_id": 3,
@@ -104,6 +105,17 @@ class IsolatedNamespaceCounts:
     reasons: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class DeadLetter:
+    source_offset: int
+    reason: str
+    value: bytes
+
+
+def dead_letter_name(topic: str) -> str:
+    return f"{topic}.dlq"
+
+
 class PoisonDrillBackend(Protocol):
     """Backend boundary for Redpanda topic, ephemeral sink container, and Trino checks."""
 
@@ -122,6 +134,8 @@ class PoisonDrillBackend(Protocol):
     def start_isolated_sink(self, *, container_name: str, topic: str, namespace: str) -> None: ...
 
     def read_isolated_counts(self, namespace: str) -> IsolatedNamespaceCounts | None: ...
+
+    def read_dead_letters(self, topic: str) -> tuple[DeadLetter, ...]: ...
 
     def cleanup(self, *, container_name: str, topic: str, namespace: str) -> None: ...
 
@@ -183,6 +197,7 @@ class LivePoisonDrillBackend:
                 "topic",
                 "create",
                 topic,
+                dead_letter_name(topic),
                 "--brokers",
                 "redpanda:9092",
                 "--partitions",
@@ -262,6 +277,29 @@ class LivePoisonDrillBackend:
             reasons=reasons,
         )
 
+    def read_dead_letters(self, topic: str) -> tuple[DeadLetter, ...]:
+        """Every record of the drill's dead-letter topic, in order."""
+        common.validate_isolated_stream_targets(topic, "drill_probe")
+        from confluent_kafka import Consumer, TopicPartition
+
+        consumer = Consumer(
+            {"bootstrap.servers": self._bootstrap, "group.id": f"{topic}.check", "enable.auto.commit": False}
+        )
+        found: list[DeadLetter] = []
+        try:
+            partition = TopicPartition(dead_letter_name(topic), 0, 0)
+            _, end = consumer.get_watermark_offsets(partition, timeout=15.0)
+            consumer.assign([partition])
+            while len(found) < end:
+                message = consumer.poll(15.0)
+                if message is None or message.error():
+                    raise RuntimeError(f"cannot read {dead_letter_name(topic)}: {message and message.error()}")
+                headers = {k: v.decode("utf-8") for k, v in message.headers() or []}
+                found.append(DeadLetter(int(headers["source_offset"]), headers["reason"], message.value()))
+        finally:
+            consumer.close()
+        return tuple(found)
+
     def cleanup(self, *, container_name: str, topic: str, namespace: str) -> None:
         common.validate_isolated_stream_targets(topic, namespace)
         ns = check_ident(namespace)
@@ -278,6 +316,7 @@ class LivePoisonDrillBackend:
                 "topic",
                 "delete",
                 topic,
+                dead_letter_name(topic),
                 "--brokers",
                 "redpanda:9092",
             ],
@@ -371,10 +410,21 @@ def run_poison_message_drill(
             all(r.startswith("missing_or_invalid:") for r in counts.reasons),
             f"unexpected quarantine reasons: {counts.reasons!r}",
         )
+        # a repeated batch may publish a record again, so compare each record once, by its source offset
+        letters = {d.source_offset: d for d in backend.read_dead_letters(before.topic)}
+        common.expect(
+            {o: d.value for o, d in letters.items()} == {1: payloads[1][1], 3: payloads[3][1]},
+            f"dead-letter topic does not hold exactly the 2 poison payloads unchanged: {letters!r}",
+        )
+        common.expect(
+            tuple(letters[o].reason for o in sorted(letters)) == counts.reasons,
+            "dead-letter reasons differ from the quarantine table",
+        )
         return [
             f"{before.namespace}.coinbase_trades stored 2/2 valid rows without query crash",
             f"{before.namespace}.coinbase_trades_quarantine captured 2/2 poison rows ({counts.reasons})",
             f"{before.namespace}.sink_batches reconciled rows_invalid=2",
+            f"{dead_letter_name(before.topic)} holds the same 2 records byte for byte, with the same reasons",
         ]
 
     def restore(before: _PoisonDrillState) -> None:

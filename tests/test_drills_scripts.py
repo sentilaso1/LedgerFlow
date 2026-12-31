@@ -7,6 +7,8 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import pytest
+
 from ledgerflow.metrics.collect import OpsMetricsSnapshot
 from ledgerflow.ops.domains import get_domain
 from ledgerflow.ops.store import (
@@ -19,7 +21,7 @@ from ledgerflow.ops.store import (
 from ledgerflow.ops.warehouse import ManifestDatasetStat
 from scripts.drills import catalog_down, common, missing_row, poison_message, sink_crash
 from scripts.drills.common import CommandResult, ComposeClient
-from scripts.drills.poison_message import IsolatedNamespaceCounts
+from scripts.drills.poison_message import DeadLetter, IsolatedNamespaceCounts
 
 NOW = datetime(2026, 12, 29, 17, 0, 0, tzinfo=timezone.utc)
 
@@ -311,7 +313,11 @@ def test_sink_crash_drill_detects_stall_and_verifies_zero_duplicates() -> None:
     assert "PASS [sink_crash]" in out.getvalue()
 
 
-def test_poison_message_drill_uses_isolated_targets_and_cleans_up() -> None:
+REASONS = ("missing_or_invalid:product_id,trade_id,trade_time,price,size", "missing_or_invalid:price")
+
+
+@pytest.mark.parametrize("damage", [b"", b" "])
+def test_poison_message_drill_uses_isolated_targets_and_cleans_up(damage: bytes) -> None:
     class _FakePoisonBackend:
         def __init__(self) -> None:
             self.topics: set[str] = set()
@@ -333,6 +339,7 @@ def test_poison_message_drill_uses_isolated_targets_and_cleans_up() -> None:
             assert topic.startswith("drill.poison.")
             assert len(payloads) == 4
             self.topics.add(topic)
+            self.payloads = payloads
 
         def start_isolated_sink(self, *, container_name: str, topic: str, namespace: str) -> None:
             assert container_name.startswith("ledgerflow-drill-poison-")
@@ -346,11 +353,13 @@ def test_poison_message_drill_uses_isolated_targets_and_cleans_up() -> None:
                 valid_rows=2,
                 quarantine_rows=2,
                 batch_invalid_rows=2,
-                reasons=(
-                    "missing_or_invalid:product_id,trade_id,trade_time,price,size",
-                    "missing_or_invalid:price",
-                ),
+                reasons=REASONS,
             )
+
+        def read_dead_letters(self, topic: str) -> tuple[DeadLetter, ...]:
+            assert topic in self.topics
+            # the first record twice, as after a repeated batch
+            return tuple(DeadLetter(o, REASONS[i], self.payloads[o][1] + damage) for i, o in ((0, 1), (0, 1), (1, 3)))
 
         def cleanup(self, *, container_name: str, topic: str, namespace: str) -> None:
             del container_name
@@ -369,11 +378,14 @@ def test_poison_message_drill_uses_isolated_targets_and_cleans_up() -> None:
         err=err,
     )
 
-    assert rc == 0, err.getvalue()
+    assert rc == (1 if damage else 0), err.getvalue()
     assert backend.cleaned is True
     assert backend.topics == set()
     assert backend.namespaces == set()
-    assert "PASS [poison_message]" in out.getvalue()
+    if damage:
+        assert "2 poison payloads unchanged" in err.getvalue()
+    else:
+        assert "PASS [poison_message]" in out.getvalue()
 
 
 def test_catalog_down_drill_verifies_exporter_partial_degradation_and_recovery() -> None:

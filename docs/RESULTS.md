@@ -403,3 +403,9 @@ Two figures on construction and property loans were added to the 20 of the model
 
 200 annual reports filed in 2025 whose profit the model expects to change, sealed before any outcome was looked at. Changed by 2026-12-28: 12, best simple order 11, average of 2016 to 2024 at the same point 21.1.
 Behind; [the final count is due in January 2028](experiments/2027-01-01-company-lists-sealed.md).
+
+## Incremental trades, dead-letter topic, ClickHouse dashboard (measured 2027-01-01)
+
+- `marts.fct_crypto_trade`, 8,987,062 trades: full build 5.8 s, a run with nothing new 1.2 s. Two repairs of removed batches gave the checksum of the full build. [Details](ds/crypto_bars.md).
+- Drill with a real broker and a real sink: 2 of 2 rejected messages arrived in the dead-letter topic byte for byte, one of them with a byte that is not valid text; 2 of 2 valid trades were stored.
+- Crypto Market Intraday dashboard: 8 of 8 charts return rows; trades, traded value and buyer-driven share equal the trades in ClickHouse.

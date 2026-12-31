@@ -251,6 +251,7 @@ services:
       # provisioning (infra/superset/provision.py) runs inside this container once the server is up
       SUPERSET_URL: http://localhost:8088
       TRINO_URI: trino://${TRINO_USER:-ledgerflow}@trino:8080/iceberg
+      CLICKHOUSE_URI: clickhousedb://bi:${CLICKHOUSE_BI_PASSWORD:-ledgerflow-dev-bi}@clickhouse:8123/serving
       BI_SCHEMA: ${BI_SCHEMA:-published}
     entrypoint: ["/bin/sh", "/provision/serve.sh"]
     volumes:
@@ -295,7 +296,7 @@ services:
       start_period: 15s
     mem_limit: 1536m
 
-  # One-shot: create the topic (2 partitions, 7 day retention) if it does not exist.
+  # One-shot: create the topic (2 partitions, 7 days) and its dead-letter topic (1 partition, 30 days) if missing.
   redpanda-init:
     image: redpandadata/redpanda:v25.3.1
     profiles: [stream]
@@ -309,6 +310,8 @@ services:
         B=redpanda:9092
         rpk topic describe coinbase.matches --brokers $$B >/dev/null 2>&1 \
           || rpk topic create coinbase.matches --brokers $$B --partitions 2 --replicas 1 -c retention.ms=604800000
+        rpk topic describe coinbase.matches.dlq --brokers $$B >/dev/null 2>&1 \
+          || rpk topic create coinbase.matches.dlq --brokers $$B --partitions 1 --replicas 1 -c retention.ms=2592000000
         rpk topic describe coinbase.matches --brokers $$B | head -12
     restart: "no"
     mem_limit: 256m

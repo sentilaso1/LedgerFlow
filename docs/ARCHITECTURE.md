@@ -118,7 +118,7 @@ See [governance/ACCESS.md](governance/ACCESS.md) for who may read what.
 Coinbase WebSocket matches and REST backfill, for BTC-USD and ETH-USD, go through an idempotent producer into the
 topic `coinbase.matches` (2 partitions, 7 days retention). Spark Structured Streaming reads it in 30 second
 micro batches and merges into `stream.coinbase_trades` on the natural key, with checkpointed offsets. Unreadable
-records go to a quarantine table. dbt (`tag:stream`) builds `marts.fct_crypto_trade`, `ds.crypto_bars_1m` and
+records go to a quarantine table and, unchanged, to the dead-letter topic `coinbase.matches.dlq`. dbt (`tag:stream`) builds `marts.fct_crypto_trade`, `ds.crypto_bars_1m` and
 `ds.crypto_realized_vol`. The `crypto` domain in Airflow rebuilds and publishes them.
 Details: [ds/crypto_bars.md](ds/crypto_bars.md).
 

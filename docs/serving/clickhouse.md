@@ -254,5 +254,26 @@ python -m ledgerflow.serving verify
 python -m ledgerflow.serving bench --runs 20 --out reports/clickhouse_bench.json
 ```
 
+### Dashboard
+
+The Superset dashboard **Crypto Market Intraday** reads `serving.bars_1m` as the user `bi`. It is created when Superset starts
+(profile `bi`) while ClickHouse is running, and skipped otherwise.
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile serve --profile bi up -d --wait superset
+
+# Every chart returns rows, and the three big numbers equal the trades in ClickHouse
+docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile serve --profile bi \
+  exec superset python /provision/provision_serving.py --check
+```
+
+![Crypto Market Intraday dashboard](../img/crypto-market-intraday.png)
+
+### Tests
+
+`tests/integration/test_serving_clickhouse.py` runs the SQL files of this layer on a real ClickHouse in a container, in CI too: exact
+bars, the double count of a repeated insert, as-of answers before and after a restatement, yearly totals before and after a merge, the
+switch between colours, and what the user `bi` may not do.
+
 In Airflow, the manual DAG `ledgerflow_serving` (`dags/ledgerflow_serving.py`, paused on creation,
 `max_active_runs = 1`) runs `rebuild >> verify`.

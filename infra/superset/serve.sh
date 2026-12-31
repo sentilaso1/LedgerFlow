@@ -5,7 +5,7 @@ set -u
 rm -f /tmp/provisioned
 /usr/bin/run-server.sh &
 SERVER=$!
-if python /provision/provision.py; then
+if python /provision/provision.py && python /provision/provision_serving.py; then
     touch /tmp/provisioned
 else
     echo "provisioning failed; stopping" >&2

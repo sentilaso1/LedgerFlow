@@ -71,6 +71,23 @@ docker compose --env-file .env -f infra/docker-compose.yml --profile core --prof
 python -m ledgerflow.ops maintenance --retention-days 7
 ```
 
+- **Rejected messages (rows in the quarantine table):** The sink does not stop for them. The same records are in the topic
+  `coinbase.matches.dlq` for 30 days, byte for byte, with the headers `reason`, `source_topic`, `source_partition`,
+  `source_offset` and `batch_id`. A crash can put a record there twice; the source headers tell which one it is.
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile stream exec redpanda \
+  rpk topic consume coinbase.matches.dlq --offset :end
+```
+
+  To replay, first correct the payloads or the parser. A record sent back unchanged is rejected again. Then produce the
+  corrected JSON to `coinbase.matches` with the product as key. A trade that is already stored is not added twice:
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml --profile core --profile stream exec -T redpanda \
+  rpk topic produce coinbase.matches --key BTC-USD < corrected.jsonl
+```
+
 ## Verify
 
 1. Confirm `ledgerflow_stream_last_batch_age_seconds` drops below 60 seconds and topic/sink `trade_id` values

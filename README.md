@@ -63,7 +63,7 @@ flowchart LR
   GATE -->|fail| STOP["nothing changes for users"]
   PUB --> WATCH["Bank watchlist"]
   PUB --> BI["Superset dashboards"]
-  PUB --> CH["ClickHouse lookups"]
+  PUB --> CH["ClickHouse: fast lookups, crypto dashboard"]
   PUB --> DS["Notebooks"]
 ```
 
@@ -83,6 +83,7 @@ Airflow runs the pipelines, Prometheus and Grafana watch them, and everything ru
 | Data scientist | Macro features for as-of joins | `ds.macro_daily` |
 | Data scientist | Market features | `ds.crypto_bars_1m`, `ds.crypto_realized_vol` |
 | BI analyst | Banking system health by state and size | Banking System Health dashboard |
+| BI analyst | Crypto prices, volume and buyer or seller pressure by the minute | Crypto Market Intraday dashboard, on ClickHouse |
 | BI analyst | Merger history, deposit share | `marts.dim_institution` (SCD2), `marts.fct_bank_quarter` |
 | BI analyst | Compare company financials | Company Financials Explorer dashboard |
 | BI analyst | Treasury liquidity, debt, rates | `marts.fct_treasury_cash_daily`, `marts.fct_public_debt_daily`, `marts.fct_yield_curve_daily` |

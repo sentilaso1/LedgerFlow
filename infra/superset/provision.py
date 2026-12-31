@@ -553,7 +553,8 @@ def chart_country_map(table: str, metric: str) -> tuple[dict, list[dict]]:
 
 def upsert_chart(api: Api, name: str, ds_id: int, built: tuple[dict, list[dict]], dashboard_id: int) -> int:
     form, queries = built
-    form = {**form, "datasource": f"{ds_id}__table"}
+    # without a named scheme Superset 6 draws every series of a chart in the same theme colour
+    form = {"color_scheme": "supersetColors", **form, "datasource": f"{ds_id}__table"}
     context = {"datasource": {"id": ds_id, "type": "table"}, "force": False, "queries": queries,
                "form_data": form, "result_format": "json", "result_type": "full"}
     body = {"slice_name": name, "viz_type": form["viz_type"], "datasource_id": ds_id, "datasource_type": "table",

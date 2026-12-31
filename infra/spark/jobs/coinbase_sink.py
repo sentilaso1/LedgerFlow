@@ -5,8 +5,11 @@ Delivery semantics: the Kafka source checkpoints offsets, and every micro batch 
 crash between the Iceberg commit and the checkpoint therefore inserts nothing, and a trade delivered twice by
 the producer (WebSocket plus REST backfill) is stored once. A record that cannot become a valid trade is never
 dropped: its raw value goes to `stream.coinbase_trades_quarantine` with the reason, keyed by its Kafka offset.
+The same record then goes, byte for byte, to the dead-letter topic, where Kafka tools can inspect and replay it. The table
+holds each record once. The topic may hold a record twice after a crash, so readers identify it by its source_* headers.
 
-Configuration (environment): KAFKA_BOOTSTRAP, KAFKA_TOPIC, ICEBERG_REST_URI, S3_ENDPOINT, S3_ACCESS_KEY,
+Configuration (environment): KAFKA_BOOTSTRAP, KAFKA_TOPIC, KAFKA_DLQ_TOPIC (default: the topic plus `.dlq`; empty
+switches it off), ICEBERG_REST_URI, S3_ENDPOINT, S3_ACCESS_KEY,
 S3_SECRET_KEY, S3_REGION, CHECKPOINT_DIR, TRIGGER_SECONDS, MAX_OFFSETS_PER_TRIGGER, READY_FILE,
 STREAM_NAMESPACE (Iceberg namespace, default `stream`; a test run uses its own).
 """
@@ -17,6 +20,7 @@ import json
 import logging
 import os
 import sys
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -34,6 +38,7 @@ BATCHES = f"{NAMESPACE}.sink_batches"
 # The WebSocket feed truncates a trade's time and the REST API rounds it, so the same trade can differ by a
 # microsecond between the two. The time bounds of the MERGE only prune files; the margin keeps them from hiding a match.
 PRUNE_MARGIN = timedelta(seconds=1)
+DLQ_HEADERS = ("reason", "source_topic", "source_partition", "source_offset", "batch_id")
 REQUIRED = ("product_id", "trade_id", "trade_time", "price", "size")
 
 MESSAGE_SCHEMA = StructType(
@@ -103,6 +108,8 @@ def parse_messages(raw: DataFrame, ingested_at: datetime) -> DataFrame:
     parsed = raw.select(
         F.from_json(F.col("value").cast("string"), MESSAGE_SCHEMA).alias("m"),
         F.col("value").cast("string").alias("raw_value"),
+        F.col("key").alias("kafka_key"),
+        F.col("value").alias("kafka_value"),
         F.col("topic").alias("kafka_topic"),
         F.col("partition").alias("kafka_partition"),
         F.col("offset").alias("kafka_offset"),
@@ -124,6 +131,8 @@ def parse_messages(raw: DataFrame, ingested_at: datetime) -> DataFrame:
         F.lit(ingested_at).cast("timestamp").alias("ingested_at"),
         F.col("raw_value"),
         F.col("kafka_topic"),
+        F.col("kafka_key"),
+        F.col("kafka_value"),
     )
 
 
@@ -134,7 +143,7 @@ def split_valid(df: DataFrame) -> tuple[DataFrame, DataFrame]:
         valid = valid & F.col(name).isNotNull()
     bad_fields = F.concat_ws(",", *[F.when(F.col(name).isNull(), F.lit(name)) for name in REQUIRED])
     reason = F.concat(F.lit("missing_or_invalid:"), bad_fields)
-    return df.filter(valid).drop("raw_value", "kafka_topic"), df.filter(~valid).withColumn("reason", reason)
+    return df.filter(valid).drop("raw_value", "kafka_topic", "kafka_key", "kafka_value"), df.filter(~valid).withColumn("reason", reason)
 
 
 def quarantine(spark: SparkSession, invalid: DataFrame, query_id: str, batch_id: int, now: datetime) -> None:
@@ -149,6 +158,35 @@ def quarantine(spark: SparkSession, invalid: DataFrame, query_id: str, batch_id:
         f"MERGE INTO {QUARANTINE} t USING batch_quarantine s ON t.kafka_topic = s.kafka_topic "
         "AND t.kafka_partition = s.kafka_partition AND t.kafka_offset = s.kafka_offset "
         "WHEN NOT MATCHED THEN INSERT *"
+    )
+
+
+def dead_letter_topic(env: Mapping[str, str]) -> str | None:
+    """Topic for rejected records, or None when KAFKA_DLQ_TOPIC is set to an empty string."""
+    source = env.get("KAFKA_TOPIC", "coinbase.matches")
+    topic = env.get("KAFKA_DLQ_TOPIC", f"{source}.dlq").strip()
+    if topic == source:
+        raise ValueError("KAFKA_DLQ_TOPIC must differ from KAFKA_TOPIC, or the sink would read its own rejects")
+    return topic or None
+
+
+def publish_dead_letters(invalid: DataFrame, batch_id: int, bootstrap: str, topic: str) -> None:
+    """Copy rejected records to the dead-letter topic. A failure fails the batch, which Spark then repeats."""
+    values = {
+        "reason": F.col("reason"),
+        "source_topic": F.col("kafka_topic"),
+        "source_partition": F.col("kafka_partition").cast("string"),
+        "source_offset": F.col("kafka_offset").cast("string"),
+        "batch_id": F.lit(str(batch_id)),
+    }
+    headers = F.array(*[F.struct(F.lit(n).alias("key"), values[n].cast("binary").alias("value")) for n in DLQ_HEADERS])
+    (
+        invalid.select(F.col("kafka_key").alias("key"), F.col("kafka_value").alias("value"), headers.alias("headers"))
+        .write.format("kafka")
+        .option("kafka.bootstrap.servers", bootstrap)
+        .option("includeHeaders", "true")
+        .option("topic", topic)
+        .save()
     )
 
 
@@ -181,7 +219,7 @@ def checkpoint_query_id(checkpoint_dir: str) -> str:
     return json.loads(Path(checkpoint_dir, "metadata").read_text(encoding="utf-8"))["id"]
 
 
-def make_batch_writer(checkpoint_dir: str, ready_file: Path):
+def make_batch_writer(checkpoint_dir: str, ready_file: Path, bootstrap: str, dlq_topic: str | None):
     def write_batch(raw: DataFrame, batch_id: int) -> None:
         now = datetime.now(timezone.utc)
         # foreachBatch runs in a cloned session: temp views and SQL must go through it, not the original
@@ -198,6 +236,8 @@ def make_batch_writer(checkpoint_dir: str, ready_file: Path):
             query_id = checkpoint_query_id(checkpoint_dir)
             if rows_invalid:
                 quarantine(spark, invalid, query_id, batch_id, now)
+                if dlq_topic:
+                    publish_dead_letters(invalid, batch_id, bootstrap, dlq_topic)
                 log.warning("batch %s: %d record(s) quarantined", batch_id, rows_invalid)
             distinct = dedupe(valid).persist()
             try:
@@ -261,6 +301,9 @@ def main() -> int:
     ready_file = Path(env.get("READY_FILE", "/tmp/sink_ready"))
     ready_file.unlink(missing_ok=True)
 
+    bootstrap = env.get("KAFKA_BOOTSTRAP", "redpanda:9092")
+    dlq_topic = dead_letter_topic(env)
+
     spark = build_spark()
     spark.sparkContext.setLogLevel("WARN")
     spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {NAMESPACE}")
@@ -270,7 +313,7 @@ def main() -> int:
 
     reader = (
         spark.readStream.format("kafka")
-        .option("kafka.bootstrap.servers", env.get("KAFKA_BOOTSTRAP", "redpanda:9092"))
+        .option("kafka.bootstrap.servers", bootstrap)
         .option("subscribe", env.get("KAFKA_TOPIC", "coinbase.matches"))
         .option("startingOffsets", "earliest")
         .option("maxOffsetsPerTrigger", env.get("MAX_OFFSETS_PER_TRIGGER", "200000"))
@@ -280,7 +323,7 @@ def main() -> int:
     checkpoint_dir = env.get("CHECKPOINT_DIR", "/checkpoints/coinbase_sink")
     trigger = f"{int(env.get('TRIGGER_SECONDS', '30'))} seconds"
     query = (
-        reader.writeStream.foreachBatch(make_batch_writer(checkpoint_dir, ready_file))
+        reader.writeStream.foreachBatch(make_batch_writer(checkpoint_dir, ready_file, bootstrap, dlq_topic))
         .option("checkpointLocation", checkpoint_dir)
         .trigger(processingTime=trigger)
         .start()
