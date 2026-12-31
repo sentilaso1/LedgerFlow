@@ -388,3 +388,8 @@ Of 30 random links by tax number 26 were right when checked in annual reports, o
 
 Failures from 2008 to 2010 in the weakest tenth of December 2007, of 322: scenario with the loss rates of 1991 and 1992 144, construction loans divided by equity plus allowance 163, watchlist score 107.
 The scenario missed Washington Mutual, IndyMac, BankUnited, Downey and Corus. [Nothing was added](experiments/2027-01-01-loan-loss-replay-2008.md).
+
+## Construction loans in the watchlist model (measured 2027-01-01)
+
+Two figures on construction and property loans were added to the 20 of the model. Failed banks caught 2007 to 2013: 250 of 509, as before. Since 2014: 44 of 58, as before. Figures exchanged between banks gave 248 on average.
+[Nothing was added](experiments/2027-01-01-construction-loans.md).

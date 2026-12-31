@@ -1,5 +1,7 @@
 # Does the watchlist model get better when it sees construction loans?
 
+**Result: no. Three of five marks were missed and nothing is added.** The figure is strong on its own in two crises, but a model that looks 12 months ahead gains nothing from it.
+
 Date: 2027-01-01. Everything down to the line "Result" was pushed before any model was trained with the new figures.
 
 ## Why
@@ -35,3 +37,42 @@ If all five hold, the model with 22 figures becomes a **second version beside th
 these two figures are closed for the years up to 2026.
 
 Reported without a mark: failures caught 2001 to 2006; the weakest tenth of 2006-12-29; whether Washington Mutual, IndyMac, Corus Bank, BankUnited and Colonial Bank were on a list of 25 before they failed, today and with the new figures.
+
+---
+
+# Result (computed 2027-01-01, after the text above was pushed in commit `6306327`)
+
+| Mark | Needed | Result | |
+| --- | --- | --- | --- |
+| 1. Failed banks caught 2007 to 2013, of 509 | 275 | 250, today 250 | **fail** |
+| 2. Since 2014, of 58 | 43 | 44, today 44 | pass |
+| 3. Weakest tenth of December 2007, of 322 | 163 | 100, today 107 | **fail** |
+| 4. More than with exchanged figures | 20 | 2: the exchanged figures gave 250, 243 and 251 | **fail** |
+| 5. Average precision since 2014 | 95% of today's | 95.06% (0.2630 against 0.2767) | pass, barely |
+
+Without a mark: 11 of 24 caught from 2001 to 2006, as today. The weakest tenth of December 2006 held 66 of the 322, against 80. Of the five named banks only BankUnited was on a list of 25 in its last two years, with either model.
+
+## The figure is real, the model has no use for it
+
+Share of the failures within 12 months that sat in the tenth of banks with the most construction loans for their capital:
+
+| Lists of | Share | Chance would give |
+| --- | ---: | ---: |
+| 1990 to 1993 | 49% | 10% |
+| 1994 to 2006 | 12% | 10% |
+| 2007 to 2010 | 69% | 10% |
+| 2014 to 2025 | 28% | 10% |
+
+It says little in calm years and a lot in both crises. A likely reason why the model does not gain: it is trained to find failures within 12 months. By then the bad loans are already in the report, whatever they were
+lent for. Construction loans tell more two or three years ahead, a question this model was never asked. This was not tested.
+
+## Check
+
+200 random values were compared with the raw files without a difference. An independent agent built the figures and the models for the lists of 2007 to 2009 with its own code and got the same scores, and recounted all five marks. Ranking by its
+own construction figure alone gave 163 of 322 again, so the figure had arrived where it should. It noted that "property" counts buildings used by their owners too, which the supervisors' guidance may not; the effect was not tested.
+
+## What happens now
+
+As fixed above, these two figures are closed for this model and the years up to 2026.
+
+Rerun: `python scripts/experiments/construction_loans.py --reports DIR --cache DIR`.
