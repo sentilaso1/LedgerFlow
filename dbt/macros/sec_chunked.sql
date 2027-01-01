@@ -50,6 +50,13 @@ from (
 where dq_reason is null
 {%- endmacro %}
 
+{# Proxy and information statements (DEF 14A, PRE 14A, DEFM14A, DEF 14C, ...) repeat annual figures in a pay table.
+   Many companies tag them in the wrong scale: 10% of these values differ 500 times or more from the value filed
+   before, against 0.2% in annual reports. They are not financial statements and never define a version. #}
+{% macro sec_is_proxy_form(column) -%}
+regexp_like({{ column }}, '^(DEF|PRE)[A-Z]? ?14[AC]')
+{%- endmacro %}
+
 {% macro sec_fact_days_slice(i) -%}
 select
     cik, concept, taxonomy, unit, period_start, period_end, duration_days,
@@ -63,6 +70,7 @@ from (
         ) as rn
     from {{ ref('sec_facts') }}
     where substr(cik, 9, 2) in ({{ sec_chunk_buckets(i) }})
+        and not {{ sec_is_proxy_form('form') }}
 )
 where rn = 1
 {%- endmacro %}

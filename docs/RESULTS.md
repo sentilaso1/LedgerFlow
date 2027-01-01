@@ -158,11 +158,11 @@ python -m ledgerflow.ingest ecb
 
 Download and load took 23 min.
 
-**Bitemporal model.** `marts.fct_financial_fact` keeps every version of every figure: 14,848,510 versions of 13,904,084 keys. Each version has two time axes:
+**Bitemporal model.** `marts.fct_financial_fact` keeps every version of every figure: 14,846,178 versions of 13,904,967 keys. Each version has two time axes:
 - the reporting period;
 - `known_from` / `known_to`, from the filing date of the version to the filing date of the next different value.
 
-839,367 keys (6.04%) were later restated, 8.76% of annual figures.
+836,403 keys (6.02%) were later restated, 8.56% of annual figures (measured again on 2027-01-01, after proxy statements were excluded).
 
 **Example: General Electric, FY2017 net income**
 

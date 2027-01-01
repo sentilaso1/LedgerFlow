@@ -33,8 +33,8 @@ period_start, period_end); `period_start` is NULL for balance sheet instants.
 - Transaction time: `[known_from, known_to)` in filing dates. `known_from` is the first `filed` date at which the
   value was reported. `known_to` is the `filed` date of the next filing reporting a *different* value
   (exclusive), NULL for the current version.
-- The SEC repeats a value in every later filing that shows it as a comparative column. Those repeats are not new versions: 27,797,542 key-days collapse to 14,848,510
-  versions of 13,904,084 keys.
+- The SEC repeats a value in every later filing that shows it as a comparative column. Those repeats are not new versions: they collapse to 14,846,178
+  versions of 13,904,967 keys.
 - Two filings on the same day with different values for one key keep the one with the greatest accession number
   (transaction time has day resolution).
 
@@ -50,14 +50,14 @@ Real example, General Electric (CIK 0000040545), `NetIncomeLoss`, fiscal year en
 
 ### Restatement statistics
 
-A key is restated when its first version has a `known_to`. Of 13,904,084 keys, 839,367 (6.04 percent) have two or
-more versions (80,678 have three or more).
+A key is restated when its first version has a `known_to`. Of 13,904,967 keys, 836,403 (6.02 percent) have two or
+more versions (80,453 have three or more).
 
 | period kind | facts first filed | later restated | share |
 |---|---|---|---|
-| annual (350 to 380 days) | 1,628,820 | 142,696 | 8.76 % |
-| other duration (quarters, YTD) | 6,831,081 | 484,031 | 7.09 % |
-| instant (balance sheet) | 5,444,183 | 212,640 | 3.91 % |
+| annual (350 to 380 days) | 1,628,614 | 139,448 | 8.56 % |
+| other duration (quarters, YTD) | 6,831,591 | 484,182 | 7.09 % |
+| instant (balance sheet) | 5,444,762 | 212,773 | 3.91 % |
 
 By first filing year the annual share ranges from 6.8 % (2025) to 12.9 % (2017); 2026 shows 1.6 % because recent
 facts have had little time to be restated (right-censored). Share per metric (annual fiscal-year 10-K values):
@@ -129,11 +129,17 @@ The mapping is a judgement: a company using a concept outside the list shows NUL
 | `assert_sec_row_count_reconciliation` (9) | 100 buckets: manifest expected = bronze, curated bronze = silver + quarantine; submissions 998,128 = silver + quarantine |
 | `assert_sec_balance_sheet_tie` (6a) | 834,606 (filing, date) pairs; 1,310 differ: 42 with a zero side, 652 within 1,000 USD (rounding), 107 within 1 %, 546 larger (filer tagging errors, 708 companies). Tolerance: more than 1,000 USD in at most 0.15 % of pairs (measured 0.083 %) |
 | `assert_sec_q4_derivation` (6b) | 133,801 filers' (FY, 9M, Q4) triples with a reported Q4: 76.5 % equal exactly, 83.7 % within 1,000 USD, 87.8 % within 2,000 USD or 0.5 %. Tolerance: at least 85 % |
-| `assert_sec_bitemporal_integrity` (7a) | 14,848,510 versions: numbering, abutting `known_to`/`known_from`, differing values, one open version per key |
+| `assert_sec_bitemporal_integrity` (7a) | 14,846,178 versions: numbering, abutting `known_to`/`known_from`, differing values, one open version per key |
 | `assert_sec_pit_replay` (7b) | every restated key: the day before the restatement shows version 1, the day after shows version 2 |
 | `assert_sec_ds_point_in_time`, `assert_sec_ds_unique_grain` | nothing dated after `as_of_date`; revenue and assets equal the as-filed visible version; the fiscal year is the latest visible; grain unique |
 
 ## Limits
+
+- Proxy statements (DEF 14A, PRE 14A and their variants) do not define versions since 2027-01-01. Their pay table repeats
+  annual figures and is often tagged in the wrong scale: 423 of 4,096 annual values differed 500 times or more from the value
+  filed before, and became the "current" figure. A trial of the open dataset found this (Schwab's 2025 net income of 8.852
+  billion had turned into 8.852 million). `assert_sec_no_proxy_figures` keeps them out. The version counts and the restatement
+  table above were measured again on that day; the other figures in this document are from 2026-12-22.
 
 - XBRL starts in 2009; earlier filings do not exist in this data. Annual facts for earlier years appear only as
   comparatives in later filings (their `known_from` is the later filing date).

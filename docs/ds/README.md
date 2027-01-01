@@ -32,3 +32,10 @@ Read the datasheet before you use a table in a model.
 - `notebooks/02_macro_ablation.ipynb`: does adding macro features help the bank failure model.
 
 Measured results are in the [results page](../RESULTS.md). The macro features did not help.
+
+## Open datasets
+
+Two of these tables are packed as files anyone can use without the platform: bank failures and company fundamentals as known on
+each date. `python -m ledgerflow.opendata build` writes them to `data/open`, reads them back and refuses a file that fails a check:
+labels are worked out again from the failure list, and each annual figure must be a version that was public on its day. Texts and
+notebooks are in [docs/open-data](../open-data), the trial in [docs/user-trials](../user-trials/2027-01-01-open-datasets.md).
