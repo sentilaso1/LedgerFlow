@@ -154,7 +154,7 @@ footer { margin-top: 1.5rem; }
     </section>
     <section>
       <h2>Why this matters</h2>
-      <p class="small">Whoever tests an idea on the past with today's figures uses numbers nobody had then. Of the 501,526 figures behind this page, 9.7% are different today from what was first filed.</p>
+      <p class="small">Whoever tests an idea on the past with today's figures uses numbers nobody had then. Of the 512,651 figures behind this page, 10.0% are different today from what was first filed.</p>
     </section>
     <section>
       <h2>What is missing</h2>
@@ -366,7 +366,7 @@ function drawHistory() {
   const rows = AsKnown.values(company, metric, year), exact = v => share ? show(v, true) : `${v < 0 ? "\u2212" : ""}$${Math.abs(v).toLocaleString("en-US")}`;
   const tags = new Set(rows.map(r => r.order)).size;
   $("history-note").textContent = (rows.length === 1 ? "Filed with one value only." : `The marked value is the one shown for ${nice(day)}.`) +
-    (tags > 1 ? " The company used more than one tag. Values under different tags may not measure exactly the same, for example sales of goods only, or profit before minority interests." : "");
+    (tags > 1 ? " The company used more than one tag. Values under different tags may not measure exactly the same, for example sales of goods only, profit before minority interests, or cash flow without businesses being given up." : "");
   for (const r of rows) {
     const tr = el("tr", null, rows.length > 1 && r.figure === p.figure && r.i === p.at ? "on" : ""), doc = el("td"), tag = el("td", index.tags[metric][r.order], "small muted");
     tag.style.overflowWrap = "anywhere"; doc.append(filingLink(r.filing)); tr.append(el("td", exact(r.value), "num"), doc, tag); tr.firstChild.style.textAlign = "left"; body.append(tr);

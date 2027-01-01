@@ -13,13 +13,13 @@ both SEC links it opened led to the right filing. Asked whether a changed figure
 | A date could not be typed: the page redrew after each key and lost what was half typed | Typing works. A day outside the data is moved to the nearest one, and the page says so |
 | Misspelled names, "coca-cola", "BRK.B", "facebook" found nothing; "micro" gave a small company first | Spelling slips and punctuation are allowed, larger companies come first. Facebook and Google lead to the present names |
 | A figure the company lacks vanished without a word; a chart opened on an empty year | The page names what it did not find, and opens a year that has a value |
-| The share of changed figures had no definition | Counted over the 501,526 figures behind the page: 9.7% differ from what was first filed |
+| The share of changed figures had no definition | Counted over the 512,651 figures behind the page: 10.0% differ from what was first filed |
+| Ford and Twitter had no cash from operations before 2017 and 2016 | They had filed it under the tag for continuing operations. The dataset now uses that tag when there is no total: company years since 2009 without this figure fell from 11.4% to 2.2% |
 | On a phone: no way back from the history to the table, small targets | A link back, larger targets |
 
 Left as it is:
 
 - Other former names (Twitter's old ticker, for example) are not in the published dataset.
-- Ford and Twitter have no cash from operations before 2016 or 2017. They probably filed it under a tag that the dataset does not collect.
 - The reason for a change is only in the filing. The page links to it and does not guess.
 
 Before the trial the page's figures were compared with the monthly file of the dataset: 1,205,145 values, 99.87% equal. Most of the others differ

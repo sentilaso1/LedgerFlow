@@ -46,8 +46,11 @@ EarningsPerShareBasic,us-gaap,income_statement,duration,eps_basic,1,USD/shares
 EarningsPerShareDiluted,us-gaap,income_statement,duration,eps_diluted,1,USD/shares
 WeightedAverageNumberOfDilutedSharesOutstanding,us-gaap,income_statement,duration,diluted_shares,1,shares
 NetCashProvidedByUsedInOperatingActivities,us-gaap,cash_flow,duration,operating_cash_flow,1,USD
+NetCashProvidedByUsedInOperatingActivitiesContinuingOperations,us-gaap,cash_flow,duration,operating_cash_flow,2,USD
 NetCashProvidedByUsedInInvestingActivities,us-gaap,cash_flow,duration,investing_cash_flow,1,USD
+NetCashProvidedByUsedInInvestingActivitiesContinuingOperations,us-gaap,cash_flow,duration,investing_cash_flow,2,USD
 NetCashProvidedByUsedInFinancingActivities,us-gaap,cash_flow,duration,financing_cash_flow,1,USD
+NetCashProvidedByUsedInFinancingActivitiesContinuingOperations,us-gaap,cash_flow,duration,financing_cash_flow,2,USD
 PaymentsToAcquirePropertyPlantAndEquipment,us-gaap,cash_flow,duration,capex,1,USD
 DepreciationDepletionAndAmortization,us-gaap,cash_flow,duration,depreciation_amortization,1,USD
 PaymentsOfDividends,us-gaap,cash_flow,duration,dividends_paid,1,USD

@@ -154,15 +154,15 @@ python -m ledgerflow.ingest ecb
 | --- | --- |
 | `bronze.sec_companyfacts` | 127,821,103 XBRL facts, 18,401 companies, 0.90 GB of Parquet, 100 CIK buckets each reconciled to its manifest |
 | `bronze.sec_submissions` | 998,128 filer records |
-| `silver.sec_facts` | 28,004,599 facts for 53 curated concepts, plus 1,621 quarantined duplicates |
+| `silver.sec_facts` | 28,430,878 facts for 56 curated concepts, plus 1,621 quarantined duplicates |
 
 Download and load took 23 min.
 
-**Bitemporal model.** `marts.fct_financial_fact` keeps every version of every figure: 14,846,178 versions of 13,904,967 keys. Each version has two time axes:
+**Bitemporal model.** `marts.fct_financial_fact` keeps every version of every figure: 15,130,837 versions of 14,168,952 keys. Each version has two time axes:
 - the reporting period;
 - `known_from` / `known_to`, from the filing date of the version to the filing date of the next different value.
 
-836,403 keys (6.02%) were later restated, 8.56% of annual figures (measured again on 2027-01-01, after proxy statements were excluded).
+856,061 keys (6.04%) were later restated, 8.60% of annual figures (measured on 2027-01-01, after proxy statements were excluded and the cash flow of continuing operations was added where a report gives no total).
 
 **Example: General Electric, FY2017 net income**
 

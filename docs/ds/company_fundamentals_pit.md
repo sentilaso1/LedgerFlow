@@ -115,7 +115,7 @@ modelling. The BI dashboard uses only plausible rows.
 
 ## Concept choice and mapping
 
-53 concepts (seed `dbt/seeds/sec_core_concepts.csv`), chosen to feed this table and `marts.agg_company_annual`:
+56 concepts (seed `dbt/seeds/sec_core_concepts.csv`), chosen to feed this table and `marts.agg_company_annual`:
 balance sheet totals, revenue, cost, profit, operating and net income, EPS, operating, investing and financing
 cash flow, capex, dividends, buybacks, debt, deposits and loans (banks) and shares outstanding. Several concepts
 map to one metric with a priority (for example revenue: `Revenues` 1, `RevenueFromContractWithCustomerExcludingAssessedTax` 2,
@@ -141,9 +141,16 @@ The mapping is a judgement: a company using a concept outside the list shows NUL
   billion had turned into 8.852 million). `assert_sec_no_proxy_figures` keeps them out. The version counts and the restatement
   table above were measured again on that day; the other figures in this document are from 2026-12-22.
 
+- Cash flow has a second tag since 2027-01-01. Annual reports that lack the total often give the cash flow of continuing operations
+  only (`NetCashProvidedByUsedInOperatingActivitiesContinuingOperations`, and the same for investing and financing). It is used with
+  priority 2, when there is no total. It leaves out discontinued businesses: in a sample of 8 of the 100 buckets, 114 of 1,248 reports
+  with only this tag had such cash flow. This added 284,659 versions (15,130,837 in all). The other 14,846,178 are unchanged, by count and
+  checksum. Rows here with `operating_cash_flow_fy` rose from 997,105 to 1,161,127. In 369 rows the fiscal year moved on, because the
+  cash flow of a newer year is now known. The counts above are from before this change.
+
 - XBRL starts in 2009; earlier filings do not exist in this data. Annual facts for earlier years appear only as
   comparatives in later filings (their `known_from` is the later filing date).
-- IFRS filers (`ifrs-full`, 2.6 million bronze facts) and `us-gaap` concepts outside the 53 are not curated.
+- IFRS filers (`ifrs-full`, 2.6 million bronze facts) and `us-gaap` concepts outside the 56 are not curated.
 - `filed` is the filing date, `known_from` has day resolution; intraday ordering and the SEC acceptance time are
   not used. A 10-K/A that repeats a value is not a new version.
 - Fiscal-year labels in `agg_company_annual` use the calendar year of the period end minus 45 days, a heuristic

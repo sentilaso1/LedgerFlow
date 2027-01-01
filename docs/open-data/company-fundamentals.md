@@ -42,6 +42,7 @@ then = v[(v["known_from"] < day) & (v["known_to"].isna() | (v["known_to"] >= day
 - **Figures are as the companies filed them, mistakes included.** Evident errors are flagged, not corrected: `has_implausible_value` in the monthly file, `scale_doubtful` in the versions. Not every error is evident. Look at extreme values before you trust them.
 - Pay tables in proxy statements repeat annual figures, often in the wrong scale. They are left out.
 - The monthly file takes the best available tag for each figure. When a company changes its tag, net income can move between slightly different definitions, for example with or without minority interests. Use the versions file with one `concept` when that matters.
+- **Cash flow comes from two tags.** The total (`NetCashProvidedByUsedInOperatingActivities`) is taken first. Many companies, mostly before 2018, filed only the cash flow of continuing operations (the same name with `ContinuingOperations`), which is then used. It leaves out businesses the company was giving up. In a sample, 9% of the reports with only this tag had such a business. `concept` in the versions file says which one it is. Investing and financing cash flow work the same way.
 - Some subsidiaries file the figures of their parent under their own number. Adding up companies counts those twice.
 - Name, ticker and industry are today's. Do not use them as if they were known in the past.
 - Recent figures look more stable than they are: there was little time to change them.
