@@ -30,9 +30,9 @@ def _get(url: str) -> Any:
 
 
 def tags() -> dict[str, list[str]]:
-    """{figure: its tags, best first}, from the seed the warehouse uses."""
+    """{annual figure: its tags, best first}, from the seed the warehouse uses. The versions file has no balance sheets."""
     with (ROOT / "dbt" / "seeds" / "sec_core_concepts.csv").open(encoding="utf-8", newline="") as handle:
-        rows = sorted(csv.DictReader(handle), key=lambda r: (r["metric"], int(r["priority"])))
+        rows = sorted((r for r in csv.DictReader(handle) if r["period_type"] == "duration"), key=lambda r: (r["metric"], int(r["priority"])))
     out: dict[str, list[str]] = {}
     for row in rows:
         out.setdefault(row["metric"], []).append(row["concept"])

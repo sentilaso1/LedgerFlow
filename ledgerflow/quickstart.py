@@ -87,7 +87,13 @@ def main(argv: list[str] | None = None) -> int:
         ).stdout.split()
         build = [dbt, "build", "--project-dir", "dbt", "--profiles-dir", "dbt", "--target-path", str(target)]
         build += ["--select", "staging.fdic+", *(["--exclude", *held] if held else [])]
-        steps.run("Build and test the models", build)
+        try:
+            steps.run("Build and test the models", build)
+        except subprocess.CalledProcessError:
+            # The first wide scan after Trino has started can need 5 times the memory of later ones and go over the limit.
+            # A failed data test fails again, so a second try lets nothing through.
+            print("\nThe build failed. Trying once more: right after a start this can be a lack of memory in Trino.", flush=True)
+            steps.run("Build and test the models, second try", build)
         step = "checks"
         steps.run("Record the test results", [*ops, "record-dbt", *this_run, "--results", str(target / "run_results.json")])
         steps.run("Compare row counts with the source", [*ops, "reconcile", *this_run, "--domain", DOMAIN])
