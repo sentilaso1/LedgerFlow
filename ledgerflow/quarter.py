@@ -141,7 +141,7 @@ def approve(run: Callable[..., Any], *, push: bool) -> int:
     run(["git", "commit", "-m", f"data: bank list of {marks['as_of_date']} sealed"])
     if push:
         run(["git", "push"])
-    path.unlink()  # a preview is approved once
+    path.unlink(missing_ok=True)  # a preview is approved once
     print("\n[quarter] Sealed and committed" + (" and pushed." if push else ". The seal counts from the day it is public: git push"))
     print("[quarter] Now copy reports/watch/sealed to a second place, then steps 4 and 5 of docs/runbooks/new-bank-quarter.md.")
     return 0
@@ -166,7 +166,11 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         return prepare(run) if args.command == "prepare" else approve(run, push=args.push)
     except subprocess.CalledProcessError as exc:
-        print(f"FAILED: the command above ended with {exc.returncode}. Nothing was sealed unless it says so.", file=sys.stderr)
+        after = {
+            "prepare": "Nothing is sealed. Fix the cause and run `prepare` again.",
+            "approve": "If it printed `sealed`, the seal is in docs/watch but not committed. Fix the cause and run `approve` again: it goes on with the same seal.",
+        }[args.command]
+        print(f"FAILED: the command above ended with {exc.returncode}. {after}", file=sys.stderr)
     except Exception as exc:
         print(f"FAILED: {exc}", file=sys.stderr)
     return 1

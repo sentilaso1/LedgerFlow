@@ -114,6 +114,16 @@ Found and fixed:
 
 Not rehearsed, because it needs data that do not exist yet: a real first load of a new quarter, and a final result of a sealed list (2028-01-29 at the earliest).
 
+**Part C: the two commands, on 2027-01-01.** In a copy of the repository without the seal of 2026-12-29, `prepare` ran from a fresh start of Trino in 8 minutes and `approve` in 4. The sealed list, the previewed one and the kept
+copy were the same file, and nothing was pushed. Before the run with this result:
+
+| Problem | Fix |
+| --- | --- |
+| The first try stopped in the build. Right after Trino has started, one wide scan needs 1.2 to 1.45 GB instead of 0.2 to 0.5, and the limit is 1.4 | The build gets one second try. It was not needed in the run after that. Fewer threads and smaller blocks were tried and did not help enough |
+| After a stop in the middle of `approve` the message said that nothing was sealed | It says that the seal may be there, and that running `approve` again goes on with it |
+
+Do not run `approve` twice at the same time: in the rehearsal that happened by accident and made a second commit with the same seal.
+
 ## Once a year, in September: the county page
 
 The FDIC publishes the deposits of June 30 around mid-September. After the load of that quarter and `dbt build`:
