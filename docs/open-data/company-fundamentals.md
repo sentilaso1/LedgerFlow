@@ -13,7 +13,7 @@ import pandas as pd
 
 known = pd.read_parquet("fundamentals_as_known.parquet")
 known = known[~known["has_implausible_value"]]          # tagging errors of the companies
-companies = pd.read_csv("companies.csv", dtype={"cik": str, "sic": str, "fiscal_year_end": str})
+companies = pd.read_parquet("companies.parquet")
 ```
 
 To test an idea, join prices on the month end and use only the row of that month. For one figure on any day:
@@ -52,6 +52,10 @@ then = v[(v["known_from"] < day) & (v["known_to"].isna() | (v["known_to"] >= day
 
 ## Source and licence
 
-Source: US Securities and Exchange Commission, [EDGAR financial data](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) (`companyfacts.zip` and `submissions.zip`). The SEC allows its public information to be copied and passed on, and asks to be cited. The work added here is given to the public domain (CC0). The SEC did not make, check or approve this dataset.
+Source: US Securities and Exchange Commission, [EDGAR financial data](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) (`companyfacts.zip` and `submissions.zip`). The SEC allows its public information to be copied and passed on, and asks to be cited. The work added here (linking, labels, checks, texts and notebook) is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): use it for anything, also commercially, and name the source. The government figures themselves stay free of any condition. The SEC did not make, check or approve this dataset.
 
 Built on {built_on} by [LedgerFlow](https://github.com/sentilaso1/LedgerFlow), where the code and all tests are. Not investment advice.
+
+## Cite
+
+> senti12 (2027). *US Company Fundamentals, As Known on Each Date*. LedgerFlow. https://huggingface.co/datasets/senti12/us-company-fundamentals-as-known

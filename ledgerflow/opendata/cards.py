@@ -10,7 +10,7 @@ from typing import Any
 from ledgerflow.opendata.spec import Dataset
 
 TEXTS = Path(__file__).resolve().parents[2] / "docs" / "open-data"
-LICENSE = "CC0-1.0"
+LICENSE = "CC-BY-4.0"
 
 
 def body(dataset: Dataset, text: str, manifest: dict[str, Any]) -> str:
@@ -33,7 +33,7 @@ def body(dataset: Dataset, text: str, manifest: dict[str, Any]) -> str:
 
 
 def hugging_face(dataset: Dataset, page: str) -> str:
-    head = ["---", f"pretty_name: {json.dumps(dataset.title)}", "license: cc0-1.0", "language: [en]"]
+    head = ["---", f"pretty_name: {json.dumps(dataset.title)}", "license: cc-by-4.0", "language: [en]"]
     head += ["task_categories: [tabular-classification]", "size_categories: [1M<n<10M]"]
     head += [f"tags: [{', '.join(dataset.tags)}]", "configs:"]
     for number, file in enumerate(dataset.files):

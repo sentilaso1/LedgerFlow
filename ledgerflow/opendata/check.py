@@ -29,13 +29,7 @@ FY_METRICS = {
 def load(folder: Path, dataset: Dataset) -> dict[str, pd.DataFrame]:
     import pandas as pd
 
-    frames = {}
-    for file in dataset.files:
-        path = folder / file.name
-        frames[file.name] = (
-            pd.read_parquet(path) if path.suffix == ".parquet" else pd.read_csv(path, dtype={"cik": str, "sic": str, "fiscal_year_end": str})
-        )
-    return frames
+    return {file.name: pd.read_parquet(folder / file.name) for file in dataset.files}
 
 
 def _keys(frame: pd.DataFrame, file_name: str, key: tuple[str, ...]) -> list[str]:

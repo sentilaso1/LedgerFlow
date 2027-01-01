@@ -79,7 +79,7 @@ BANK_QUARTERS = File(
 )
 
 BANK_FAILURES = File(
-    "bank_failures.csv",
+    "bank_failures.parquet",
     "marts.fct_bank_failure",
     "Every failure and assistance transaction on the FDIC list since 1934.",
     ("failure_date", "name", "city", "type"),
@@ -149,18 +149,18 @@ ANNUAL_VERSIONS = File(
 )
 
 COMPANIES = File(
-    "companies.csv",
+    "companies.parquet",
     "marts.dim_company",
     "Names and industries of the companies in the two other files, as they are today.",
     ("cik",),
     (
-        _same("cik", "SEC company number, 10 digits. Read it as text or the leading zeros are lost."),
+        _same("cik", "SEC company number, 10 digits, as text."),
         _same("name", "Current name. Empty for one company that the SEC directory does not list."),
         Column("primary_ticker", "ticker", "Current main ticker. Empty for most companies that are no longer listed."),
         _same("sic", "Industry code today."),
         _same("sic_description", "Industry today."),
         _same("sic_division", "Industry division today. Not what it was in the past."),
-        _same("fiscal_year_end", "Month and day on which the fiscal year ends (MMDD). Read it as text."),
+        _same("fiscal_year_end", "Month and day on which the fiscal year ends (MMDD), as text."),
         _same("state_of_incorporation", "State or country code of incorporation."),
     ),
 )

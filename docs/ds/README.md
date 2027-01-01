@@ -35,6 +35,8 @@ Measured results are in the [results page](../RESULTS.md). The macro features di
 
 ## Open datasets
 
+On Hugging Face under CC BY 4.0: [bank failures](https://huggingface.co/datasets/senti12/us-bank-failures-early-warning) and [company fundamentals as known](https://huggingface.co/datasets/senti12/us-company-fundamentals-as-known).
+
 Two of these tables are packed as files anyone can use without the platform: bank failures and company fundamentals as known on
 each date. `python -m ledgerflow.opendata build` writes them to `data/open`, reads them back and refuses a file that fails a check:
 labels are worked out again from the failure list, and each annual figure must be a version that was public on its day. Texts and

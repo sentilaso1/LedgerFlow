@@ -55,6 +55,10 @@ The last column counts a bank once, if it was among the 50 in any quarter of its
 
 ## Source and licence
 
-Public data of the Federal Deposit Insurance Corporation: [BankFind Suite API](https://api.fdic.gov/banks/docs/), quarterly reports and failures. Works of the US government have no copyright in the United States; the FDIC site has no separate licence text. The work added here is given to the public domain (CC0). The FDIC did not make, check or approve this dataset.
+Public data of the Federal Deposit Insurance Corporation: [BankFind Suite API](https://api.fdic.gov/banks/docs/), quarterly reports and failures. Works of the US government have no copyright in the United States; the FDIC site has no separate licence text. The work added here (linking, labels, checks, texts and notebook) is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): use it for anything, also commercially, and name the source. The government figures themselves stay free of any condition. The FDIC did not make, check or approve this dataset.
 
 Built on {built_on} by [LedgerFlow](https://github.com/sentilaso1/LedgerFlow), where the code and all tests are. See it used: [replay any quarter since 2001](https://sentilaso1.github.io/LedgerFlow/demo/).
+
+## Cite
+
+> senti12 (2027). *US Bank Failures: Early Warning, 1984-2026*. LedgerFlow. https://huggingface.co/datasets/senti12/us-bank-failures-early-warning

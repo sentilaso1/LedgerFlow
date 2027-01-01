@@ -56,7 +56,7 @@ def shape(file: File, raw: pa.Table) -> pa.Table:
             values = values.cast(pa.float64())
         elif pa.types.is_large_string(values.type):
             values = values.cast(pa.string())
-        elif pa.types.is_date32(values.type) and file.name.endswith(".parquet"):
+        elif pa.types.is_date32(values.type):
             values = values.cast(pa.timestamp("ms"))  # a date column would reach pandas as plain objects
         arrays[column.name] = values
     table = pa.table(arrays)
@@ -124,13 +124,9 @@ def keep_companies(table: pa.Table, used: set[str]) -> pa.Table:
 
 
 def _write(table: pa.Table, path: Path) -> None:
-    import pyarrow.csv as pacsv
     import pyarrow.parquet as pq
 
-    if path.suffix == ".parquet":
-        pq.write_table(table, path, compression="zstd", compression_level=9)
-    else:
-        pacsv.write_csv(table, path)
+    pq.write_table(table, path, compression="zstd", compression_level=9)
 
 
 def build(dataset: Dataset, catalog: Any, out_dir: Path) -> dict[str, pa.Table]:

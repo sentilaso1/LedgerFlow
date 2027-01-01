@@ -114,7 +114,7 @@ def test_the_page_takes_its_numbers_from_the_files() -> None:
     for name, dataset in DATASETS.items():
         manifest = {"built_on": "2027-01-01", "files": [{"name": f.name, "rows": 1234567, "columns": 3, "bytes": 2_500_000} for f in dataset.files]}
         page = cards.body(dataset, (cards.TEXTS / f"{name}.md").read_text(encoding="utf-8"), manifest)
-        assert "1,234,567" in page and "{" not in page.replace('dtype={"cik"', "")
+        assert "1,234,567" in page and "{" not in page
         assert all(f"| `{column.name}` |" in page for file in dataset.files for column in file.columns)
         assert cards.kaggle(dataset, page, "someone")["id"] == f"someone/{dataset.slug}"
         assert cards.hugging_face(dataset, page).count("config_name") == len(dataset.files)
