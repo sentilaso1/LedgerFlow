@@ -103,7 +103,7 @@ counts once for each quarter of its last year, so they are not numbers of banks,
 ## Forward test
 
 `run --seal` stores the SHA-256 of the quarter's list and of the table of all scored banks in `docs/watch/forecasts.json`, once, without
-naming a bank. It keeps a copy of both in `reports/watch/sealed/`, which later runs never write to: back that folder up. `score` checks them against the fingerprints and compares them with the failures the FDIC
+naming a bank, with the commit that made it. Each quarter step by step: [runbook](../runbooks/new-bank-quarter.md). It keeps a copy of both in `reports/watch/sealed/`, which later runs never write to: back that folder up. `score` checks them against the fingerprints and compares them with the failures the FDIC
 reports since then, by [rules written before the first outcome](../experiments/2026-12-30-scoring-the-sealed-list.md). It writes the public
 [track record](https://sentilaso1.github.io/LedgerFlow/bank-watch/track-record.html), which names failed banks only. Replayed on 48 past
 quarters the rules give the backtest's totals.

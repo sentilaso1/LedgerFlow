@@ -245,4 +245,4 @@ Remove `.venv` and `.venv-dbt` to drop the Python environments.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): the whole flow, profiles and memory limits.
 - [governance/ACCESS.md](governance/ACCESS.md): roles in Trino and ClickHouse.
-- [runbooks/](runbooks/): what to do when an alert fires.
+- [runbooks/](runbooks/): what to do when an alert fires, and [when the FDIC publishes a new quarter](runbooks/new-bank-quarter.md).
