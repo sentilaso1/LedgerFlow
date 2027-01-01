@@ -1,0 +1,37 @@
+{
+  "bank_failures.parquet": {
+    "url": "https://huggingface.co/datasets/senti12/us-bank-failures-early-warning/resolve/8f6b917dce3a35f07485ef2adb38380a1ffbac0e/bank_failures.parquet",
+    "bytes": 167805,
+    "sha256": "dbf39f5b877c16465c3653eb4011261d9553ac68cdfe25a8c93b7f121df1a6a1"
+  },
+  "bank_quarters.parquet": {
+    "url": "https://huggingface.co/datasets/senti12/us-bank-failures-early-warning/resolve/8f6b917dce3a35f07485ef2adb38380a1ffbac0e/bank_quarters.parquet",
+    "bytes": 226204902,
+    "sha256": "c281e15c919b38ffd5d345cffe3745aaf3ac954d75e314a0e9d19aaba919da1a"
+  },
+  "annual_figure_versions.parquet": {
+    "url": "https://huggingface.co/datasets/senti12/us-company-fundamentals-as-known/resolve/7902f0ccad7f14311e56e3c335488efa290840c2/annual_figure_versions.parquet",
+    "bytes": 13020663,
+    "sha256": "08d71867ad6578083a072314a78ae924e4771a6ead28a2297926c92bcc561d4a"
+  },
+  "companies.parquet": {
+    "url": "https://huggingface.co/datasets/senti12/us-company-fundamentals-as-known/resolve/7902f0ccad7f14311e56e3c335488efa290840c2/companies.parquet",
+    "bytes": 351580,
+    "sha256": "03636b7b20c6e787b68acb5ead1b9db1f721efdfebd826e028750d70c494fdf6"
+  },
+  "fundamentals_as_known.parquet": {
+    "url": "https://huggingface.co/datasets/senti12/us-company-fundamentals-as-known/resolve/7902f0ccad7f14311e56e3c335488efa290840c2/fundamentals_as_known.parquet",
+    "bytes": 22260246,
+    "sha256": "f9d673754ad8ad22c1d61a898b592103954d9d132319213b7c4a730ad9a7b1a9"
+  },
+  "deposits.parquet": {
+    "url": "https://raw.githubusercontent.com/sentilaso1/LedgerFlow/1ec7a54ecaccf2dddcd1cbfbf49158c3d3def39e/docs/county/source/deposits.parquet",
+    "bytes": 3710998,
+    "sha256": "55ae7ba884556b8803f19f70e6b1a6051deced476500aa32cfad9a4708d19214"
+  },
+  "credit_union_failures.csv": {
+    "url": "https://raw.githubusercontent.com/sentilaso1/LedgerFlow/2b710cdf5a69fecd6e6105b8c470e2a939297dd4/docs/ds/credit_union_failures.csv",
+    "bytes": 29652,
+    "sha256": "c0ef6ef7b2a8b952267d61a1ec402b987175908da2c1c2077b916bb0472fb5c8"
+  }
+}

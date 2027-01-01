@@ -1,0 +1,132 @@
+{
+  "accounts_receivable": [
+    "AccountsReceivableNetCurrent"
+  ],
+  "capex": [
+    "PaymentsToAcquirePropertyPlantAndEquipment"
+  ],
+  "cash": [
+    "CashAndCashEquivalentsAtCarryingValue",
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+    "CashAndDueFromBanks",
+    "Cash"
+  ],
+  "cost_of_revenue": [
+    "CostOfRevenue",
+    "CostOfGoodsAndServicesSold"
+  ],
+  "current_assets": [
+    "AssetsCurrent"
+  ],
+  "current_liabilities": [
+    "LiabilitiesCurrent"
+  ],
+  "debt_current": [
+    "DebtCurrent"
+  ],
+  "deposits": [
+    "Deposits"
+  ],
+  "depreciation_amortization": [
+    "DepreciationDepletionAndAmortization"
+  ],
+  "diluted_shares": [
+    "WeightedAverageNumberOfDilutedSharesOutstanding"
+  ],
+  "dividends_paid": [
+    "PaymentsOfDividends"
+  ],
+  "eps_basic": [
+    "EarningsPerShareBasic"
+  ],
+  "eps_diluted": [
+    "EarningsPerShareDiluted"
+  ],
+  "financing_cash_flow": [
+    "NetCashProvidedByUsedInFinancingActivities",
+    "NetCashProvidedByUsedInFinancingActivitiesContinuingOperations"
+  ],
+  "goodwill": [
+    "Goodwill"
+  ],
+  "gross_profit": [
+    "GrossProfit"
+  ],
+  "income_tax": [
+    "IncomeTaxExpenseBenefit"
+  ],
+  "interest_expense": [
+    "InterestExpense"
+  ],
+  "inventory": [
+    "InventoryNet"
+  ],
+  "investing_cash_flow": [
+    "NetCashProvidedByUsedInInvestingActivities",
+    "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations"
+  ],
+  "long_term_debt": [
+    "LongTermDebt",
+    "LongTermDebtNoncurrent",
+    "LongTermDebtAndCapitalLeaseObligations"
+  ],
+  "net_income": [
+    "NetIncomeLoss",
+    "ProfitLoss",
+    "NetIncomeLossAvailableToCommonStockholdersBasic"
+  ],
+  "net_loans": [
+    "LoansAndLeasesReceivableNetReportedAmount"
+  ],
+  "operating_cash_flow": [
+    "NetCashProvidedByUsedInOperatingActivities",
+    "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"
+  ],
+  "operating_expenses": [
+    "OperatingExpenses"
+  ],
+  "operating_income": [
+    "OperatingIncomeLoss"
+  ],
+  "ppe_net": [
+    "PropertyPlantAndEquipmentNet"
+  ],
+  "pretax_income": [
+    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"
+  ],
+  "research_and_development": [
+    "ResearchAndDevelopmentExpense"
+  ],
+  "retained_earnings": [
+    "RetainedEarningsAccumulatedDeficit"
+  ],
+  "revenue": [
+    "Revenues",
+    "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "RevenueFromContractWithCustomerIncludingAssessedTax",
+    "SalesRevenueNet",
+    "SalesRevenueGoodsNet",
+    "RevenuesNetOfInterestExpense",
+    "InterestAndDividendIncomeOperating"
+  ],
+  "share_repurchases": [
+    "PaymentsForRepurchaseOfCommonStock"
+  ],
+  "shares_outstanding": [
+    "EntityCommonStockSharesOutstanding",
+    "CommonStockSharesOutstanding"
+  ],
+  "total_assets": [
+    "Assets"
+  ],
+  "total_equity": [
+    "StockholdersEquity",
+    "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+  ],
+  "total_liabilities": [
+    "Liabilities"
+  ],
+  "total_liabilities_and_equity": [
+    "LiabilitiesAndStockholdersEquity"
+  ]
+}

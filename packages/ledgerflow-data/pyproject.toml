@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ledgerflow-data"
+version = "0.1.0"
+description = "US company figures as they were known on any day, bank failures, and county deposits, in a few lines of Python"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["pandas>=2.0", "pyarrow>=14"]
+
+[project.urls]
+Homepage = "https://github.com/sentilaso1/LedgerFlow"
+
+[tool.setuptools]
+packages = ["ledgerflow_data"]
+
+[tool.setuptools.package-data]
+ledgerflow_data = ["*.json"]

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-PACKAGE = ROOT / "packages" / "data" / "ledgerflow_data"
+PACKAGE = ROOT / "packages" / "ledgerflow-data" / "ledgerflow_data"
 COMPANY_SOURCE = ROOT / "docs" / "company" / "source.json"
 HUB = "https://huggingface.co"
 OWNER = "senti12"
