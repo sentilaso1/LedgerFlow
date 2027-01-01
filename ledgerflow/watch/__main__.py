@@ -60,6 +60,7 @@ def _run_pipeline(
     scored_at: datetime,
 ) -> int:
     t_start = time.monotonic()
+    commit = seal.code_commit() if seal_quarter else None  # before the long part
 
     t0 = time.monotonic()
     inputs = store.load_published_inputs(ops_store=ops_store, catalog=catalog)
@@ -77,6 +78,11 @@ def _run_pipeline(
         f"[watch] scored rows={len(scored_df):,} quarters={quarters} "
         f"latest_as_of={latest_as_of.isoformat()} ({time.monotonic() - t0:.1f}s)"
     )
+
+    if seal_quarter:
+        sizes = scored_df.groupby("as_of_date").size().sort_index()
+        if len(sizes) > 1:
+            seal.check_quarter_is_complete(int(sizes.iloc[-1]), int(sizes.iloc[-2]))
 
     t0 = time.monotonic()
     bt = backtest.run_backtest(scored_df)
@@ -155,6 +161,7 @@ def _run_pipeline(
         entry = {
             "as_of_date": as_of_tag,
             "sealed_at": scored_at.isoformat(timespec="seconds"),
+            "code_commit": commit,
             "banks_scored": int(len(latest)),
             "banks_to_review": int((watch_df["tier"] == "review").sum()),
             "banks_to_monitor": int((watch_df["tier"] == "monitor").sum()),

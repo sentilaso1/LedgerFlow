@@ -73,6 +73,11 @@ def test_a_quarter_is_final_only_after_the_failures_had_time_to_arrive(known: st
     assert ("not a result" in track.render([q], [])) is (status == "open")
 
 
+def test_a_list_sealed_before_its_day_says_that_counting_has_not_started() -> None:
+    page = track.render([track.score_quarter(banks(), failures(), AS_OF, date(2026, 11, 20))], [])
+    assert "Not started. Failures count after 2026-12-29 and until 2027-12-29." in page
+
+
 def test_expected_range_matches_the_binomial() -> None:
     assert track.expected_range([0.5] * 10) == (2, 8)
     assert track.expected_range([0.0] * 10) == (0, 0)

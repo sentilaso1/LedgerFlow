@@ -219,6 +219,11 @@ def to_public_dict(quarters: list[QuarterResult], problems: list[str]) -> dict[s
 
 
 def _quarter_text(q: QuarterResult) -> str:
+    if q.failures_known_through <= q.as_of_date:
+        return (
+            f"Not started. Failures count after {q.as_of_date} and until {q.window_ends}. Bank reports are published up to five "
+            "weeks before that day, so the list can be sealed early."
+        )
     if q.status == "open":
         return (
             f"Open. {len(q.failed)} failures known by {q.failures_known_through}. Failures count until {q.window_ends}, and the "
@@ -232,11 +237,19 @@ def _quarter_text(q: QuarterResult) -> str:
     )
 
 
+def _commit_link(commit: str | None) -> str:
+    if not commit:
+        return "-"
+    short = html.escape(commit[:7])
+    return f'<a href="https://github.com/sentilaso1/LedgerFlow/tree/{html.escape(commit)}"><code>{short}</code></a>'
+
+
 def _check_html(public_dir: Path | None) -> str:
     """How an outsider can check a sealed list without seeing it."""
     entries = seal.read_forecasts(public_dir) if public_dir is not None else []
     rows = "".join(
-        f"<tr><td>{html.escape(e['as_of_date'])}</td><td>{html.escape(name)}</td><td><code>{html.escape(e[key])}</code></td></tr>"
+        f"<tr><td>{html.escape(e['as_of_date'])}</td><td>{html.escape(name)}</td><td><code>{html.escape(e[key])}</code></td>"
+        f"<td>{_commit_link(e.get('code_commit'))}</td></tr>"
         for e in reversed(entries)
         for name, key in (("banks to review and watch", "watchlist_sha256"), ("all banks scored", "all_banks_sha256"))
         if key in e
@@ -245,12 +258,14 @@ def _check_html(public_dir: Path | None) -> str:
         return ""
     return (
         "<section><h2>Check it yourself</h2><p>The lists name banks that are still open, so they stay private and there is no date "
-        "for publishing them. You do not have to trust that: the lists are made from public data by public code. For the newest list, "
-        '<a href="https://github.com/sentilaso1/LedgerFlow#run-it">one command</a> rebuilds it, and the SHA-256 of your '
-        "file should equal the one below, unless the FDIC has corrected a report since. On 2026-12-30 an "
+        "for publishing them. You do not have to trust that: the lists are made from public data by public code. Until the next "
+        "quarter is out, you can rebuild the newest list: check out the code version in the table and run "
+        '<a href="https://github.com/sentilaso1/LedgerFlow#run-it">one command</a>. The SHA-256 of your file should equal the one '
+        "below, unless the FDIC has corrected a report since. Newer code can give another list, because the model is improved "
+        "over time; a sealed list never changes. On 2026-12-31 an "
         '<a href="https://github.com/sentilaso1/LedgerFlow/actions/workflows/fresh-install.yml">empty machine at GitHub</a> '
-        "did that and got the same fingerprint for the banks to review and watch.</p>"
-        '<div class="wrap"><table><thead><tr><th>List of</th><th>File</th><th>SHA-256</th></tr></thead>'
+        "rebuilt the list of 2026-12-29 and got the same fingerprint for the banks to review and watch.</p>"
+        '<div class="wrap"><table><thead><tr><th>List of</th><th>File</th><th>SHA-256</th><th>Code version</th></tr></thead>'
         f"<tbody>{rows}</tbody></table></div><p>A fingerprint shows that a list did not change. It does not show that the list is "
         "good, or that the method was chosen without knowing past failures.</p></section>"
     )

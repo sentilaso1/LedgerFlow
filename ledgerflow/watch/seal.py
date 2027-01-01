@@ -9,11 +9,39 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
 FORECASTS_FILE = "forecasts.json"
 SEALED_DIR = "sealed"
+ROOT = Path(__file__).resolve().parents[2]
+MIN_SHARE_OF_LAST_QUARTER = 0.97  # since 2001 the number of banks never fell by more than 1.6% in a quarter
+
+
+def code_commit(root: Path = ROOT) -> str:
+    """The commit that makes the list, so that anyone can rebuild it. Refuses code that is not in a commit."""
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+
+    try:
+        changed = git("status", "--porcelain", "--", "ledgerflow", "dbt")
+        commit = git("rev-parse", "HEAD")
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise RuntimeError("sealing needs the git repository: the entry names the commit that made the list") from exc
+    if changed:
+        raise RuntimeError(f"commit the code before sealing, or nobody can rebuild the list:\n{changed}")
+    return commit
+
+
+def check_quarter_is_complete(banks: int, banks_last_quarter: int) -> None:
+    """A seal cannot be taken back, so a quarter the FDIC has published only in part must not get one."""
+    if banks < MIN_SHARE_OF_LAST_QUARTER * banks_last_quarter:
+        raise RuntimeError(
+            f"not sealed: {banks:,} banks in the newest quarter against {banks_last_quarter:,} in the one before. "
+            "The FDIC has probably not published all reports yet. Load the data again in some days."
+        )
 
 
 def file_sha256(path: Path) -> str:

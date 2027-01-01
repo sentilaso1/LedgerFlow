@@ -54,7 +54,10 @@ class Steps:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m ledgerflow.quickstart", description=__doc__)
-    parser.parse_args(argv)
+    parser.add_argument(
+        "--no-watchlist", action="store_true", help="stop after publishing, for example to seal the quarter in a separate step"
+    )
+    args = parser.parse_args(argv)
     try:
         dbt = str(find_dbt())
     except FileNotFoundError as exc:
@@ -92,6 +95,9 @@ def main(argv: list[str] | None = None) -> int:
         steps.run("Publish the checked tables", [*ops, "publish", *this_run, "--domain", DOMAIN])
         steps.run("Close the run", [*ops, "finish-run", *this_run, "--status", "success"])
         started = False
+        if args.no_watchlist:
+            print("\nDone. The checked tables are published.")
+            return 0
         step = "watchlist"
         steps.run(
             "Score every bank and write the watchlist (about 5 minutes, without output)",

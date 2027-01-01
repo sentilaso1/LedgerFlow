@@ -179,8 +179,8 @@ def _next_year_text(result: WatchResult) -> str:
         return ""
     miss = sum(abs(y.expected_failures - y.actual_failures) for y in recent) / len(recent)
     return (
-        f"The estimates for the {result.banks_scored or 0:,} banks scored on {result.as_of_date.isoformat()} add up to "
-        f"{result.expected_failures:.1f} failures in the next 12 months. Do not plan with this number: for {recent[0].year} to "
+        f"The estimates for the {result.banks_scored or 0:,} banks add up to {result.expected_failures:.1f} failures from "
+        f"{(result.as_of_date + timedelta(days=1)).isoformat()} to {(result.as_of_date + timedelta(days=365)).isoformat()}. Do not plan with this number: for {recent[0].year} to "
         f"{recent[-1].year} the estimates made at each year end were off by {miss:.1f} on average (together {sum(y.expected_failures for y in recent):.0f} "
         f"expected, {sum(y.actual_failures for y in recent)} happened), and they were far too low when the 2008 crisis started."
     )
@@ -834,8 +834,8 @@ def render(result: WatchResult, public: bool = True) -> str:
         '<header class="hero">'
         f"<h1>{_esc(headline)}</h1>"
         f"<p>{_esc(_listed_text(bt))}</p>"
-        f'<p class="meta">{_esc(edition)}. Bank figures are from the reports for {_esc(quarter_end)}, public by '
-        f"{_esc(result.as_of_date.isoformat())}. Failures counted up to {_esc(cutoff_txt)}. Tested on "
+        f'<p class="meta">{_esc(edition)}. Bank figures are from the reports for {_esc(quarter_end)}. The list '
+        f"is about failures after {_esc(result.as_of_date.isoformat())}. Past failures counted up to {_esc(cutoff_txt)}. Tested on "
         f"{bt.complete_quarters:,} quarters ({bt.complete_rows:,} bank reports).</p>"
         "</header>",
         # (2) How many banks to review

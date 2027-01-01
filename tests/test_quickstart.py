@@ -45,6 +45,13 @@ def test_checks_come_before_publish_and_held_models_are_left_out(calls) -> None:
     assert "success" in seen[position(seen, "finish-run")]
 
 
+def test_the_watchlist_can_be_left_for_a_separate_sealed_run(calls) -> None:
+    seen, _ = calls
+    assert quickstart.main(["--no-watchlist"]) == 0
+    assert any("publish" in command for command in seen)
+    assert not any("ledgerflow.watch" in command for command in seen)
+
+
 @pytest.mark.parametrize("step", ["ledgerflow.ingest", "build", "reconcile"])
 def test_a_failed_step_closes_the_run_and_publishes_nothing(calls, step: str) -> None:
     seen, fail_on = calls
