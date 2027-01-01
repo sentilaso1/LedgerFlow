@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='5' cy='10' r='4' fill='%23257de0'/%3E%3Ccircle cx='11' cy='5' r='4' fill='%23f47230'/%3E%3C/svg%3E">
+<title>What did people know about this company on that day?</title>
+<meta name="description" content="Pick a US company and a day. See its annual figures as they were known then, and which of them are different today.">
+<meta property="og:title" content="What did people know about this company on that day?">
+<meta property="og:description" content="Pick a US company and a day. See its annual figures as they were known then, and which of them are different today.">
+<meta property="og:image" content="https://sentilaso1.github.io/LedgerFlow/company/preview.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f5f6f7; --surface: #ffffff; --ink: #191919; --muted: #5d6166; --line: #dfe2e5;
+  --then: #257de0; --today: #f47230; --wash: #eef4fc; --flag: #fdf0e8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #111111; --surface: #191919; --ink: #efefef; --muted: #a3a3a3; --line: #333333;
+    --then: #338ced; --today: #e76624; --wash: #1d2733; --flag: #33231a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+h1 { font-size: clamp(1.7rem, 4.5vw, 2.5rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 .6rem; text-wrap: balance; }
+h2 { font-size: 1.2rem; line-height: 1.3; margin: 0 0 .25rem; }
+p { margin: 0 0 .75rem; max-width: 68ch; }
+.muted { color: var(--muted); }
+.small { font-size: .875rem; }
+a { color: inherit; text-decoration-color: var(--then); text-underline-offset: 3px; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.25rem; margin-top: 1rem; }
+label { display: block; font-size: .875rem; color: var(--muted); }
+button, input, select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: .35rem .7rem; min-height: 40px; }
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: .45; cursor: default; }
+button[aria-pressed=true] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+:focus-visible { outline: 2px solid var(--then); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.examples { margin-top: 1rem; }
+.examples button { font-size: .875rem; min-height: 32px; padding: .2rem .6rem; text-align: left; }
+.controls { display: grid; gap: .75rem 1.5rem; grid-template-columns: minmax(0, 1fr) auto; }
+.search { position: relative; }
+.search input { width: 100%; }
+.options { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 28px -12px rgb(0 0 0 / .45); }
+.options[hidden] { display: none; }
+.options li { padding: .4rem .6rem; border-radius: 5px; cursor: pointer; display: flex; justify-content: space-between; gap: 1rem; }
+.options li[aria-selected=true], .options li:hover { background: var(--wash); }
+.options .none { cursor: default; color: var(--muted); }
+.lead { font-size: 1.125rem; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .9375rem; }
+th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 550; color: var(--muted); font-size: .875rem; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.num { white-space: nowrap; }
+.cell { border: 0; background: none; padding: 0; min-height: 0; text-align: right; width: 100%; display: block; font-variant-numeric: tabular-nums; }
+.cell span { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.cell:hover span { text-decoration-color: currentColor; }
+.later { display: block; font-size: .875rem; }
+.note { display: block; font-size: .8125rem; color: var(--muted); }
+.later::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--today); margin-right: .35rem; }
+td.changed { background: var(--flag); }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .875rem; color: var(--muted); list-style: none; padding: 0; margin: .25rem 0 .5rem; }
+.legend[hidden] { display: none; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: .4rem; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--muted); font-size: 12px; }
+svg .grid { stroke: var(--line); }
+tr.on td { background: var(--wash); }
+#tip { position: fixed; z-index: 9; pointer-events: none; background: var(--ink); color: var(--surface); font-size: .875rem; line-height: 1.4; padding: .4rem .6rem; border-radius: 6px; max-width: 260px; }
+#tip[hidden] { display: none; }
+.cols { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 1rem; }
+.cols > section { margin-top: 0; }
+footer { margin-top: 1.5rem; }
+@media (max-width: 720px) {
+  main { padding-top: 1.25rem; }
+  section { padding: 1rem; }
+  .controls { grid-template-columns: 1fr; }
+  #day { flex: 1; min-width: 0; }
+  /* One block per year instead of a table that runs off the screen */
+  #years thead { display: none; }
+  #years, #years tbody, #years tr, #years td, #years th { display: block; }
+  #years tr { padding: .6rem 0; border-bottom: 1px solid var(--line); }
+  #years th { border: 0; padding: 0 .4rem; color: var(--ink); font-size: 1rem; }
+  #years td { border: 0; padding: .3rem .4rem; display: grid; grid-template-columns: 1fr auto; gap: .5rem; border-radius: 6px; }
+  #years td::before { content: attr(data-name); color: var(--muted); font-size: .875rem; }
+  #years td.empty { display: none; }
+  .cell { min-height: 32px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>What did people know about this company on that day?</h1>
+    <p>Companies change figures they have already reported. Most websites show only the latest version. Choose a company and a day, and see its annual figures as they stood then, and which of them are different now.</p>
+  </header>
+
+  <div class="row examples" id="examples" aria-label="Examples"></div>
+
+  <section>
+    <div class="controls">
+      <div class="search">
+        <label for="search">Company or ticker</label>
+        <input id="search" type="text" role="combobox" aria-expanded="false" aria-controls="options" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="For example Ford or F">
+        <ul class="options" id="options" role="listbox" hidden></ul>
+      </div>
+      <div>
+        <label for="day">As known on</label>
+        <div class="row" style="flex-wrap:nowrap">
+          <button id="prev" aria-label="Filing before">&larr;</button>
+          <input id="day" type="date">
+          <button id="next" aria-label="Next filing">&rarr;</button>
+        </div>
+      </div>
+    </div>
+    <p class="muted small" id="day-note" style="margin:.5rem 0 0"></p>
+  </section>
+
+  <section aria-live="polite">
+    <h2 id="company"></h2>
+    <p class="lead" id="summary"></p>
+    <ul class="legend" id="legend"><li><i style="background:var(--today)"></i>Different today</li></ul>
+    <div class="scroll"><table id="years">
+      <thead><tr id="head"></tr></thead>
+      <tbody id="body"></tbody>
+    </table></div>
+    <p class="muted small" id="table-note" style="margin-top:.75rem"></p>
+  </section>
+
+  <section id="figure">
+    <div class="row" style="justify-content:space-between"><h2 id="figure-title"></h2><a class="small" href="#table" id="up">Back to the table</a></div>
+    <div class="row" id="metrics" style="margin:.5rem 0"></div>
+    <ul class="legend"><li><i style="background:var(--then)"></i>Known on that day</li><li><i style="background:var(--today)"></i>Today, where different</li></ul>
+    <div id="chart"></div>
+    <h2 style="margin-top:1.25rem" id="history-title"></h2>
+    <p class="small" id="history-note"></p>
+    <div class="scroll"><table>
+      <thead><tr><th>Value</th><th>Filed in</th><th>Tag used by the company</th></tr></thead>
+      <tbody id="history"></tbody>
+    </table></div>
+  </section>
+
+  <div class="cols">
+    <section>
+      <h2>A change is not an accusation</h2>
+      <p class="small">Most changes are ordinary. A company sells a business and takes it out of earlier years, accounting rules change, or shares are split. Only the filing says why. Open it before you draw a conclusion.</p>
+    </section>
+    <section>
+      <h2>Why this matters</h2>
+      <p class="small">Whoever tests an idea on the past with today's figures uses numbers nobody had then. Of the 501,526 figures behind this page, 9.7% are different today from what was first filed.</p>
+    </section>
+    <section>
+      <h2>What is missing</h2>
+      <p class="small">Filings that computers can read start in 2009; they also name a year or two before. No quarters and no balance sheets. Companies tag their figures themselves, sometimes wrongly or with a tag this page does not know. An empty place means not found, not zero.</p>
+    </section>
+  </div>
+
+  <footer class="muted small">
+    <p id="asof"></p>
+    <p><a href="https://huggingface.co/datasets/senti12/us-company-fundamentals-as-known">The whole dataset</a> &middot; <a href="https://github.com/sentilaso1/LedgerFlow">Code and tests</a> &middot; <a href="../demo/">Replay of US bank failures</a>. Source: US Securities and Exchange Commission, EDGAR. The SEC did not make or check this page. Not investment advice.</p>
+  </footer>
+</main>
+<div id="tip" role="status" hidden></div>
+
+<script src="asknown.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const METRICS = [
+  { name: "Revenue" }, { name: "Operating income" }, { name: "Net income" },
+  { name: "Earnings per share, diluted", share: true }, { name: "Cash from operations" },
+];
+const EXAMPLES = [
+  ["General Electric, June 2018", "0000040545", "2018-06-30", 2], ["Apple, December 2009", "0000320193", "2009-12-31", 0],
+  ["Microsoft, August 2017", "0000789019", "2017-08-31", 2], ["Ford, March 2012", "0000037996", "2012-03-31", 2],
+];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const nice = iso => { const [y, m, d] = iso.split("-"); return `${+d} ${MONTHS[m - 1]} ${y}`; };
+const plusDays = (iso, n) => new Date(Date.parse(iso) + n * 864e5).toISOString().slice(0, 10);
+function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+function svg(tag, attrs, text) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+
+/** Short form of a value. `other` is a value it must not look equal to, so a small change stays visible. */
+function show(value, share, other) {
+  const sign = value < 0 ? "\u2212" : "", size = Math.abs(value);
+  if (share) return `${sign}$${size.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+  const [unit, by] = size >= 1e9 ? [" bn", 1e9] : size >= 1e6 ? [" m", 1e6] : size >= 1e3 ? [" k", 1e3] : ["", 1];
+  const text = digits => `${sign}$${(size / by).toLocaleString("en-US", { minimumFractionDigits: by === 1 ? 0 : digits, maximumFractionDigits: digits })}${unit}`;
+  let digits = size / by >= 100 ? 0 : 1;
+  while (other != null && other !== value && digits < 6 && text(digits) === shortAt(other, by, unit, digits)) digits++;
+  return text(digits);
+}
+const shortAt = (value, by, unit, digits) => `${value < 0 ? "\u2212" : ""}$${(Math.abs(value) / by).toLocaleString("en-US", { minimumFractionDigits: by === 1 ? 0 : digits, maximumFractionDigits: digits })}${unit}`;
+
+const tip = $("tip");
+function hint(node, text) {
+  const at = (x, y) => {
+    tip.textContent = text; tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(x + 12, innerWidth - r.width - 8)) + "px";
+    tip.style.top = (y - r.height - 12 < 8 ? y + 18 : y - r.height - 12) + "px";
+  };
+  const hide = () => { tip.hidden = true; };
+  node.addEventListener("pointermove", e => at(e.clientX, e.clientY));
+  node.addEventListener("pointerleave", hide);
+  node.addEventListener("focus", () => { const r = node.getBoundingClientRect(); at(r.left, r.top); });
+  node.addEventListener("blur", hide);
+}
+
+let index, company, info, day, metric = 2, year = null;
+const shards = new Map();
+function shard(cik) {
+  const name = cik.slice(-2);
+  if (!shards.has(name)) shards.set(name, fetch(`data/${name}.json`).then(r => { if (!r.ok) { shards.delete(name); throw new Error(r.status); } return r.json(); }));
+  return shards.get(name);
+}
+
+let wanted = 0;
+async function choose(cik, onDay, atMetric) {
+  const turn = ++wanted, found = index.companies.find(c => c[0] === cik);
+  if (!found) return;
+  let loaded;
+  try { loaded = (await shard(cik))[cik]; } catch { $("summary").textContent = "The figures could not be loaded. Please try again."; return; }
+  if (turn !== wanted) return;  // a later choice overtook this one
+  company = loaded; info = found; year = null;
+  if (atMetric != null) metric = atMetric;
+  const stops = AsKnown.stops(company), last = index.known_through;
+  day = onDay || day || last;
+  if (day <= stops[0]) day = plusDays(stops[0], 1);
+  $("search").value = info[1];
+  draw();
+}
+
+function setDay(value) { if (!value || !company) return; day = value; draw(); }
+
+function step(direction) {
+  const days = AsKnown.stops(company).map(s => plusDays(s, 1)), here = days.filter(d => d <= day).length - 1;
+  const next = days[here + direction];  // the filing before the one shown, not the day the shown one came
+  if (next) setDay(next);
+}
+
+const link = filing => `https://www.sec.gov/Archives/edgar/data/${+info[0]}/${filing[2].replaceAll("-", "")}/${filing[2]}-index.htm`;
+function filingLink(filing) { const a = el("a", `${filing[1].replace("-", "\u2011")}, ${nice(filing[0])}`); a.href = link(filing); a.target = "_blank"; a.rel = "noopener"; return a; }
+
+function draw() {
+  const stops = AsKnown.stops(company), all = AsKnown.years(company, day), shown = all.slice(0, 5);
+  if (document.activeElement !== $("day")) $("day").value = day;
+  const first = plusDays(stops[0], 1);
+  // Setting a limit again, even to the same day, makes the browser forget what is half typed.
+  if ($("day").min !== first) $("day").min = first;
+  if ($("day").max !== index.known_through) $("day").max = index.known_through;
+  $("prev").disabled = plusDays(stops[1] || stops[0], 1) > day || stops.length < 2; $("next").disabled = plusDays(stops[stops.length - 1], 1) <= day;
+  $("company").textContent = info[1] + (info[2] ? ` (${info[2]})` : "");
+  noteDay(stops.includes(day) ? "Something was filed on this very day. It counts from the next day." : "The arrows jump from filing to filing.");
+  const picks = new Map(shown.map(end => [end, METRICS.map((_, m) => AsKnown.pick(company, m, end, day))]));
+  const summary = $("summary"); summary.replaceChildren();
+  if (!shown.length) {
+    summary.textContent = `No annual figures were public on ${nice(day)}. The first came on ${nice(stops[0])}.`;
+  } else {
+    const flat = [...picks.values()].flat().filter(Boolean), changed = flat.filter(p => p.changed).length;
+    const newest = picks.get(shown[0]).filter(Boolean).map(p => p.filing).sort((a, b) => a[0] < b[0] ? 1 : -1)[0];
+    summary.append(`On ${nice(day)} the latest year known was the one that ended on ${nice(shown[0])} (`, filingLink(newest), "). ");
+    summary.append(changed === 0 ? `All ${flat.length} figures below still stand today.` : changed === 1 ? `One of the ${flat.length} figures below is different today.` : `${changed} of the ${flat.length} figures below are different today.`);
+  }
+  if (!year || !AsKnown.pick(company, metric, year, day)) year = shown.find(e => picks.get(e)[metric]?.changed) || shown.find(e => picks.get(e)[metric]) || all.find(e => AsKnown.pick(company, metric, e, day)) || shown[0];
+  drawTable(shown, picks); drawMetrics(); drawChart(all.slice(0, 10).reverse()); drawHistory();
+  for (const b of $("examples").children) b.setAttribute("aria-pressed", b.dataset.key === `${info[0]}/${day}`);
+  history.replaceState(null, "", `#${info[0]}/${day}/${metric}`);
+}
+
+function drawTable(shown, picks) {
+  const used = METRICS.map((_, m) => [...picks.values()].some(row => row[m]));
+  $("head").replaceChildren(el("th", "Year ended"), ...METRICS.filter((_, m) => used[m]).map(m => el("th", m.name, "num")));
+  let doubtful = false, other = false;
+  $("body").replaceChildren(...shown.map(end => {
+    const tr = el("tr"), row = picks.get(end); tr.append(el("th", nice(end)));
+    row.forEach((p, m) => {
+      if (!used[m]) return;
+      const td = el("td", null, "num" + (p ? p.changed ? " changed" : "" : " empty")); td.dataset.name = METRICS[m].name;
+      if (p) {
+        doubtful ||= p.doubtful; other ||= p.otherTag;
+        const b = el("button", null, "cell"), then = show(p.value, METRICS[m].share, p.today);
+        b.append(el("span", then + (p.doubtful ? " ?" : "")));
+        if (p.changed) b.append(el("small", show(p.today, METRICS[m].share, p.value) + (p.otherTag ? " *" : ""), "later"));
+        b.setAttribute("aria-label", `${METRICS[m].name}, year ended ${nice(end)}: ${then}` + (p.changed ? `, today ${show(p.today, METRICS[m].share, p.value)}` : "") + ". Show its history");
+        b.addEventListener("click", () => { metric = m; year = end; draw(); $("figure").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); });
+        td.append(b);
+      }
+      tr.append(td);
+    });
+    return tr;
+  }));
+  $("table-note").textContent = "Select a figure to see every value it ever had." +
+    (other ? " * Filed later under another tag. The two may not measure exactly the same." : "") + splitNote(shown, picks) +
+    (doubtful ? " A question mark means that two values of this figure are 500 times or more apart. One of them is probably in the wrong scale." : "") +
+    (used.every(Boolean) || !shown.length ? "" : ` Not found for these years: ${METRICS.filter((_, m) => !used[m]).map(m => m.name.toLowerCase()).join(", ")}. The company may use a tag this page does not know.`);
+  $("legend").hidden = ![...picks.values()].flat().some(p => p?.changed);
+}
+
+/** Says so when earnings per share of different years, or then and today, are counted in different shares. */
+function splitNote(shown, picks) {
+  const rows = shown.map(end => [end, picks.get(end)[3]]).filter(x => x[1]), days = AsKnown.splits(company, 3, 2);
+  const mixed = days.map(s => s.day).filter(d => d < day && rows.some(x => x[1].filing[0] < d) && rows.some(x => x[1].filing[0] >= d)).pop();
+  const ahead = days.find(s => s.day >= day && rows.some(x => x[1].changed && s.ends.includes(x[0])));
+  let text = "";
+  if (mixed) text += ` Earnings per share are not comparable over these years: there was most likely a share split, and the figures for ${rows.filter(x => x[1].filing[0] < mixed).map(x => x[0].slice(0, 4)).sort().join(", ")} are still counted in the old shares.`;
+  if (ahead) text += " Earnings per share later moved by a simple factor while net income did not: most likely a share split.";
+  return text;
+}
+
+function drawMetrics() {
+  $("metrics").replaceChildren(...METRICS.map((m, i) => {
+    const b = el("button", m.name); b.setAttribute("aria-pressed", i === metric);
+    b.disabled = !company.figures.some(f => f[AsKnown.METRIC] === i && AsKnown.versionOn(company, f, day) >= 0);
+    b.addEventListener("click", () => { metric = i; year = null; draw(); });
+    return b;
+  }));
+  $("figure-title").textContent = `${METRICS[metric].name}, as known on ${nice(day)}`;
+}
+
+function ticks(low, high) {
+  const raw = (high - low) / 4 || 1, power = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].find(s => s * power >= raw) * power;
+  const out = []; for (let v = Math.floor(low / step) * step; v < high + step * .999; v += step) out.push(Math.abs(v) < step / 1e6 ? 0 : v);
+  return out;
+}
+
+function drawChart(ends) {
+  const box = $("chart"), share = METRICS[metric].share;
+  const points = ends.map(end => ({ end, p: AsKnown.pick(company, metric, end, day) })).filter(x => x.p);
+  if (!points.length) { box.replaceChildren(el("p", "This company has no such figure on that day.", "muted")); return; }
+  const W = Math.max(300, box.clientWidth), H = 260, left = 64, right = 24, top = 12, bottom = 28;
+  const values = points.flatMap(x => [x.p.value, x.p.today]), marks = ticks(Math.min(0, ...values), Math.max(0, ...values));
+  const low = marks[0], high = marks[marks.length - 1], band = (W - left - right) / points.length;
+  const x = i => left + band * (i + .5), y = v => top + (H - top - bottom) * (1 - (v - low) / (high - low));
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${METRICS[metric].name} by fiscal year, known on that day and today` });
+  for (const v of marks) root.append(svg("line", { class: "grid", x1: left, x2: W - right, y1: y(v), y2: y(v), "stroke-width": v === 0 ? 2 : 1 }), svg("text", { x: left - 8, y: y(v) + 4, "text-anchor": "end" }, v === 0 ? "0" : show(v, share).replace(/\.0(?= )/, "")));
+  const at = points.findIndex(x => x.end === year);
+  if (at >= 0) root.prepend(svg("rect", { x: x(at) - band / 2, y: top, width: band, height: H - top - bottom, fill: "var(--wash)" }));
+  root.append(svg("polyline", { points: points.map((q, i) => `${x(i)},${y(q.p.value)}`).join(" "), fill: "none", stroke: "var(--then)", "stroke-width": 2, "stroke-linejoin": "round" }));
+  points.forEach((q, i) => {
+    if (q.p.changed) root.append(svg("line", { x1: x(i), x2: x(i), y1: y(q.p.value), y2: y(q.p.today), stroke: "var(--today)", "stroke-width": 2, "stroke-dasharray": "3 3" }));
+    root.append(svg("circle", { cx: x(i), cy: y(q.p.value), r: 5, fill: "var(--then)", stroke: "var(--surface)", "stroke-width": 2 }));
+    if (q.p.changed) root.append(svg("circle", { cx: x(i), cy: y(q.p.today), r: 5, fill: "var(--today)", stroke: "var(--surface)", "stroke-width": 2 }));
+    if ((points.length - 1 - i) % Math.ceil(44 / band) === 0) root.append(svg("text", { x: x(i), y: H - 6, "text-anchor": "middle" }, q.end.slice(0, 4)));
+    const text = `Year ended ${nice(q.end)}: ${show(q.p.value, share, q.p.today)} known` + (q.p.changed ? `, ${show(q.p.today, share, q.p.value)} today` : ", the same today");
+    const hit = svg("rect", { x: x(i) - band / 2, y: top, width: band, height: H - top, fill: "transparent", tabindex: 0, role: "button", "aria-label": text, style: "cursor:pointer" });
+    const pick = () => { year = q.end; draw(); };
+    hint(hit, text); hit.addEventListener("click", pick); hit.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    root.append(hit);
+  });
+  box.replaceChildren(root);
+}
+
+function drawHistory() {
+  const body = $("history"), share = METRICS[metric].share, p = year && AsKnown.pick(company, metric, year, day);
+  body.replaceChildren();
+  $("history-title").textContent = p ? `${METRICS[metric].name} of the year ended ${nice(year)}: every value` : "";
+  if (!p) { $("history-note").textContent = ""; return; }
+  const rows = AsKnown.values(company, metric, year), exact = v => share ? show(v, true) : `${v < 0 ? "\u2212" : ""}$${Math.abs(v).toLocaleString("en-US")}`;
+  const tags = new Set(rows.map(r => r.order)).size;
+  $("history-note").textContent = (rows.length === 1 ? "Filed with one value only." : `The marked value is the one shown for ${nice(day)}.`) +
+    (tags > 1 ? " The company used more than one tag. Values under different tags may not measure exactly the same, for example sales of goods only, or profit before minority interests." : "");
+  for (const r of rows) {
+    const tr = el("tr", null, rows.length > 1 && r.figure === p.figure && r.i === p.at ? "on" : ""), doc = el("td"), tag = el("td", index.tags[metric][r.order], "small muted");
+    tag.style.overflowWrap = "anywhere"; doc.append(filingLink(r.filing)); tr.append(el("td", exact(r.value), "num"), doc, tag); tr.firstChild.style.textAlign = "left"; body.append(tr);
+  }
+}
+
+// Search: tickers first, then names that start with the words, then names that contain them.
+const box = $("search"), list = $("options");
+let hits = [], active = -1;
+const plain = text => text.toUpperCase().replace(/['.]/g, "").replace(/[^A-Z0-9&]+/g, " ").trim();
+// Filings carry only the present name. These two are looked up by the old one most often.
+const RENAMED = { FACEBOOK: "0001326801", GOOGLE: "0001652044" };
+let near = false;
+function search(text) {
+  const t = plain(text); near = false; if (!t) return [];
+  const ticker = text.trim().toUpperCase().replace(".", "-"), bySize = (a, b) => a[0] - b[0] || b[1][3] - a[1][3];
+  const rank = c => { const name = c.plain ??= plain(c[1]); return c[2].toUpperCase() === ticker ? 0 : RENAMED[t] === c[0] ? 1 : name.startsWith(t) ? 2 : (" " + name).includes(" " + t) ? 3 : 9; };
+  let found = index.companies.map(c => [rank(c), c]).filter(x => x[0] < 9);
+  if (!found.length && t.length > 3) {  // perhaps a slip of the finger: compare with the start of every name
+    near = true;
+    found = index.companies.map(c => [slips(t, c.plain.slice(0, t.length + 1)), c]).filter(x => x[0] <= (t.length > 6 ? 2 : 1));
+  }
+  return found.sort(bySize).slice(0, 8).map(x => x[1]);
+}
+/** Letters to change, add or drop to turn `a` into the start of `b`. */
+function slips(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1])));
+    row = next;
+  }
+  return Math.min(...row.slice(-3));
+}
+function close() { list.hidden = true; box.setAttribute("aria-expanded", "false"); box.removeAttribute("aria-activedescendant"); active = -1; }
+function mark(i) {
+  active = i;
+  [...list.children].slice(0, hits.length).forEach((li, k) => li.setAttribute("aria-selected", k === i));
+  if (i >= 0) box.setAttribute("aria-activedescendant", list.children[i].id);
+}
+function open() {
+  hits = search(box.value); list.replaceChildren();
+  if (!box.value.trim()) { close(); return; }
+  hits.forEach((c, i) => {
+    const li = el("li"); li.id = `option-${i}`; li.setAttribute("role", "option"); li.append(el("span", c[1]), el("span", c[2], "muted"));
+    li.addEventListener("pointerdown", e => { e.preventDefault(); take(i); }); list.append(li);
+  });
+  if (near && hits.length) list.append(el("li", "No exact match. Did you mean one of these?", "none"));
+  if (!hits.length) list.append(el("li", "Not found. Only present names and tickers are known, and only companies with annual figures.", "none"));
+  list.hidden = false; box.setAttribute("aria-expanded", "true"); mark(hits.length ? 0 : -1);
+}
+function take(i) { if (hits[i]) { const c = hits[i]; close(); choose(c[0]).then(() => { if (document.activeElement === box) box.select(); }); } }
+box.addEventListener("input", open);
+box.addEventListener("focus", () => box.select());
+box.addEventListener("blur", () => { close(); if (info) box.value = info[1]; });
+box.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (list.hidden) open(); else if (hits.length) mark((active + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length); }
+  else if (e.key === "Enter") { e.preventDefault(); take(active); }
+  else if (e.key === "Escape") { close(); box.value = info ? info[1] : ""; }
+});
+
+$("prev").addEventListener("click", () => step(-1));
+$("next").addEventListener("click", () => step(1));
+// While a date is being typed the field passes through days such as 1 January 0002: draw only what is possible, settle on leaving.
+$("day").addEventListener("input", e => { const v = e.target.value; if (v >= e.target.min && v <= e.target.max) setDay(v); });
+function settleDay() {
+  const field = $("day"), v = field.value; if (!company) return;
+  if (v && v < field.min) { setDay(field.min); noteDay(`The first figures came on ${nice(plusDays(field.min, -1))}, so the page shows the day after.`); }
+  else if (v && v > field.max) { setDay(field.max); noteDay(`The data end on ${nice(field.max)}, so the page shows that day.`); }
+  field.value = day;
+}
+$("day").addEventListener("blur", settleDay);
+$("day").addEventListener("keydown", e => { if (e.key === "Enter") settleDay(); });
+const noteDay = text => { $("day-note").textContent = text; };
+$("up").addEventListener("click", e => { e.preventDefault(); $("company").scrollIntoView({ block: "start" }); });
+for (const [text, cik, when, m] of EXAMPLES) {
+  const b = el("button", text); b.dataset.key = `${cik}/${when}`; b.addEventListener("click", () => choose(cik, when, m)); $("examples").append(b);
+}
+
+function fromLink() {
+  const [cik, when, m] = location.hash.slice(1).split("/");
+  if (!/^\d{10}$/.test(cik) || !index.companies.some(c => c[0] === cik)) return false;
+  choose(cik, /^\d{4}-\d{2}-\d{2}$/.test(when) && !isNaN(Date.parse(when)) ? when : null, METRICS[m] ? +m : null);
+  return true;
+}
+
+fetch("data/index.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  index = d;
+  $("asof").textContent = `${d.companies.length.toLocaleString("en-US")} companies, filings through ${nice(d.known_through)}. "Today" on this page means that day.`;
+  if (!fromLink()) { const [, cik, when, m] = EXAMPLES[0]; choose(cik, when, m); }
+  addEventListener("hashchange", fromLink);
+  let timer; addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(() => { if (company) draw(); }, 120); });
+}).catch(() => { $("summary").textContent = "The list of companies could not be loaded. Please reload the page."; });
+</script>
+</body>
+</html>

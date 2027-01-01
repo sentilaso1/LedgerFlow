@@ -1,0 +1,8 @@
+{
+  "dataset": "senti12/us-company-fundamentals-as-known",
+  "revision": "04fee6b006ff8299097eacaefcb19922cc350899",
+  "sha256": {
+    "annual_figure_versions.parquet": "810ba54e8e0cf6efb61672459bc603e2a5886e9970335b65a44dc492f9febbc7",
+    "companies.parquet": "03636b7b20c6e787b68acb5ead1b9db1f721efdfebd826e028750d70c494fdf6"
+  }
+}
