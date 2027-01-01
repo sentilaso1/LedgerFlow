@@ -6,6 +6,9 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+from ledgerflow.ops import late
 from ledgerflow.ops.__main__ import main
 from ledgerflow.ops.domains import GoldTable, get_domain
 from ledgerflow.ops.store import (
@@ -30,6 +33,7 @@ class _InMemoryOpsStore:
         self.sla: dict[tuple[str, str], SlaRecord] = {}
         self.pubs: dict[tuple[str, str, str], PublicationRecord] = {}
         self._next_pub_id = 1
+        self.late: dict[tuple[str, str], int] = {}
 
     def migrate(self) -> None:
         self.migrated = True
@@ -80,6 +84,9 @@ class _InMemoryOpsStore:
     def latest_finished_status(self, domain: str) -> str | None:
         done = [r for r in self.runs.values() if r.domain == domain and r.finished_at is not None]
         return max(done, key=lambda r: r.finished_at).status if done else None
+
+    def record_late_run(self, domain: str, airflow_run_id: str, limit_minutes: int, recorded_at: datetime) -> None:
+        self.late.setdefault((domain, airflow_run_id), limit_minutes)
 
     def upsert_reconciliation_results(self, records: Sequence[ReconciliationRecord]) -> None:
         for rec in records:
@@ -513,3 +520,22 @@ def test_start_run_waits_for_another_batch_domain_but_not_for_a_crashed_one():
     assert main([*args, "macro", "--run-id", "m1"], store=store, now=NOW) == 0  # its own retry
     assert main([*args, "crypto", "--run-id", "c1"], store=store, now=NOW) == 0
     assert main([*args, "fdic", "--run-id", "f1"], store=store, now=NOW + timedelta(hours=13)) == 0
+
+
+def test_record_late_creates_the_table_and_keeps_the_airflow_run_id() -> None:
+    store = _InMemoryOpsStore()
+    argv = ["record-late", "--run-id", "scheduled__2026-12-29T22:00:00+00:00", "--domain", "sec", "--limit-minutes", "120"]
+
+    assert main(argv, store=store, now=NOW) == 0
+    assert store.migrated
+    assert store.late == {("sec", "scheduled__2026-12-29T22:00:00+00:00"): 120}
+
+
+def test_deadline_callback_calls_the_cli_with_the_run_airflow_reports(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.setattr(late.subprocess, "run", lambda argv, **_: calls.append(argv))
+    late.report_late_run("sec", 120, {"dag_run": {"dag_run_id": "manual__1", "dag_id": "ledgerflow_sec"}})
+
+    assert calls[0][1:] == [
+        "-m", "ledgerflow.ops", "record-late", "--run-id", "manual__1", "--domain", "sec", "--limit-minutes", "120",
+    ]

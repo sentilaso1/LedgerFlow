@@ -19,6 +19,14 @@ groups:
           summary: "Last pipeline run failed for domain {{ $labels.domain }}"
           runbook: "docs/runbooks/run-failed.md"
 
+      - alert: LedgerFlowRunLate
+        expr: ledgerflow_pipeline_run_late == 1
+        labels:
+          severity: warning
+        annotations:
+          summary: "A {{ $labels.domain }} run passed its time limit and has not finished"
+          runbook: "docs/runbooks/run-late.md"
+
       - alert: LedgerFlowSlaMissed
         expr: ledgerflow_sla_met == 0
         for: 5m

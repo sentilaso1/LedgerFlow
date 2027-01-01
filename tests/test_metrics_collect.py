@@ -70,7 +70,7 @@ def _sample_ops_snapshot() -> OpsMetricsSnapshot:
     return OpsMetricsSnapshot(
         runs=(
             DomainRunMetric("fdic", "success", 71.5, 300.0),
-            DomainRunMetric("macro", "failed", 12.0, 86400.0),
+            DomainRunMetric("macro", "failed", 12.0, 86400.0, late=True),
             DomainRunMetric("unbounded_domain", "failed", 1.0, None),
         ),
         reconciliations=(
@@ -164,6 +164,8 @@ def test_collector_exposes_bounded_metrics_and_caches_for_30_seconds() -> None:
         lookup_sample(samples, "ledgerflow_pipeline_last_run_duration_seconds", {"domain": "fdic"})
         == pytest.approx(71.5)
     )
+    assert lookup_sample(samples, "ledgerflow_pipeline_run_late", {"domain": "fdic"}) == 0.0
+    assert lookup_sample(samples, "ledgerflow_pipeline_run_late", {"domain": "macro"}) == 1.0
 
     # Reconciliation, dbt failures/warnings, SLA, and published snapshot age.
     assert (
@@ -341,6 +343,8 @@ def test_postgres_ops_metrics_source_handles_unmigrated_and_populated_schema() -
                 ],
             ),
             (None, [("crypto", "coinbase_trades", "0.5000", "1", True)]),
+            (("ops.late_runs",), []),
+            (None, [("fdic",)]),
             (
                 None,
                 [
@@ -354,6 +358,7 @@ def test_postgres_ops_metrics_source_handles_unmigrated_and_populated_schema() -
     assert len(snap.runs) == 1
     assert snap.runs[0].duration_seconds == pytest.approx(60.0)
     assert snap.runs[0].last_success_age_seconds == pytest.approx(30.0)
+    assert snap.runs[0].late is True
     assert snap.reconciliations == (ReconciliationMetric("fdic", "failures", -2, False),)
     assert snap.dbt_runs == (DbtRunMetric("fdic", failures=1, warnings=1),)
     assert snap.slas == (SlaMetric("crypto", "coinbase_trades", 0.5, 1.0, True),)

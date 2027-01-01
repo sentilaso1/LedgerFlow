@@ -58,6 +58,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_fin.add_argument("--status", required=True, choices=["success", "failed"])
     p_fin.add_argument("--error", default=None)
 
+    p_late = sub.add_parser("record-late", help="record that an Airflow run passed its time limit")
+    p_late.add_argument("--run-id", required=True, help="Airflow run id")
+    p_late.add_argument("--domain", required=True, choices=domain_choices)
+    p_late.add_argument("--limit-minutes", required=True, type=int)
+
     p_rep = sub.add_parser("report", help="write JSON and Markdown run reports")
     p_rep.add_argument("--run-id", required=True)
     p_rep.add_argument("--out", required=True, type=Path)
@@ -181,6 +186,12 @@ def main(
         if cmd == "finish-run":
             finished = ops_store.finish_run(args.run_id, args.status, ts, error=args.error)
             print(f"[finish-run] {finished.run_id} status={finished.status}")
+            return 0
+
+        if cmd == "record-late":
+            ops_store.migrate()
+            ops_store.record_late_run(args.domain, args.run_id, args.limit_minutes, ts)
+            print(f"[record-late] {args.run_id} domain={args.domain} still running after {args.limit_minutes} min")
             return 0
 
         if cmd == "report":

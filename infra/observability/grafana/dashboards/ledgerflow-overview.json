@@ -11,6 +11,53 @@
     {
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 17,
+      "panels": [],
+      "title": "Alerts",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Each bar is one alert rule. Orange: the condition holds but not yet for the rule's waiting time. Red: firing. Empty: no problem.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "fillOpacity": 85, "lineWidth": 0, "spanNulls": false },
+          "mappings": [
+            {
+              "options": {
+                "1": { "color": "orange", "index": 0, "text": "Pending" },
+                "2": { "color": "red", "index": 1, "text": "Firing" }
+              },
+              "type": "value"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 1 },
+      "id": 18,
+      "options": {
+        "alignValue": "center",
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "mergeValues": true,
+        "rowHeight": 0.8,
+        "showValue": "auto",
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "targets": [
+        {
+          "expr": "max by (alertname, source) ((ALERTS{alertstate=\"firing\"} * 2) or ALERTS{alertstate=\"pending\"})",
+          "legendFormat": "{{alertname}} {{source}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Alert Timeline",
+      "type": "state-timeline"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 8 },
       "id": 1,
       "panels": [],
       "title": "Data Trust (Reconciliation, Freshness SLA, Published Snapshot Age)",
@@ -31,7 +78,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 6, "w": 4, "x": 0, "y": 1 },
+      "gridPos": { "h": 6, "w": 4, "x": 0, "y": 9 },
       "id": 2,
       "options": {
         "colorMode": "background",
@@ -66,7 +113,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 6, "w": 4, "x": 4, "y": 1 },
+      "gridPos": { "h": 6, "w": 4, "x": 4, "y": 9 },
       "id": 3,
       "options": {
         "colorMode": "background",
@@ -95,7 +142,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 1 },
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 9 },
       "id": 4,
       "options": {
         "legend": { "displayMode": "list", "placement": "bottom" },
@@ -120,7 +167,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 1 },
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 9 },
       "id": 5,
       "options": {
         "legend": { "displayMode": "list", "placement": "bottom" },
@@ -145,7 +192,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 7 },
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 15 },
       "id": 6,
       "options": {
         "legend": { "displayMode": "table", "placement": "right", "calcs": ["lastNotNull"] },
@@ -168,7 +215,7 @@
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 13 },
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 21 },
       "id": 7,
       "panels": [],
       "title": "Pipelines (Run Status, Duration, dbt Quality, Exporter Sources)",
@@ -197,7 +244,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 14 },
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 22 },
       "id": 8,
       "options": {
         "colorMode": "background",
@@ -240,7 +287,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 14 },
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 22 },
       "id": 9,
       "options": {
         "colorMode": "background",
@@ -269,7 +316,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 14 },
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 22 },
       "id": 10,
       "options": {
         "legend": { "displayMode": "list", "placement": "bottom" },
@@ -294,7 +341,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 14 },
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 22 },
       "id": 11,
       "options": {
         "legend": { "displayMode": "list", "placement": "bottom" },
@@ -317,7 +364,7 @@
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 20 },
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 28 },
       "id": 12,
       "panels": [],
       "title": "Stream (Redpanda Topic vs Iceberg Sink, Batch Freshness, Quarantine)",
@@ -340,7 +387,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 21 },
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 29 },
       "id": 13,
       "options": {
         "legend": { "displayMode": "list", "placement": "bottom" },
@@ -372,7 +419,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 6, "w": 4, "x": 8, "y": 21 },
+      "gridPos": { "h": 6, "w": 4, "x": 8, "y": 29 },
       "id": 14,
       "options": {
         "colorMode": "background",
@@ -401,7 +448,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 21 },
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 29 },
       "id": 15,
       "options": {
         "legend": { "displayMode": "list", "placement": "bottom" },
@@ -431,7 +478,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 21 },
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 29 },
       "id": 16,
       "options": {
         "legend": { "displayMode": "list", "placement": "bottom" },

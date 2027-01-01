@@ -34,7 +34,9 @@ x-airflow: &airflow-common
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
     AIRFLOW__CORE__LOAD_EXAMPLES: "false"
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
-    AIRFLOW__CORE__PARALLELISM: "1"
+    # Two slots, but the pool (see airflow-init) gives tasks only one: the other is free for a deadline callback,
+    # which would otherwise wait for the very task that is late.
+    AIRFLOW__CORE__PARALLELISM: "2"
     AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
     AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
     AIRFLOW__CORE__AUTH_MANAGER:
@@ -437,6 +439,7 @@ services:
         os.replace(tmp_path, pw_path)
         PY
         airflow db migrate
+        airflow pools set default_pool 1 "One task at a time: the machine has little memory"
     restart: "no"
     mem_limit: 600m
 

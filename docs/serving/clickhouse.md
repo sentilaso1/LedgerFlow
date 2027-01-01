@@ -254,6 +254,13 @@ python -m ledgerflow.serving verify
 python -m ledgerflow.serving bench --runs 20 --out reports/clickhouse_bench.json
 ```
 
+### A wrong load
+
+Repair it by fixing Iceberg, publishing and running `rebuild`. Do not repair it with `DELETE FROM` in ClickHouse. Both cases are tested:
+
+- **Trades:** the row disappears from `trades`, but `bars_1m` was already computed from it and keeps the wrong price and volume.
+- **Company facts:** the server refuses, because `sec_facts` has a projection. That is welcome: every version must stay for as-of answers.
+
 ### Dashboard
 
 The Superset dashboard **Crypto Market Intraday** reads `serving.bars_1m` as the user `bi`: prices, traded value, the traded value of a
@@ -274,7 +281,7 @@ docker compose --env-file .env -f infra/docker-compose.yml --profile core --prof
 
 `tests/integration/test_serving_clickhouse.py` runs the SQL files of this layer on a real ClickHouse in a container, in CI too: exact
 bars, the double count of a repeated insert, as-of answers before and after a restatement, yearly totals before and after a merge, the
-switch between colours, and what the user `bi` may not do.
+switch between colours, what a delete leaves behind, and what the user `bi` may not do.
 
 In Airflow, the manual DAG `ledgerflow_serving` (`dags/ledgerflow_serving.py`, paused on creation,
 `max_active_runs = 1`) runs `rebuild >> verify`.

@@ -150,3 +150,12 @@ def test_build_ops_run_id_is_safe_and_deterministic() -> None:
     assert manual.startswith("crypto-manual__")
     assert re.fullmatch(r"[A-Za-z0-9_-]{1,120}", first) is not None
     assert re.fullmatch(r"[A-Za-z0-9_-]{1,120}", manual) is not None
+
+
+def test_every_domain_run_has_a_time_limit(dag_bag: Any) -> None:
+    """A late run calls the recorder with its own domain and the same limit Airflow waits for."""
+    for domain in DOMAIN_NAMES:
+        (alert,) = dag_bag.dags[f"ledgerflow_{domain}"].deadline
+        assert alert.callback.path == "ledgerflow.ops.late.report_late_run"
+        assert alert.callback.kwargs["domain"] == domain
+        assert alert.interval.total_seconds() == alert.callback.kwargs["limit_minutes"] * 60

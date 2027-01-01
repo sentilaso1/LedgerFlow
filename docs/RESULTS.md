@@ -286,8 +286,8 @@ pip install -e ".[ops]" && python -m ledgerflow.serving rebuild && python -m led
 
 ## Phase 9 results: monitoring and failure drills (measured 2026-12-29)
 
-An exporter turns the `ops` tables and the stream state into Prometheus metrics; seven alert rules link to
-[runbooks](runbooks), and Grafana shows reconciliation, freshness and published age first. The rules have their own
+An exporter turns the `ops` tables and the stream state into Prometheus metrics; eight alert rules link to
+[runbooks](runbooks), and Grafana shows alerts, reconciliation, freshness and published age first. The rules have their own
 tests in CI, and integration tests run the publish logic and the producer against real Postgres and Redpanda containers.
 
 | Drill (`python scripts/drills/<name>.py --yes`) | Result |
@@ -298,6 +298,21 @@ tests in CI, and integration tests run the publish logic and the producer agains
 | `catalog_down`: stop the Iceberg catalog | Failed at first and exposed a blind spot, now fixed ([postmortem](postmortems/2026-12-29-catalog-outage-looked-healthy.md)) |
 
 Start it with `--profile core --profile observe`, then open Grafana at http://localhost:3000.
+
+**The catalog outage in Grafana (drill, 2027-01-01, UTC).** The catalog was stopped at 02:37:48. The alert was pending from 02:38:10,
+fired at 02:40:12 after its two-minute wait, and cleared at 02:41:55, 53 s after the catalog was started again.
+
+![Grafana while the catalog is down](img/monitoring-catalog-outage.png)
+
+![Alert timeline from outage to recovery](img/alert-timeline-drill.png)
+
+The other bars are real too. The live trading feed had been off since 2026-12-29, so its freshness limit was missed and its sink stood still.
+The first two short bars are the services starting.
+
+**Late runs (added 2027-01-01).** Each domain run has a time limit in Airflow. In a real run with the limit cut to 15 s for the test, the
+late run was recorded within 2 s of the deadline while dbt was still working; a run that finished in time was not reported. Tasks still run
+one at a time: a second slot is kept free for this report, which would otherwise wait behind the late task. The last step, from the record to
+a firing alert in Prometheus and back, was checked separately with a test record. What to do: [runbook](runbooks/run-late.md).
 
 ## Phase 10 results: access roles (measured 2026-12-29)
 

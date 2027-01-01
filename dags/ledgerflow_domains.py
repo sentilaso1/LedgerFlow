@@ -5,9 +5,10 @@ from __future__ import annotations
 from datetime import timedelta
 
 from airflow.providers.standard.operators.bash import BashOperator
-from airflow.sdk import DAG, Param
+from airflow.sdk import DAG, DeadlineAlert, DeadlineReference, Param, SyncCallback
 
 from ledgerflow.ops.domains import DOMAINS, DomainSpec
+from ledgerflow.ops.late import report_late_run
 
 try:
     from dags import ledgerflow_common as common
@@ -20,6 +21,10 @@ DOMAIN_SCHEDULES: dict[str, str | None] = {
     "sec": "0 4 * * 6",
     "crypto": None,
 }
+
+# Minutes from queueing until a run counts as late: at least four times the slowest good run so far
+# (fdic 7, macro 6, sec 28 minutes), and never under 30.
+RUN_LIMIT_MINUTES: dict[str, int] = {"fdic": 60, "macro": 45, "sec": 120, "crypto": 30}
 
 INGEST_RETRY_DELAY = timedelta(minutes=2)
 # start-run refuses while another domain is being rebuilt, so it waits for its turn (up to 2 hours).
@@ -141,6 +146,14 @@ def build_domain_dag(spec: DomainSpec) -> DAG:
         default_args=dict(common.DEFAULT_ARGS),
         params=_params_for_domain(domain),
         tags=["ledgerflow", domain],
+        deadline=DeadlineAlert(
+            reference=DeadlineReference.DAGRUN_QUEUED_AT,
+            interval=timedelta(minutes=RUN_LIMIT_MINUTES[domain]),
+            callback=SyncCallback(
+                report_late_run,
+                kwargs={"domain": domain, "limit_minutes": RUN_LIMIT_MINUTES[domain]},
+            ),
+        ),
     ) as dag:
         start_run = BashOperator(
             task_id="start_run",

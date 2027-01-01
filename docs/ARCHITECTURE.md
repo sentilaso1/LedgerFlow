@@ -139,10 +139,10 @@ Details: [ds/bank_watch.md](ds/bank_watch.md), [ADR 0006](adr/0006-bank-watchlis
 ## Observability
 
 The exporter turns the Postgres `ops` tables, Trino reachability, Iceberg `stream.*` state and the Redpanda topic
-into Prometheus metrics. Prometheus keeps 3 days and evaluates seven alert rules
-(reconciliation mismatch, run failed, SLA missed, publication stale, consumer lag, sink stalled, exporter source
-down). Each rule names a runbook in [runbooks/](runbooks/). Grafana shows reconciliation, freshness and published
-age first. Rules have their own tests in CI (`promtool test rules`).
+into Prometheus metrics. Prometheus keeps 3 days and evaluates eight alert rules
+(reconciliation mismatch, run failed, run late, SLA missed, publication stale, consumer lag, sink stalled, exporter source
+down). Each rule names a runbook in [runbooks/](runbooks/). Grafana shows the alert timeline first, then
+reconciliation, freshness and published age. Rules have their own tests in CI (`promtool test rules`).
 
 ## What runs in which compose profile
 
@@ -213,7 +213,7 @@ works only because real use stays below the limits. Heavy jobs take turns.
 - **Test-grade catalog.** The Iceberg REST catalog is the `iceberg-rest-fixture` image with a SQLite file and one
   pooled connection, so concurrent commits queue (see the comments in the compose file). It is a test-grade
   component, not a production catalog.
-- **Airflow:** `LocalExecutor` with parallelism 1. DAGs are created paused. Domains take turns.
+- **Airflow:** `LocalExecutor`, one task at a time (a pool of 1). A second slot is free for the deadline report of a late run. DAGs are created paused. Domains take turns.
 - **Memory.** The SEC load runs as 20 CIK slices to stay inside Trino's memory. On an 8 GB Docker VM, stop
   `spark-stream` before a full `dbt build`.
 - **ClickHouse is a copy,** rebuilt in full, not incrementally. A full scan of trades is faster in Trino

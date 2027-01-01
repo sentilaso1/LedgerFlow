@@ -232,3 +232,31 @@ def test_a_missing_value_fails_the_load_instead_of_becoming_a_default(owner: Cli
     with pytest.raises(ClickHouseError, match="NULL"):
         owner.execute(statement, {"insert_null_as_default": 0})
     assert owner.query(f"SELECT count() FROM {COLOUR}.company_dim") == [["0"]]
+
+
+def test_deleting_a_wrongly_loaded_trade_does_not_repair_its_bar(owner: ClickHouseClient) -> None:
+    """Why a wrong load is repaired with a rebuild: a delete reaches the trades, not the states built from them."""
+    insert_trades(owner)
+    right = owner.query(f"SELECT * FROM {COLOUR}.bars_1m_v ORDER BY bar_minute")
+    owner.execute(
+        f"INSERT INTO {COLOUR}.trades ({TRADE_COLUMNS}) VALUES "
+        "('BTC-USD', 99, '2026-12-29 12:00:45', '9999', '1', '9999', 'sell', 'buy', 'ws', '2026-12-29 12:05:00')"
+    )
+    wrong = owner.query(f"SELECT * FROM {COLOUR}.bars_1m_v ORDER BY bar_minute")
+    assert wrong != right
+
+    owner.execute(f"DELETE FROM {COLOUR}.trades WHERE product_id = 'BTC-USD' AND trade_id = 99")
+    assert owner.query(f"SELECT count(), max(price) FROM {COLOUR}.trades")[0] == ["4", "102"]
+    assert owner.query(f"SELECT * FROM {COLOUR}.bars_1m_v ORDER BY bar_minute") == wrong
+
+    create_colour(owner, COLOUR)
+    insert_trades(owner)
+    assert owner.query(f"SELECT * FROM {COLOUR}.bars_1m_v ORDER BY bar_minute") == right
+
+
+def test_facts_refuse_a_lightweight_delete(owner: ClickHouseClient) -> None:
+    """`sec_facts` keeps every version and has a projection: the server refuses the delete and no version is lost."""
+    insert_facts(owner)
+    with pytest.raises(ClickHouseError, match="(?i)projection"):
+        owner.execute(f"DELETE FROM {COLOUR}.sec_facts WHERE version_no = 1")
+    assert owner.query(f"SELECT count() FROM {COLOUR}.sec_facts")[0] == [str(len(FACTS))]

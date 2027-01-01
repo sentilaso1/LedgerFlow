@@ -6,7 +6,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
@@ -100,6 +100,7 @@ class DomainRunMetric:
     status: str
     duration_seconds: float
     last_success_age_seconds: float | None = None
+    late: bool = False
 
 
 @dataclass(frozen=True)
@@ -166,6 +167,16 @@ SELECT l.domain, l.status, l.started_at, l.finished_at, ok.last_success_at
 FROM latest AS l
 LEFT JOIN last_ok AS ok ON ok.domain = l.domain
 ORDER BY l.domain
+"""
+
+# Late until a run of the domain finishes after the deadline passed, whatever its result: a failure has its own alert.
+_LATE_DOMAINS_SQL = """
+SELECT DISTINCT l.domain
+FROM ops.late_runs AS l
+WHERE NOT EXISTS (
+    SELECT 1 FROM ops.pipeline_runs AS p
+    WHERE p.domain = l.domain AND p.finished_at >= l.recorded_at
+)
 """
 
 _LATEST_RECON_SQL = """
@@ -237,9 +248,19 @@ class PostgresOpsMetricsSource:
                 cur.execute(_LATEST_SLA_SQL)
                 sla_rows = cur.fetchall()
 
+                # An `ops` schema created before this table existed gets it with the next `migrate`.
+                late_domains: set[str] = set()
+                cur.execute("SELECT to_regclass('ops.late_runs')")
+                late_reg = cur.fetchone()
+                if late_reg and late_reg[0] is not None:
+                    cur.execute(_LATE_DOMAINS_SQL)
+                    late_domains = {str(row[0]) for row in cur.fetchall()}
+
         current_pubs = self._store.get_current_publications()
         return OpsMetricsSnapshot(
-            runs=self._parse_runs(run_rows, ref_now),
+            runs=tuple(
+                replace(run, late=run.domain in late_domains) for run in self._parse_runs(run_rows, ref_now)
+            ),
             reconciliations=self._parse_recons(recon_rows),
             dbt_runs=self._parse_dbt(dq_rows),
             slas=self._parse_slas(sla_rows),
@@ -500,6 +521,11 @@ class LedgerFlowMetricsCollector:
             "Seconds since the latest successful pipeline run finished per domain.",
             labels=("domain",),
         )
+        late_family = GaugeMetricFamily(
+            "ledgerflow_pipeline_run_late",
+            "Whether a run of the domain passed its time limit and none has finished since (1=late, 0=on time).",
+            labels=("domain",),
+        )
         for run in ops.runs:
             if run.domain not in DOMAINS or run.status not in RUN_STATUSES:
                 continue
@@ -509,11 +535,13 @@ class LedgerFlowMetricsCollector:
                     1.0 if run.status == candidate else 0.0,
                 )
             run_dur_family.add_metric((run.domain,), run.duration_seconds)
+            late_family.add_metric((run.domain,), 1.0 if run.late else 0.0)
             if run.last_success_age_seconds is not None:
                 ok_age_family.add_metric((run.domain,), run.last_success_age_seconds)
         yield status_family
         yield run_dur_family
         yield ok_age_family
+        yield late_family
 
         recon_diff_family = GaugeMetricFamily(
             "ledgerflow_reconciliation_difference_rows",

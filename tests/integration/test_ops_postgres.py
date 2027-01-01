@@ -115,7 +115,7 @@ def ops_store(postgres_dsn: str) -> PostgresOpsStore:
         with conn.cursor() as cur:
             cur.execute(
                 "TRUNCATE ops.pipeline_runs, ops.reconciliation_results, "
-                "ops.dq_results, ops.sla_results, ops.publications RESTART IDENTITY"
+                "ops.dq_results, ops.sla_results, ops.publications, ops.late_runs RESTART IDENTITY"
             )
     return store
 
@@ -350,3 +350,23 @@ def test_current_publications_after_publish_and_rollback(ops_store: PostgresOpsS
     assert {k: (v.snapshot_id, v.reason) for k, v in cur_rolled_back.items()} == {
         g.qualified_name: (1000 + i, "rollback") for i, g in enumerate(golds, start=1)
     }
+
+
+def test_late_run_shows_until_a_run_of_the_same_domain_finishes(ops_store: PostgresOpsStore) -> None:
+    source = PostgresOpsMetricsSource(ops_store)
+
+    def late_domains(at: datetime) -> set[str]:
+        return {run.domain for run in source.read_snapshot(now=at).runs if run.late}
+
+    ops_store.start_run("sec-r1", "sec", "scheduled", T0)
+    ops_store.start_run("macro-r1", "macro", "scheduled", T0)
+    assert late_domains(T0) == set()
+
+    missed_at = T0 + timedelta(minutes=120)
+    ops_store.record_late_run("sec", "scheduled__1", 120, missed_at)
+    ops_store.record_late_run("sec", "scheduled__1", 120, missed_at + timedelta(hours=9))  # repeated call
+    ops_store.finish_run("macro-r1", "success", missed_at + timedelta(minutes=1))
+    assert late_domains(missed_at) == {"sec"}
+
+    ops_store.finish_run("sec-r1", "failed", missed_at + timedelta(minutes=5), error="dbt_build")
+    assert late_domains(missed_at + timedelta(minutes=5)) == set()

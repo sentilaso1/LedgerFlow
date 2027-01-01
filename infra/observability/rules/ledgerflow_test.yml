@@ -10,6 +10,8 @@ tests:
         values: '0+0x15'
       - series: 'ledgerflow_reconciliation_ok{domain="fdic", dataset="financials"}'
         values: '1+0x15'
+      - series: 'ledgerflow_pipeline_run_late{domain="sec"}'
+        values: '0+0x15'
       - series: 'ledgerflow_pipeline_last_run_status{domain="fdic", status="failed"}'
         values: '0+0x15'
       - series: 'ledgerflow_sla_met{domain="crypto", dataset="coinbase_trades"}'
@@ -34,6 +36,9 @@ tests:
         alertname: LedgerFlowRunFailed
         exp_alerts: []
       - eval_time: 12m
+        alertname: LedgerFlowRunLate
+        exp_alerts: []
+      - eval_time: 12m
         alertname: LedgerFlowSlaMissed
         exp_alerts: []
       - eval_time: 12m
@@ -55,6 +60,8 @@ tests:
         values: '-1+0x15'
       - series: 'ledgerflow_reconciliation_ok{domain="fdic", dataset="failures"}'
         values: '0+0x15'
+      - series: 'ledgerflow_pipeline_run_late{domain="sec"}'
+        values: '1+0x15'
       - series: 'ledgerflow_pipeline_last_run_status{domain="macro", status="failed"}'
         values: '1+0x15'
       - series: 'ledgerflow_sla_met{domain="crypto", dataset="coinbase_trades"}'
@@ -91,6 +98,16 @@ tests:
             exp_annotations:
               summary: "Last pipeline run failed for domain macro"
               runbook: "docs/runbooks/run-failed.md"
+
+      - eval_time: 12m
+        alertname: LedgerFlowRunLate
+        exp_alerts:
+          - exp_labels:
+              domain: sec
+              severity: warning
+            exp_annotations:
+              summary: "A sec run passed its time limit and has not finished"
+              runbook: "docs/runbooks/run-late.md"
 
       - eval_time: 12m
         alertname: LedgerFlowSlaMissed

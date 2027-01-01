@@ -169,6 +169,17 @@ OPS_DDL_STATEMENTS: tuple[str, ...] = (
         UNIQUE (run_id, table_name, reason)
     )
     """,
+    # One row per run that passed its time limit while still running. `airflow_run_id` is Airflow's id: a run that
+    # waits for its turn has no row in ops.pipeline_runs yet.
+    """
+    CREATE TABLE IF NOT EXISTS ops.late_runs (
+        domain TEXT NOT NULL,
+        airflow_run_id TEXT NOT NULL,
+        limit_minutes INTEGER NOT NULL,
+        recorded_at TIMESTAMPTZ NOT NULL,
+        PRIMARY KEY (domain, airflow_run_id)
+    )
+    """,
     """
     CREATE OR REPLACE VIEW ops.current_publications AS
     SELECT DISTINCT ON (table_name)
@@ -195,6 +206,12 @@ ON CONFLICT (run_id) DO UPDATE SET
     started_at = EXCLUDED.started_at,
     finished_at = NULL,
     error = NULL
+"""
+
+_INSERT_LATE_RUN_SQL = """
+INSERT INTO ops.late_runs (domain, airflow_run_id, limit_minutes, recorded_at)
+VALUES (%s, %s, %s, %s)
+ON CONFLICT (domain, airflow_run_id) DO NOTHING
 """
 
 _FINISH_RUN_SQL = """
@@ -346,6 +363,10 @@ class OpsStore(Protocol):
 
     def latest_finished_status(self, domain: str) -> str | None: ...
 
+    def record_late_run(
+        self, domain: str, airflow_run_id: str, limit_minutes: int, recorded_at: datetime
+    ) -> None: ...
+
     def upsert_reconciliation_results(self, records: Sequence[ReconciliationRecord]) -> None: ...
 
     def get_reconciliation_results(self, run_id: str) -> list[ReconciliationRecord]: ...
@@ -474,6 +495,14 @@ class PostgresOpsStore:
                 cur.execute(_LATEST_FINISHED_STATUS_SQL, (domain,))
                 row = cur.fetchone()
         return str(row[0]) if row else None
+
+    def record_late_run(
+        self, domain: str, airflow_run_id: str, limit_minutes: int, recorded_at: datetime
+    ) -> None:
+        """Record once that a run passed its time limit. The first record is kept when Airflow repeats the call."""
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(_INSERT_LATE_RUN_SQL, (domain, airflow_run_id, limit_minutes, recorded_at))
 
     def upsert_reconciliation_results(self, records: Sequence[ReconciliationRecord]) -> None:
         if not records:

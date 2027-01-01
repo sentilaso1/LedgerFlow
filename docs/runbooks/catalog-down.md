@@ -96,3 +96,7 @@ python -m ledgerflow.metrics --once | grep ledgerflow_exporter_up
 ```bash
 python scripts/drills/catalog_down.py --yes
 ```
+
+The drill restores the catalog at once. To see the alert fire, leave `iceberg-rest` stopped for more than two minutes:
+
+![Alert timeline from outage to recovery](../img/alert-timeline-drill.png)

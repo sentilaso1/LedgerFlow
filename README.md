@@ -48,7 +48,7 @@ only banks that have already failed; the current list stays with whoever runs th
 | Agrees with the publisher | Row counts, assets and deposits equal FDIC's own totals on all 171 report dates |
 | No knowledge from the future | Every feature carries the date it became usable; dbt tests fail the build otherwise. One known gap: banks correct old reports, and FDIC keeps only the latest version. In seven quarters with early copies, [22 of the top 25 stayed the same](docs/experiments/2026-12-30-first-filed-values.md) |
 | Users never see a bad load | Dashboards read pinned snapshots that move only after all checks pass. Deleting one row blocked publishing |
-| Failures are rehearsed | Four drills with runbooks; one exposed a real blind spot, now fixed |
+| Failures are rehearsed | Four drills with runbooks; one exposed a real blind spot, now fixed. [What monitoring shows during an outage](docs/RESULTS.md#phase-9-results-monitoring-and-failure-drills-measured-2026-12-29) |
 
 ## How it works
 
