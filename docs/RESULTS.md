@@ -424,3 +424,27 @@ Behind; [the final count is due in January 2028](experiments/2027-01-01-company-
 - `marts.fct_crypto_trade`, 8,987,062 trades: full build 5.8 s, a run with nothing new 1.2 s. Two repairs of removed batches gave the checksum of the full build. [Details](ds/crypto_bars.md).
 - Drill with a real broker and a real sink: 2 of 2 rejected messages arrived in the dead-letter topic byte for byte, one of them with a byte that is not valid text; 2 of 2 valid trades were stored.
 - Crypto Market Intraday dashboard: 11 of 11 charts return rows; trades, traded value and buyer-driven share equal the trades in ClickHouse; typical and quiet hours equal a separate query in Trino.
+
+## The gold tables on AWS (measured 2027-01-01)
+
+All 24 published tables, 33.6 million rows, were copied to Iceberg on S3 and the Glue catalog, checked with Athena, and removed the same hour.
+[How it is built and run](../infra/aws/README.md).
+
+- **Same data:** the row count and a hash of every full row are equal in Athena and Trino for 24 of 24 tables. Five analyst questions gave the same answers.
+- **Rights:** as the analyst role, deleting rows and creating a table were both refused.
+- **Cost:** the whole check read 1.84 GB in 51 queries, $0.011 at list price ($5 per TB). The copy took 1.8 GB of storage for under an hour.
+  Figures are computed from bytes read, not taken from a bill.
+
+| Question in Athena (5 runs) | Read | Median time |
+| --- | --- | --- |
+| Total bank assets, every quarter since 1984 | 7.8 MB | 1.5 s |
+| Total bank assets, one year | 0.1 MB | 1.6 s |
+| General Electric 2017 profit, as known in March 2018 | 10.4 MB | 1.3 s |
+| Ten largest companies by revenue, 2024 | 1.6 MB | 1.2 s |
+| Traded value per coin and hour of day | 0.3 MB | 0.9 s |
+
+Athena bills at least 10 MB per query, so each of these costs about $0.00005: 1,000 questions, 5 cents.
+
+What went wrong: PyIceberg refused one table to which columns had been added, because source and copy number their columns differently; columns are now
+matched by name. The first destroy failed, since deleting a Glue database also needs a right on the functions in it. After the second, a
+search by name and by tag found no LedgerFlow resource left.

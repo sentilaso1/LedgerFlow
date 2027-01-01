@@ -110,9 +110,10 @@ data "aws_iam_policy_document" "deployer" {
     resources = [local.lake, "${local.lake}/*"]
   }
   statement {
-    sid       = "Catalog"
-    actions   = ["glue:*Database*", "glue:*Table*", "glue:*Partition*", "glue:GetTags", "glue:TagResource", "glue:UntagResource"]
-    resources = local.catalog_arns
+    sid     = "Catalog"
+    actions = ["glue:*Database*", "glue:*Table*", "glue:*Partition*", "glue:GetTags", "glue:TagResource", "glue:UntagResource"]
+    # Deleting a database also asks for the right to delete the functions in it.
+    resources = concat(local.catalog_arns, [for db in local.databases : "${local.glue}:userDefinedFunction/${db}/*"])
   }
   statement {
     sid       = "Workgroup"

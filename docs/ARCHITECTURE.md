@@ -222,4 +222,4 @@ works only because real use stays below the limits. Heavy jobs take turns.
 - **Two products only:** BTC-USD and ETH-USD.
 - **FDIC numbers are the restated ones,** not the first filing ([ds/bank_failure_features.md](ds/bank_failure_features.md)).
 - **dbt docs site has no warehouse column types** because CI cannot reach a warehouse.
-- **AWS** (S3, Glue, Athena) is planned and not built.
+- **AWS** (S3, Glue, Athena) ran once, was checked and was removed ([how](../infra/aws/README.md)). Nothing runs there now.

@@ -28,7 +28,7 @@ ops = [
     "confluent-kafka==2.8.0",
 ]
 cloud = [
-    "pyiceberg[pyarrow,glue]==0.12.0",
+    "pyiceberg[pyarrow,glue,pyiceberg-core]==0.12.0",
     "pyarrow==26.0.1",
     "boto3==1.45.5",
     "trino==0.335.0",

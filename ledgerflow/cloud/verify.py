@@ -61,8 +61,9 @@ def verify_table(
 def verify_refusals(athena: Athena) -> list[CheckResult]:
     """The analyst role must not be able to change anything."""
     table = athena_table("marts.fct_bank_failure")
+    # The delete must match rows: Athena accepts one that has nothing to write, whatever the rights are.
     attempts = {
-        "analyst cannot delete rows": f"DELETE FROM {table} WHERE cert = 0",
+        "analyst cannot delete rows": f"DELETE FROM {table} WHERE cert > 0",
         "analyst cannot create a table": f'CREATE TABLE "{database("ds")}"."copy" AS SELECT 1 AS x',
     }
     results = []

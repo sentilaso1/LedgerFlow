@@ -68,6 +68,7 @@ flowchart LR
 ```
 
 Airflow runs the pipelines, Prometheus and Grafana watch them, and everything runs on one laptop with Docker for $0.
+The same tables also ran on AWS (S3, Glue, Athena) [with every value equal](docs/RESULTS.md#the-gold-tables-on-aws-measured-2027-01-01), for about one cent of queries.
 
 ![Banking System Health dashboard](docs/img/banking-system-health.png)
 

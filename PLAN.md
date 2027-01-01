@@ -137,6 +137,7 @@ Thứ tự ưu tiên nếu thiếu thời gian: 0 → 1 → 2 → 3 là bản t�
 | 9 — Độ tin cậy | Xong 2026-12-29: Prometheus + Grafana + 7 cảnh báo có test, 5 test tích hợp (Postgres, Redpanda), 4/4 kịch bản sự cố đạt; diễn tập phát hiện và sửa lỗi "catalog chết mà báo khỏe". Bổ sung 2027-01-01: message bị từ chối được giữ nguyên từng byte trong topic `coinbase.matches.dlq`, diễn tập 2/2; báo lượt chạy trễ hạn từ Airflow tới Prometheus (cảnh báo thứ 8), ảnh Grafana của diễn tập catalog ngừng |
 | 10 — Phân quyền | Xong 2026-12-29: 3 vai trò trên Trino, 81 câu lệnh kiểm tra thật, 0 sai lệch; người dùng `bi` chỉ đọc trên ClickHouse; dbt docs trên GitHub Pages |
 | 11 — Tài liệu | Xong 2026-12-29: kiến trúc, hướng dẫn bắt đầu, sửa các lỗi tìm thấy khi rà soát README và PLAN |
+| 12 — AWS | Xong 2027-01-01: 24 bảng đã công bố (33,6 triệu dòng) lên S3 dạng Iceberg + Glue Catalog, Athena khớp Trino từng giá trị 24/24, 31/31 kiểm tra đạt; hạ tầng tạo và xóa qua GitHub OIDC; truy vấn khoảng 0,01 USD; đã xóa hết |
 | 13 — Hỗ trợ quyết định | Xong 2026-12-30: thêm 1,033,266 dòng giá trị chứng khoán từ FDIC (đối soát lệch 0) → `fct_bank_solvency` → `ds.bank_watch_scores` (724,432 dòng, 104 quý). Từ 2014, soi 25 ngân hàng mỗi quý bắt được 44/58 vụ đổ vỡ (tỷ lệ đơn giản tốt nhất: 39); soi 100 thì thêm 3 vụ. Mô hình bỏ lọt SVB, phép kiểm tra lỗ ẩn gắn cờ trước 163 ngày; cả hai bỏ lọt Signature và First Republic. Quý 2026-12-29 đã niêm phong |
 
 ## 10. Kế hoạch tiếp theo
@@ -150,7 +151,7 @@ Nguyên tắc: làm sâu thêm, không thêm công nghệ. Mỗi bước phải 
 | C. Điểm mù First Republic | Lỗ ẩn nằm ở khoản vay thì sao? | **Xong 2026-12-30, không đưa vào sản phẩm.** Công thức và tiêu chí được công khai trước khi tính ([thí nghiệm](docs/experiments/2026-12-30-hidden-loan-losses.md)) | Bắt thêm First Republic trước 215 ngày, nhưng thêm tới 82 cảnh báo một quý (tối đa cho phép 25) và tương quan với số công bố chỉ 0.31 (cần 0.5) | $0 |
 | D. Thử với người dùng | Người ngoài có hiểu và dùng được không? | **Xong bằng agent 2026-12-30** (theo yêu cầu, agent đóng vai sáu người đọc báo cáo, thêm một người thử bảng báo cáo năm, [chi tiết](docs/user-trials/2026-12-30-three-readers.md)). Đây không phải phản hồi của người thật | Đã ghi chỗ hiểu sai và sửa báo cáo; thêm ô tra một ngân hàng | $0 |
 | E. Chạy thử trên máy trắng | Hướng dẫn có chạy được không? | **Xong 2026-12-30.** Bản cũ không chạy được tới danh sách; sửa 5 lỗi và thêm lệnh `python -m ledgerflow.quickstart` ([chi tiết](docs/user-trials/2026-12-30-fresh-install.md)) | Ubuntu trắng: 22–25 phút; Windows, bản clone mới: 47 phút; danh sách trùng từng byte với bản niêm phong. Tự chạy lại mỗi tháng trên GitHub | $0 |
-| F. (Tùy chọn) GĐ 12 trên AWS | Có chạy được trên đám mây không? | Như GĐ 12 | Số đo trên AWS | Hỏi trước, dự kiến < $2 |
+| F. GĐ 12 trên AWS | Có chạy được trên đám mây không? | **Xong 2027-01-01** ([kết quả](docs/RESULTS.md#the-gold-tables-on-aws-measured-2027-01-01)) | Số đo trên AWS | Khoảng 0,01 USD truy vấn |
 
 B, C, D, E đã xong. Bước A lặp lại mỗi quý. Việc tiếp theo nằm ở mục 11, chặng 2.
 

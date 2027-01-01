@@ -4,6 +4,7 @@ from typing import Any
 
 import pytest
 
+from ledgerflow.cloud import push
 from ledgerflow.cloud.aws import Athena, AthenaError, billed_usd
 from ledgerflow.cloud.verify import QUESTIONS, athena_table, fingerprint_sql, render, verify_refusals
 
@@ -73,3 +74,19 @@ def test_questions_have_no_table_left_to_fill_in() -> None:
     names = {"marts.fct_bank_quarter", "marts.fct_financial_fact", "marts.agg_company_annual", "ds.crypto_bars_1m"}
     for question in QUESTIONS.values():
         assert "{" not in render(question, {name: athena_table(name) for name in names})
+
+
+def test_source_column_ids_do_not_reach_the_copy() -> None:
+    pa = pytest.importorskip("pyarrow")
+    field = pa.field("cik", pa.string(), metadata={"PARQUET:field_id": "16"})
+    table = push.without_field_ids(pa.table([pa.array(["1"])], schema=pa.schema([field])))
+    assert table.schema.field("cik").metadata is None
+    assert table.column("cik").to_pylist() == ["1"]
+
+
+def test_chunks_keep_every_row_and_respect_the_limit() -> None:
+    pa = pytest.importorskip("pyarrow")
+    batches = [pa.record_batch({"x": list(range(i, i + 10))}) for i in range(0, 50, 10)]
+    parts = list(push.chunks(iter(batches), limit=batches[0].nbytes * 2))
+    assert [p.num_rows for p in parts] == [20, 20, 10]
+    assert sum((p.column("x").to_pylist() for p in parts), []) == list(range(50))

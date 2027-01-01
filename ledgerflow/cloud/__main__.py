@@ -6,6 +6,7 @@ import argparse
 import json
 import sys
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -15,13 +16,15 @@ from ledgerflow.cloud.verify import ask, verify_refusals, verify_table
 from ledgerflow.ops.store import PostgresOpsStore
 from ledgerflow.serving.trino import trino_query_fn
 
+ATTEMPTS = 3
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m ledgerflow.cloud")
     parser.add_argument("--profile", default=None, help="AWS CLI profile that may assume the ledgerflow roles")
     sub = parser.add_subparsers(dest="command", required=True)
     p_push = sub.add_parser("push", help="copy every published snapshot to S3 and Glue")
-    p_push.add_argument("--workers", type=int, default=3)
+    p_push.add_argument("--workers", type=int, default=2)
     p_push.add_argument("--only", nargs="*", default=None, help="table names such as marts.fct_bank_quarter")
     p_verify = sub.add_parser("verify", help="compare every value with Trino as the analyst role, measure the cost")
     p_verify.add_argument("--runs", type=int, default=5)
@@ -42,13 +45,20 @@ def _push(args: argparse.Namespace, publications: list) -> int:
     wanted = [p for p in publications if not args.only or p.table_name in args.only]
     wanted.sort(key=lambda p: -p.row_count)
 
-    def one(publication) -> bool:
-        return push_table(_source_catalog(), glue_catalog(session, account), publication)
+    def one(publication) -> str:
+        for attempt in range(1, ATTEMPTS + 1):
+            try:
+                done = push_table(_source_catalog(), glue_catalog(session, account), publication)
+                return "copied" if done else "already there"
+            except Exception as exc:
+                print(f"  RETRY  {publication.table_name} ({attempt}/{ATTEMPTS}): {str(exc)[-300:]}", flush=True)
+        return "failed"
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        pushed = sum(pool.map(one, wanted))
-    print(f"[push] {pushed} table(s) copied, {len(wanted) - pushed} already there, {time.monotonic() - started:.0f} s")
-    return 0
+        outcomes = Counter(pool.map(one, wanted))
+    summary = ", ".join(f"{count} {outcome}" for outcome, count in outcomes.items())
+    print(f"[push] tables: {summary}; {time.monotonic() - started:.0f} s")
+    return 1 if outcomes["failed"] else 0
 
 
 def _verify(args: argparse.Namespace, publications: list) -> int:
