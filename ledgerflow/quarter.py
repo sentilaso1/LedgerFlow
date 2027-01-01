@@ -11,6 +11,7 @@ fails are in docs/runbooks/new-bank-quarter.md. The workflow new-quarter.yml run
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import subprocess
@@ -30,7 +31,7 @@ COMPOSE = ["docker", "compose", "--env-file", ".env", "-f", "infra/docker-compos
 
 
 def quarter_state(banks_by_report_date: dict[str, int], sealed_list_days: list[str], today: date) -> dict[str, Any]:
-    """What the FDIC has, against what is sealed. `state`: sealed, waiting, partial, ready or late."""
+    """What the FDIC has, against what is sealed. `state`: sealed, partial, ready or late."""
     days = sorted(banks_by_report_date)
     if len(days) < 2:
         raise ValueError("the FDIC returned fewer than two quarters")
@@ -63,22 +64,23 @@ def current_state() -> dict[str, Any]:
     return quarter_state(banks_by_report_date(), sealed, datetime.now(timezone.utc).date())
 
 
-def preview_summary(old: dict[str, Any], new: dict[str, Any], lists_dir: Path, commit: str) -> tuple[str, dict[str, str]]:
+def preview_summary(old: dict[str, Any], new: dict[str, Any], last_seal: dict[str, Any], lists_dir: Path, commit: str) -> tuple[str, dict[str, str]]:
     """What a person should look at before sealing, and the fingerprints that `approve` checks. Names no bank."""
     newest = max(lists_dir.glob("watchlist_*.csv"))
     day = newest.stem.removeprefix("watchlist_")
+    with (lists_dir / f"all_banks_{day}.csv").open(encoding="utf-8", newline="") as handle:
+        chances = [float(row["chance_of_failing_within_12_months_pct"]) / 100 for row in csv.DictReader(handle)]
 
     def caught(b: dict[str, Any]) -> str:
-        row = next(r for r in b["backtest"]["era_top_n"] if r["start_year"] == 2014 and r["n"] == 25)
-        return f"{row['caught']} of {row['failed_banks']}"
+        return f"{b['backtest']['headline_caught_since_2014']} of {b['backtest']['headline_failed_since_2014']}"
 
     lines = [
         f"# Preview of the list of {day}\n",
         "| | Published now | This run |",
         "| --- | ---: | ---: |",
         f"| Failures since 2014 that were on a list of 25 | {caught(old)} | {caught(new)} |",
-        f"| Banks scored | {banks(old):,} | {banks(new):,} |",
-        f"| Failures expected within 12 months | {expected(old):.2f} | {expected(new):.2f} |",
+        f"| Banks scored | {last_seal['banks_scored']:,} | {len(chances):,} |",
+        f"| Failures expected within 12 months | {last_seal['expected_failures_within_12m']:.2f} | {sum(chances):.2f} |",
         "",
         f"Code: commit `{commit}`. Read `{newest.with_suffix('.html').name}` in this folder before you approve.",
         "",
@@ -112,7 +114,7 @@ def prepare(run: Callable[..., Any]) -> int:
     public = PREVIEW_DIR / "public"
     run([sys.executable, "-m", "ledgerflow.watch", "run", "--out-dir", str(PREVIEW_DIR), "--public-dir", str(public)])
     old, new = (json.loads((d / "backtest.json").read_text(encoding="utf-8")) for d in (PUBLIC_DIR, public))
-    text, marks = preview_summary(old, new, PREVIEW_DIR, commit)
+    text, marks = preview_summary(old, new, seal.read_forecasts(PUBLIC_DIR)[-1], PREVIEW_DIR, commit)
     if marks["as_of_date"] != state["list_day"]:
         raise RuntimeError(f"the newest list is of {marks['as_of_date']}, not of {state['list_day']}: the new reports did not arrive")
     marks["snapshots"] = published_snapshots()

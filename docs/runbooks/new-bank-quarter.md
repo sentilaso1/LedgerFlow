@@ -3,6 +3,18 @@
 The FDIC publishes a quarter seven to nine weeks after it ends: the third quarter of 2026 was out on 2026-11-19. Every step below was rehearsed on 2027-01-01
 ([what was found](#rehearsal)). Commands are for Git Bash in the project folder; on Linux and macOS use `bin` instead of `Scripts`.
 
+## The short way
+
+A workflow asks the FDIC every Monday and Thursday. When a new quarter is complete it opens an issue with the deadline and tries the whole path on a fresh machine. Then, on your computer:
+
+```bash
+.venv/Scripts/python.exe -m ledgerflow.quarter prepare          # steps 1 and 2, and a preview of the list. Seals nothing
+.venv/Scripts/python.exe -m ledgerflow.quarter approve --push   # after reading the preview: step 3 and the first half of step 4
+```
+
+`approve` refuses when the code or the data changed since the preview, and commits nothing when the sealed list is not the one you read. The steps below are the same by hand, and what to read when one fails.
+What is left to do by hand: the second copy of `reports/watch/sealed/`, the open dataset, and the numbers in step 5.
+
 ## 1. Is the quarter out?
 
 ```bash
@@ -52,6 +64,12 @@ Then the open dataset:
 .venv/Scripts/python.exe -m ledgerflow.opendata build bank-failures --owner duongphamd
 .venv-publish/Scripts/hf.exe upload senti12/us-bank-failures-early-warning data/open/bank-failures . --repo-type dataset --exclude dataset-metadata.json
 PYTHONUTF8=1 .venv-publish/Scripts/kaggle.exe datasets version -p data/open/bank-failures -m "Bank reports of <quarter>"
+```
+
+Then name the new version for the company page and the Python package, and commit it:
+
+```bash
+.venv/Scripts/python.exe -m ledgerflow.opendata pin
 ```
 
 `.venv-publish` is a separate environment with `huggingface_hub` and `kaggle`. If a login has expired, sign in with `hf auth login` or `kaggle auth login`.

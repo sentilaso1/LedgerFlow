@@ -94,7 +94,8 @@ def read_quarter(path: Path) -> pd.DataFrame:
             if len(keep) < 2:
                 continue
             part = pd.read_csv(io.BytesIO(z.read(name)), usecols=list(keep), encoding="latin-1", low_memory=False).rename(columns=keep)
-            part = part.rename(columns=wanted).drop(columns=[c for c in frame.columns if c in part.columns and c != "CU_NUMBER"], errors="ignore")
+            part = part.rename(columns=wanted)
+            part = part[[c for c in part.columns if c == "CU_NUMBER" or c not in frame.columns]]  # an account can be in two tables
             frame = frame.merge(part.drop_duplicates("CU_NUMBER"), on="CU_NUMBER", how="left")
     for name in ACCOUNTS:
         frame[name] = pd.to_numeric(frame[name], errors="coerce") if name in frame else float("nan")

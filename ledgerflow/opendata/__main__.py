@@ -12,13 +12,19 @@ from ledgerflow.opendata.spec import DATASETS
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m ledgerflow.opendata")
-    parser.add_argument("command", choices=("build", "check", "lookup"))
+    parser.add_argument("command", choices=("build", "check", "lookup", "pin"))
     parser.add_argument("dataset", nargs="?", choices=tuple(DATASETS), help="default: all")
     parser.add_argument("--out-dir", type=Path, default=Path("data/open"))
     parser.add_argument("--owner", default="OWNER", help="Kaggle user name, for dataset-metadata.json")
     parser.add_argument("--source-dir", type=Path, default=Path("data/open/published"), help="lookup: downloaded files")
     parser.add_argument("--lookup-dir", type=Path, default=Path("docs/company/data"), help="lookup: files of the page")
     args = parser.parse_args(argv)
+    if args.command == "pin":
+        from ledgerflow.opendata import pin
+
+        for file, entry in pin.pin().items():
+            print(f"[opendata] {file}: {entry['bytes'] / 1e6:.1f} MB, {entry['url']}")
+        return 0
     if args.command == "lookup":
         from ledgerflow.opendata import lookup
 
