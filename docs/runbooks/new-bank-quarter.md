@@ -73,7 +73,7 @@ the same lists byte for byte, and the same files of the open dataset.
 
 | Step | Time |
 | --- | --- |
-| Load from the FDIC (slow that day, 20 to 40 s per page of the history) | 9 min |
+| Load from the FDIC (slow that day, 20 to 40 s per page of the history; since then four pages are fetched at a time) | 9 min |
 | Build and test 99 models and tests | 2.5 min |
 | Compare row counts, publish | 10 s |
 | Score all banks since 2001 | 4 min |
@@ -95,3 +95,14 @@ Found and fixed:
 | The tools for uploading the datasets were in a temporary folder | `.venv-publish`, see above |
 
 Not rehearsed, because it needs data that do not exist yet: a real first load of a new quarter, and a final result of a sealed list (2028-01-29 at the earliest).
+
+## Once a year, in September: the county page
+
+The FDIC publishes the deposits of June 30 around mid-September. After the load of that quarter and `dbt build`:
+
+```bash
+python -m ledgerflow.county export   # seconds; writes docs/county/source, about 4 MB
+python -m ledgerflow.county build    # to look at it locally
+```
+
+Commit `docs/county/source`. The docs workflow makes the files of the page from it.

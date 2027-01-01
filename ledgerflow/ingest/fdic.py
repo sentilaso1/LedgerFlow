@@ -2,6 +2,7 @@
 
 import logging
 import math
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlencode
@@ -12,6 +13,7 @@ log = logging.getLogger("ledgerflow.ingest")
 
 BASE_URL = "https://api.fdic.gov/banks"
 PAGE_SIZE = 10_000
+PAGE_WORKERS = 4
 SECURITIES_FIRST_REPDTE = "19940331"  # fair values start with 1994
 BRANCHES_FIRST_YEAR = 1994
 
@@ -159,8 +161,14 @@ def _fetch_once(client: JsonClient, spec: DatasetSpec, extra_filter: str, base_u
         raise SourceError(f"{spec.name} {extra_filter}: source reports 0 rows")
     data = FetchedDataset(source_index=index, expected_rows=total, wire_bytes=first.wire_bytes)
     data.pages.append(FetchedPage(1, first.gz_body, records))
-    for number, offset in enumerate(page_offsets(total)[1:], start=2):
-        resp = client.get_json(page_url(spec, offset, extra_filter=extra_filter, base_url=base_url))
+
+    def get(offset: int) -> Response:
+        return client.get_json(page_url(spec, offset, extra_filter=extra_filter, base_url=base_url))
+
+    offsets = page_offsets(total)[1:]
+    with ThreadPoolExecutor(max_workers=PAGE_WORKERS) as pool:  # the order of the pages is kept
+        responses = list(pool.map(get, offsets))
+    for number, resp in enumerate(responses, start=2):
         page_index, page_total, page_records = _read_page(resp)
         if page_index != index or page_total != total:
             raise SourceError(f"source changed mid-fetch: {index}/{total} -> {page_index}/{page_total}")

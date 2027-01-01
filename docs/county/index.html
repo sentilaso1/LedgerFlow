@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='8' width='5' height='6' fill='%23257de0'/%3E%3Crect x='9' y='3' width='5' height='11' fill='%23f47230'/%3E%3C/svg%3E">
+<title>Which banks hold the deposits in your county?</title>
+<meta name="description" content="Pick a US county and a year since 1994. See its banks, how much rests on the largest ones, and which of them failed.">
+<meta property="og:title" content="Which banks hold the deposits in your county?">
+<meta property="og:description" content="Pick a US county and a year since 1994. See its banks, how much rests on the largest ones, and which of them failed.">
+<meta property="og:image" content="https://sentilaso1.github.io/LedgerFlow/county/preview.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+[hidden] { display: none !important; }  /* "display" in a rule below must not show what the page hides */
+:root {
+  color-scheme: light;
+  --page: #f5f6f7; --surface: #ffffff; --ink: #191919; --muted: #5d6166; --line: #dfe2e5;
+  --main: #257de0; --mark: #f47230; --wash: #eef4fc; --flag: #fdf0e8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #111111; --surface: #191919; --ink: #efefef; --muted: #a3a3a3; --line: #333333;
+    --main: #338ced; --mark: #e76624; --wash: #1d2733; --flag: #33231a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+h1 { font-size: clamp(1.7rem, 4.5vw, 2.5rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 .6rem; text-wrap: balance; }
+h2 { font-size: 1.2rem; line-height: 1.3; margin: 0 0 .25rem; }
+p { margin: 0 0 .75rem; max-width: 68ch; }
+.muted { color: var(--muted); }
+.small { font-size: .875rem; }
+a { color: inherit; text-decoration-color: var(--main); text-underline-offset: 3px; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.25rem; margin-top: 1rem; }
+label { display: block; font-size: .875rem; color: var(--muted); }
+button, input, select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: .35rem .7rem; min-height: 40px; }
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: .45; cursor: default; }
+button[aria-pressed=true] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+:focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.examples { margin-top: 1rem; }
+.examples button { font-size: .875rem; min-height: 32px; padding: .2rem .6rem; text-align: left; }
+.controls { display: grid; gap: .75rem 1.5rem; grid-template-columns: minmax(0, 1fr) auto; }
+.search { position: relative; }
+.search input { width: 100%; }
+.options { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 28px -12px rgb(0 0 0 / .45); }
+.options[hidden] { display: none; }
+.options li { padding: .4rem .6rem; border-radius: 5px; cursor: pointer; display: flex; justify-content: space-between; gap: 1rem; }
+.options li[aria-selected=true], .options li:hover { background: var(--wash); }
+.options .none { cursor: default; color: var(--muted); }
+.lead { font-size: 1.125rem; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .9375rem; }
+th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 550; color: var(--muted); font-size: .875rem; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.num { white-space: nowrap; }
+.cell { border: 0; background: none; padding: 0; min-height: 0; text-align: right; width: 100%; display: block; font-variant-numeric: tabular-nums; }
+.cell span { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.cell:hover span { text-decoration-color: currentColor; }
+.later { display: block; font-size: .875rem; }
+.note { display: block; font-size: .8125rem; color: var(--muted); }
+.later::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--mark); margin-right: .35rem; }
+td.changed { background: var(--flag); }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .875rem; color: var(--muted); list-style: none; padding: 0; margin: .25rem 0 .5rem; }
+.legend[hidden] { display: none; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: .4rem; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--muted); font-size: 12px; }
+svg .grid { stroke: var(--line); }
+tr.on td { background: var(--wash); }
+#tip { position: fixed; z-index: 9; pointer-events: none; background: var(--ink); color: var(--surface); font-size: .875rem; line-height: 1.4; padding: .4rem .6rem; border-radius: 6px; max-width: 260px; }
+#tip[hidden] { display: none; }
+.cols { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 1rem; }
+.cols > section { margin-top: 0; }
+footer { margin-top: 1.5rem; }
+.bar { display: block; height: 6px; margin-top: 4px; background: var(--main); border-radius: 0 3px 3px 0; min-width: 1px; }
+.share { width: 30%; }
+.small-charts { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+.small-charts h3 { font-size: 1rem; margin: 0 0 .25rem; }
+input[type=range] { padding: 0; flex: 1; min-width: 120px; accent-color: var(--main); border: 0; }
+.year { display: flex; gap: .5rem; align-items: center; min-width: 320px; }
+output { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 5.5em; text-align: center; }
+.note { border-left: 3px solid var(--mark); padding-left: .75rem; }
+.failed { display: block; font-size: .8125rem; color: var(--muted); }
+.failed::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--mark); margin-right: .35rem; }
+@media (max-width: 720px) {
+  main { padding-top: 1.25rem; }
+  section { padding: 1rem; }
+  .controls { grid-template-columns: 1fr; }
+  .year { min-width: 0; }
+  th, td { padding: .45rem .3rem; }
+  .share { width: auto; }
+  /* One block per failed bank instead of a table that runs off the screen */
+  #failed-table thead { display: none; }
+  #failed-table, #failed-table tbody, #failed-table tr, #failed-table td { display: block; }
+  #failed-table tr { padding: .6rem 0; border-bottom: 1px solid var(--line); }
+  #failed-table td { border: 0; padding: .15rem 0; display: grid; grid-template-columns: 9.5rem 1fr; gap: .5rem; text-align: left; }
+  #failed-table td:first-child { display: block; font-weight: 600; }
+  #failed-table td { white-space: normal; }
+  #failed-table td::before { content: attr(data-name); color: var(--muted); font-size: .875rem; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Which banks hold the deposits in your county?</h1>
+    <p>Pick a US county and a year since 1994. You see which banks had offices there, how much rested on the largest ones, and which of them failed later. It is a record of the past, not a warning about any bank.</p>
+  </header>
+
+  <div class="row examples" id="examples" aria-label="Examples"></div>
+
+  <section id="controls">
+    <div class="controls">
+      <div class="search">
+        <label for="search">County or city</label>
+        <input id="search" type="text" role="combobox" aria-expanded="false" aria-controls="options" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="For example Polk, IA or San Jose">
+        <ul class="options" id="options" role="listbox" hidden></ul>
+      </div>
+      <div>
+        <label for="year">As of June 30</label>
+        <div class="year">
+          <button id="prev" aria-label="Year before">&larr;</button>
+          <input id="year" type="range" step="1">
+          <output id="year-text" for="year"></output>
+          <button id="next" aria-label="Year after">&rarr;</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="county"></h2>
+    <div aria-live="polite"><p class="lead" id="summary"></p><p class="small muted" id="before"></p><p class="note" id="elsewhere" hidden></p></div>
+    <div class="scroll"><table id="bank-table">
+      <thead><tr><th>Bank</th><th class="num">Offices</th><th class="num">Deposits</th><th class="num share">Share</th></tr></thead>
+      <tbody id="banks"></tbody>
+    </table></div>
+    <p style="margin:.75rem 0 0"><button id="all" hidden></button></p>
+    <p class="muted small" id="code-note" style="margin-top:.75rem"></p>
+  </section>
+
+  <section>
+    <h2>How it changed</h2>
+    <ul class="legend" id="legend"><li><i style="background:var(--main)"></i>Every June</li><li><i style="background:var(--mark)"></i>Last June before the failure of a bank that held 10% or more</li></ul>
+    <div class="small-charts">
+      <div><h3>Share of the three largest banks</h3><div id="chart-top3"></div></div>
+      <div><h3>Banks with an office here</h3><div id="chart-banks"></div></div>
+      <div><h3>Offices of all banks</h3><div id="chart-offices"></div></div>
+    </div>
+    <p class="muted small" style="margin-top:.75rem">Select a year in a chart to go there. Now shown: <b id="shown"></b>.</p>
+  </section>
+
+  <section>
+    <h2>Banks that failed while they had offices here</h2>
+    <p class="small" id="failed-text"></p>
+    <div class="scroll"><table id="failed-table">
+      <thead><tr><th>Bank</th><th>Failed on</th><th class="num">Share here, June before</th><th>Taken over by</th><th class="num">Offices of all banks, that June and 3 years later</th></tr></thead>
+      <tbody id="failed"></tbody>
+    </table></div>
+    <p class="muted small" style="margin-top:.75rem">What this says about one county: little. Offices close for many reasons. Across the country, in 285 counties where failed banks had held 10% or more, about 4 more of every 100 offices were gone after three years than in similar counties nearby (95% range: 2 to 7). <a href="https://github.com/sentilaso1/LedgerFlow/blob/main/docs/experiments/2026-12-31-county-exposure.md">How it was measured</a></p>
+  </section>
+
+  <div class="cols">
+    <section>
+      <h2>Booked here is not local money</h2>
+      <p class="small">A bank decides at which office it books a deposit. Large and online banks book customers of the whole country at one office. So a share says where money is booked, not whose it is.</p>
+    </section>
+    <section>
+      <h2>No list of counties at risk</h2>
+      <p class="small">A large share does not make a bank weak. We did try to name the counties that a failure would hit within a year. Our method named 47% of them. We had decided before the test to publish nothing under 50%, so there is no such list. <a href="https://github.com/sentilaso1/LedgerFlow/blob/main/docs/what-did-not-work.md">More ideas that did not work</a></p>
+    </section>
+    <section>
+      <h2>What is missing</h2>
+      <p class="small">Credit unions are not in these data. Nor is how much is insured; the general limit is $250,000 per depositor and bank. Dollars are those of each year, without a correction for inflation. After a merger the deposits appear under the buyer.</p>
+    </section>
+  </div>
+
+  <footer class="muted small">
+    <p id="asof"></p>
+    <p><a href="https://github.com/sentilaso1/LedgerFlow/blob/main/docs/ds/county_bank_deposits.md">About the data</a> &middot; <a href="https://github.com/sentilaso1/LedgerFlow">Code and tests</a> &middot; <a href="../demo/">Replay of US bank failures</a> &middot; <a href="../company/">What companies had reported by a given day</a>. Source: Federal Deposit Insurance Corporation, Summary of Deposits and failed bank list. The FDIC did not make or check this page. Not financial advice.</p>
+  </footer>
+</main>
+<div id="tip" role="status" hidden></div>
+
+<script src="countymath.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const EXAMPLES = [["Santa Clara, California, 2022", "06085", 2022], ["Weld, Colorado, 2008", "08123", 2008], ["Benton, Arkansas, 2007", "05007", 2007], ["Polk, Iowa, newest", "19153", null]];
+const STATES = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware", DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming", PR: "Puerto Rico", GU: "Guam", VI: "Virgin Islands", AS: "American Samoa", MP: "Northern Mariana Islands", FM: "Micronesia", MH: "Marshall Islands", PW: "Palau" };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const nice = iso => { const [y, m, d] = iso.split("-"); return `${+d} ${MONTHS[m - 1]} ${y}`; };
+const count = n => n.toLocaleString("en-US");
+const plural = (n, one, many) => `${count(n)} ${n === 1 ? one : many}`;
+const pct = v => v == null ? "-" : v > 0 && v < .001 ? "under 0.1%" : `${(100 * v).toFixed(1)}%`;
+function money(thousands) {
+  const v = thousands * 1000, [by, unit] = v >= 1e9 ? [1e9, " bn"] : v >= 1e6 ? [1e6, " m"] : [1e3, " k"];
+  return v === 0 ? "$0" : `$${(v / by).toLocaleString("en-US", { maximumFractionDigits: v / by >= 100 ? 0 : 1 })}${unit}`;
+}
+function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+function svg(tag, attrs, text) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+const tip = $("tip");
+function hint(node, text) {
+  const at = (x, y) => {
+    tip.textContent = text; tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(x + 12, innerWidth - r.width - 8)) + "px";
+    tip.style.top = (y - r.height - 12 < 8 ? y + 18 : y - r.height - 12) + "px";
+  };
+  const hide = () => { tip.hidden = true; };
+  node.addEventListener("pointermove", e => at(e.clientX, e.clientY)); node.addEventListener("pointerleave", hide);
+  node.addEventListener("focus", () => { const r = node.getBoundingClientRect(); at(r.left, r.top); }); node.addEventListener("blur", hide);
+}
+
+let index, county, info, year, showAll = false, wanted = 0;
+const files = new Map();
+function load(fips) {
+  if (!files.has(fips)) files.set(fips, fetch(`data/${fips}.json`).then(r => { if (!r.ok) { files.delete(fips); throw new Error(r.status); } return r.json(); }));
+  return files.get(fips);
+}
+async function choose(fips, atYear) {
+  const turn = ++wanted, found = index.counties.find(c => c[0] === fips);
+  if (!found) return;
+  let loaded;
+  try { loaded = await load(fips); } catch { $("summary").textContent = "The figures could not be loaded. Please try again."; return; }
+  if (turn !== wanted) return;  // a later choice overtook this one
+  county = loaded; info = found; showAll = false;
+  year = atYear || year || index.newest;
+  if (!county.years[year] && !atYear) year = found[3];
+  $("search").value = place(found);
+  draw();
+}
+/** "Polk County, Iowa", but "Orleans Parish", and no word where the name needs none. */
+const isRegion = c => c[2] === "CT" && +c[0] > 9100;  // planning regions have codes of their own
+const kind = c => c[2] === "LA" ? " Parish" : ["AK", "DC", "PR"].includes(c[2]) || /\(City\)|^Carson/.test(c[1]) || isRegion(c) || !STATES[c[2]] ? "" : " County";
+const place = c => c[2] === "DC" ? "District of Columbia" : `${c[1]}${kind(c)}, ${STATES[c[2]] || c[2]}`;
+function setYear(y) { year = Math.min(index.newest, Math.max(index.oldest, y)); draw(); }
+
+function draw() {
+  const now = CountyMath.summary(county, year);
+  $("year").value = year; $("year-text").textContent = `June ${year}`; $("year").setAttribute("aria-valuetext", `June ${year}`);
+  $("shown").textContent = `June ${year}`; $("prev").disabled = year <= index.oldest; $("next").disabled = year >= index.newest;
+  $("county").textContent = place(info);
+  $("bank-table").hidden = !now;
+  const moved = info[2] === "CT" && (year >= 2023) !== isRegion(info);
+  if (moved && !now) $("summary").textContent = `Connecticut is not reported under this name in June ${year}. Its eight counties were replaced by nine planning regions from 2023 on.`;
+  else if (!now) $("summary").textContent = `The data show no bank office here in June ${year}.`;
+  else {
+    const lead = now.banks === 1 ? " It is the only bank." : now.total === 0 ? "" : now.banks <= 3 ? ` The largest held ${pct(now.largest)}.` : ` The largest held ${pct(now.largest)}, the three largest together ${pct(now.top3)}.`;
+    $("summary").textContent = `In June ${year}, ${plural(now.banks, "bank", "banks")} had ${plural(now.offices, "office", "offices")} here and booked ${money(now.total)} of deposits.${lead}`;
+  if (moved && now) $("summary").textContent += " These are only the few offices still reported under the old county. Most are under the new regions, see below the table.";
+  }
+  const old = CountyMath.summary(county, year - 10);
+  $("before").textContent = now && old ? `In June ${year - 10}: ${plural(old.banks, "bank", "banks")}, ${plural(old.offices, "office", "offices")}, ${money(old.total)} of deposits.` + (old.banks > 3 ? ` The largest held ${pct(old.largest)}, the three largest together ${pct(old.top3)}.` : "") : "";
+  const far = now && now.rows.filter(CountyMath.looksBookedFromElsewhere);
+  $("elsewhere").hidden = !(far && far.length);
+  if (far && far.length) {
+    const sum = far.reduce((a, r) => a + r.deposits, 0), names = far.slice(0, 3).map(r => r.name).join(", ") + (far.length > 3 ? ` and ${far.length - 3} more` : "");
+    $("elsewhere").textContent = `Look twice at ${names}: more than $1 bn per office. That is far more than people nearby usually bring, so much of it is probably from elsewhere. Without ${far.length === 1 ? "this bank" : "these banks"} the county has ${money(now.total - sum)} of deposits.`;
+  }
+  drawBanks(now); drawCharts(); drawFailed(); noteCode();
+  for (const b of $("examples").children) b.setAttribute("aria-pressed", b.dataset.key === `${info[0]}/${year}`);
+  history.replaceState(null, "", `#${info[0]}/${year}`);
+}
+
+function drawBanks(now) {
+  const rows = now ? now.rows : [], shown = showAll ? rows : rows.slice(0, 10), top = rows.length ? rows[0].share || 1 : 1;
+  $("banks").replaceChildren(...shown.map(r => {
+    const tr = el("tr"), first = el("td", r.name), share = el("td", pct(r.share), "num"), bar = el("span", null, "bar");
+    const failed = county.failed[r.cert];
+    if (failed && failed[0] > `${year}-06-30`) first.append(el("span", `Failed on ${nice(failed[0])}`, "failed"));
+    bar.style.width = `${100 * (r.share || 0) / top}%`; share.append(bar);
+    tr.append(first, el("td", count(r.offices), "num"), el("td", money(r.deposits), "num"), share); return tr;
+  }));
+  $("all").hidden = rows.length <= 10;
+  $("all").textContent = showAll ? "Show the ten largest" : `Show all ${rows.length} banks`;
+}
+
+function noteCode() {
+  const text = [];
+  if (info[2] === "CT") {
+    $("code-note").replaceChildren("Connecticut has counties until 2022 and planning regions from 2023 on. Their borders differ. ", isRegion(info) ? "Counties: " : "Regions: ");
+    index.counties.filter(c => c[2] === "CT" && isRegion(c) !== isRegion(info)).forEach((c, i) => {
+      const a = el("a", c[1]); a.href = `#${c[0]}/${isRegion(info) ? 2022 : index.newest}`; $("code-note").append(i ? ", " : "", a);
+    });
+    return;
+  }
+  if (info[3] < index.newest) text.push(`The last office in the data is from June ${info[3]}. Either the last bank left, or the county got a new code.`);
+  $("code-note").textContent = text.join(" ");
+}
+
+function ticks(high, whole) {
+  const raw = high / 3 || 1, power = 10 ** Math.floor(Math.log10(raw)), step = Math.max(whole ? 1 : 0, [1, 2, 5, 10].find(s => s * power >= raw) * power);
+  const out = []; for (let v = 0; v < high + step * .999; v += step) out.push(v);
+  return out;
+}
+function drawCharts() {
+  const hits = new Map(CountyMath.failures(county).filter(f => f.share >= .1).map(f => [f.june, f]));
+  $("legend").hidden = hits.size === 0;
+  const all = []; for (let y = index.oldest; y <= index.newest; y++) all.push([y, CountyMath.summary(county, y)]);
+  for (const [id, get, show] of [["top3", s => s.top3, v => `${Math.round(100 * v)}%`], ["banks", s => s.banks, count], ["offices", s => s.offices, count]]) {
+    const box = $(`chart-${id}`), W = Math.max(240, box.clientWidth), H = 180, left = 44, right = 10, top = 10, bottom = 24;
+    const values = all.map(([, s]) => s ? get(s) : null), marks = id === "top3" ? [0, .25, .5, .75, 1] : ticks(Math.max(...values), true), high = marks[marks.length - 1];
+    const band = (W - left - right) / all.length, x = i => left + band * (i + .5), y = v => top + (H - top - bottom) * (1 - v / high);
+    const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": `${box.previousElementSibling.textContent}, every June` });
+    for (const v of marks) root.append(svg("line", { class: "grid", x1: left, x2: W - right, y1: y(v), y2: y(v) }), svg("text", { x: left - 6, y: y(v) + 4, "text-anchor": "end" }, show(v)));
+    const at = year - index.oldest; root.append(svg("line", { x1: x(at), x2: x(at), y1: top, y2: H - bottom, stroke: "var(--muted)", "stroke-width": 1 }));
+    let path = ""; values.forEach((v, i) => { if (v != null) path += `${i && values[i - 1] != null ? "L" : "M"}${x(i)},${y(v)}`; });
+    root.append(svg("path", { d: path, fill: "none", stroke: "var(--main)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    values.forEach((v, i) => {
+      const yr = index.oldest + i, hit = hits.get(yr);
+      if (v != null && (hit || yr === year)) root.append(svg("circle", { cx: x(i), cy: y(v), r: 5, fill: hit ? "var(--mark)" : "var(--main)", stroke: "var(--surface)", "stroke-width": 2 }));
+      if (yr % 10 === 0 || i === 0) root.append(svg("text", { x: x(i), y: H - 6, "text-anchor": "middle" }, yr));
+      const text = v == null ? `June ${yr}: no office` : `June ${yr}: ${id === "top3" ? pct(v) : count(v)}` + (hit ? `. ${hit.name} held ${pct(hit.share)} and failed on ${nice(hit.day)}` : "");
+      const zone = svg("rect", { x: left + band * i, y: top, width: band, height: H - top, fill: "transparent", style: "cursor:pointer" });
+      hint(zone, text); zone.addEventListener("click", () => setYear(yr)); root.append(zone);
+    });
+    box.replaceChildren(root);
+  }
+}
+
+function drawFailed() {
+  const rows = CountyMath.failures(county), shown = rows.slice(0, 10), rest = rows.length - shown.length;
+  $("failed-table").hidden = !rows.length;
+  $("failed-text").textContent = rows.length ? `${plural(rows.length, "bank", "banks")} since July ${index.oldest}, the largest share first.` + (rest ? ` ${rest} smaller ones are left out.` : "") : `None since July ${index.oldest}.`;
+  $("failed").replaceChildren(...shown.map(f => {
+    const tr = el("tr"), then = CountyMath.summary(county, f.june), later = CountyMath.summary(county, f.june + 3);
+    tr.append(el("td", f.name), el("td", nice(f.day)), el("td", pct(f.share), "num"), el("td", f.buyer || "No buyer on record"),
+      el("td", f.june + 3 > index.newest ? `${count(then.offices)}, not known yet` : `${count(then.offices)} \u2192 ${later ? count(later.offices) : 0}`, "num"));
+    ["", "Failed on", "Share, June before", "Taken over by", "All offices, then and 3 years later"].forEach((text, i) => { if (text) tr.children[i].dataset.name = text; });
+    return tr;
+  }));
+}
+
+// Search: "polk", "polk ia", "Polk County, Iowa" or a city such as "san jose"; larger counties first.
+const box = $("search"), list = $("options");
+let hits = [], active = -1;
+const plain = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/['.]/g, "").replace(/\bST\b/g, "SAINT").replace(/[^A-Z0-9]+/g, " ").replace(/ (COUNTY|PARISH|BOROUGH)\b/g, "").trim();
+let cities = null, asked = null;  // as large as the rest of the page, so only fetched when somebody searches
+const needCities = () => asked ??= fetch("data/cities.json").then(r => r.ok ? r.json() : []).then(d => {
+  const by = new Map(index.counties.map(c => [c[0], c]));
+  cities = d.map(([city, state, fips]) => ({ city, state, plain: plain(city), full: `${plain(city)} ${plain(STATES[state] || state)}`, short: `${plain(city)} ${state}`, counties: fips.map(f => by.get(f)) }));
+  if (document.activeElement === box && box.value.trim() && !list.hidden) open();
+}).catch(() => { asked = null; });
+const LIMIT = 12;
+/** What to show: [{county, via}], where `via` is the city that led to it. */
+function search(text) {
+  const t = plain(text); if (!t) return { found: [], more: 0 };
+  const rank = c => {
+    c.plain ??= plain(c[1]); c.spellings ??= [`${c.plain} ${c[2]}`, `${c.plain} ${plain(STATES[c[2]] || c[2])}`];
+    if (c[0] === t || c.spellings.includes(t) || c.plain === t) return 0;
+    if (c.spellings.some(k => k.startsWith(t))) return 1;
+    return c.spellings.some(k => (" " + k).includes(" " + t)) ? 3 : 9;
+  };
+  let all = index.counties.map(c => [rank(c), { county: c }]).filter(x => x[0] < 9);
+  let first = true;
+  for (const [order, c] of (cities || []).entries()) {  // sorted by number of offices, so the first exact match is the best known
+    const exact = c.plain === t || c.full === t || c.short === t;
+    if (exact || (t.length > 2 && (c.full.startsWith(t) || c.short.startsWith(t)))) { const r = !exact ? 2 : first ? 0 : .5; if (exact) first = false; for (const county of c.counties) all.push([r, { county, via: c.city, order }]); }
+  }
+  if (!all.length && t.length > 3) {  // misspelled: one or two letters off, counties and cities
+    const most = t.length > 6 ? 2 : 1, near = name => slips(t, name.slice(0, t.length + 1));
+    all = index.counties.map(c => [near(c.plain), { county: c }]).filter(x => x[0] <= most);
+    for (const c of cities || []) { const n = near(c.plain); if (n <= most) for (const county of c.counties) all.push([n + .5, { county, via: c.city }]); }
+  }
+  const size = x => x[1].county[4];
+  all.sort((a, b) => a[0] - b[0] || (a[0] && a[1].order != null && b[1].order != null ? a[1].order - b[1].order : 0) || size(b) - size(a));
+  const seen = new Set(), found = all.map(x => x[1]).filter(x => { const k = x.county[0]; return seen.has(k) ? false : seen.add(k); });
+  return { found: found.slice(0, LIMIT), more: Math.max(0, found.length - LIMIT) };
+}
+/** Letters to change, add or drop to turn `a` into the start of `b`; two swapped letters count once. */
+function slips(a, b) {
+  let before = null, row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, before[j - 2] + 1);
+      next.push(v);
+    }
+    before = row; row = next;
+  }
+  return Math.min(...row.slice(-3));
+}
+function close() { list.hidden = true; box.setAttribute("aria-expanded", "false"); box.removeAttribute("aria-activedescendant"); active = -1; }
+function mark(i) { active = i; [...list.children].slice(0, hits.length).forEach((li, k) => li.setAttribute("aria-selected", k === i)); if (i >= 0) box.setAttribute("aria-activedescendant", list.children[i].id); }
+function open() {
+  const { found, more } = search(box.value); hits = found.map(x => x.county); list.replaceChildren();
+  if (!box.value.trim()) { close(); return; }
+  found.forEach(({ county: c, via }, i) => {
+    const li = el("li"); li.id = `option-${i}`; li.setAttribute("role", "option");
+    li.append(el("span", place(c)), el("span", [via && plain(via) !== plain(c[1]) ? `for ${via}` : via ? "" : "", c[3] < index.newest ? `until ${c[3]}` : ""].filter(Boolean).join(", "), "muted"));
+    li.addEventListener("pointerdown", e => { e.preventDefault(); take(i); }); list.append(li);
+  });
+  if (!hits.length) list.append(el("li", "Nothing found. Try the county, or a larger city nearby, and add the state.", "none"));
+  if (more) list.append(el("li", `${more} more. Add the state to narrow it down.`, "none"));
+  list.hidden = false; box.setAttribute("aria-expanded", "true"); mark(hits.length ? 0 : -1);
+}
+function take(i) { if (hits[i]) { const c = hits[i]; close(); choose(c[0]).then(() => { if (document.activeElement === box) box.select(); }); } }
+box.addEventListener("input", open);
+box.addEventListener("focus", () => { if (index) needCities(); box.select(); });
+box.addEventListener("blur", () => { close(); if (info) box.value = place(info); });
+box.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (list.hidden) open(); else if (hits.length) mark((active + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length); }
+  else if (e.key === "Enter") { e.preventDefault(); take(active); }
+  else if (e.key === "Escape") { close(); if (info) box.value = place(info); }
+});
+$("year").addEventListener("input", e => { if (county) setYear(+e.target.value); });
+$("prev").addEventListener("click", () => setYear(year - 1));
+$("next").addEventListener("click", () => setYear(year + 1));
+$("all").addEventListener("click", () => { showAll = !showAll; drawBanks(CountyMath.summary(county, year)); });
+
+function fromLink() {
+  const [fips, y] = location.hash.slice(1).split("/");
+  if (!index.counties.some(c => c[0] === fips)) return false;
+  choose(fips, +y >= index.oldest && +y <= index.newest ? +y : null);
+  return true;
+}
+fetch("data/index.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  index = d; $("year").min = d.oldest; $("year").max = d.newest;
+  for (const [text, fips, y] of EXAMPLES) { const b = el("button", text); b.dataset.key = `${fips}/${y || d.newest}`; b.addEventListener("click", () => choose(fips, y || d.newest)); $("examples").append(b); }
+  $("asof").textContent = `Every June 30 from ${d.oldest} to ${d.newest}. The FDIC publishes each June around mid-September.`;
+  if (!fromLink()) choose(EXAMPLES[0][1], EXAMPLES[0][2]);
+  addEventListener("hashchange", fromLink);
+  let timer; addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(() => { if (county) drawCharts(); }, 120); });
+}).catch(() => { $("summary").textContent = "The list of counties could not be loaded. Please reload the page."; });
+</script>
+</body>
+</html>

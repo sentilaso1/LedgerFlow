@@ -1,5 +1,12 @@
+import io
+import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import ClassVar
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 
@@ -12,7 +19,7 @@ from ledgerflow.ingest.bronze import (  # noqa: E402
     should_skip,
     to_arrow,
 )
-from ledgerflow.ingest.http import parse_json_lexical  # noqa: E402
+from ledgerflow.ingest.http import JsonClient, parse_json_lexical  # noqa: E402
 
 FIXTURES = Path(__file__).parent / "fixtures" / "fdic"
 
@@ -604,3 +611,30 @@ def test_branches_row_of_another_year_is_failure():
 
     assert runner.stats["branches"].failed == 1
     assert bronze.partitions == {}
+
+
+def test_pages_arrive_in_order_and_never_more_than_four_at_once(monkeypatch):
+    monkeypatch.setattr(fd, "page_offsets", lambda total: list(range(0, total, 2)))
+    lock, open_now, most = threading.Lock(), 0, 0
+
+    class Reply(io.BytesIO):
+        headers: ClassVar[dict[str, str]] = {}
+
+    def opener(request, timeout):
+        nonlocal open_now, most
+        offset = int(parse_qs(urlparse(request.full_url).query)["offset"][0])
+        with lock:
+            open_now += 1
+            most = max(most, open_now)
+        time.sleep(0.03 if offset % 4 else 0.005)  # later pages overtake earlier ones
+        with lock:
+            open_now -= 1
+        rows = [{"data": {"ID": f"r{i}"}} for i in range(offset, offset + 2)]
+        return Reply(json.dumps({"meta": {"total": 40, "index": {"name": "i1"}}, "data": rows}).encode())
+
+    client = JsonClient(opener=opener, min_interval=0.0)
+    with ThreadPoolExecutor(3) as pool:  # three datasets at the same time
+        for data in pool.map(lambda _: fd.fetch_dataset(client, fd.SPECS["failures"]), range(3)):
+            assert [r["ID"] for page in data.pages for r in page.records] == [f"r{i}" for i in range(40)]
+            assert [page.number for page in data.pages] == list(range(1, 21))
+    assert 1 < most <= 4

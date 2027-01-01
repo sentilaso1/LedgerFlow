@@ -9,6 +9,8 @@ on:
       - "docs/watch/**"
       - "docs/demo/**"
       - "docs/company/**"
+      - "docs/county/**"
+      - "ledgerflow/county.py"
       - "ledgerflow/opendata/**"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
@@ -44,6 +46,8 @@ jobs:
         run: |
           pip install pandas==3.1.2 pyarrow==26.0.1
           python -m ledgerflow.opendata lookup --source-dir "$RUNNER_TEMP/published"
+      - name: Make the files of the county page
+        run: python -m ledgerflow.county build
       - name: Stage the single-file site as index.html
         run: |
           mkdir -p site
@@ -51,6 +55,8 @@ jobs:
           cp -r docs/watch site/bank-watch
           cp -r docs/demo site/demo
           cp -r docs/company site/company
+          cp -r docs/county site/county
+          rm -r site/county/source
       - uses: actions/configure-pages@v5.0.0
       - uses: actions/upload-pages-artifact@v3.0.1
         with:

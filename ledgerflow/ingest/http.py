@@ -223,12 +223,15 @@ class JsonClient:
         timeout: float = 120.0,
         base_delay: float = 2.0,
         min_interval: float = 0.5,
+        max_open: int = 4,
     ):
         self._opener = opener or urllib.request.urlopen
         self._sleep = sleep
         self._retries = retries
         self._timeout = timeout
         self._base_delay = base_delay
+        # Pages and partitions are both fetched in parallel; together they never have more requests open than this.
+        self._open = threading.BoundedSemaphore(max_open)
         # The API blocks clients that burst; space request starts out across all worker threads.
         self._min_interval = min_interval
         self._pace_lock = threading.Lock()
@@ -281,10 +284,11 @@ class JsonClient:
     def _fetch_once(
         self, request: urllib.request.Request, parser: Callable[[bytes], Any] = parse_json_lexical
     ) -> Response:
-        self._pace()
-        with self._opener(request, timeout=self._timeout) as resp:
-            wire = resp.read()
-            gzipped = resp.headers.get("Content-Encoding", "").lower() == "gzip"
+        with self._open:
+            self._pace()
+            with self._opener(request, timeout=self._timeout) as resp:
+                wire = resp.read()
+                gzipped = resp.headers.get("Content-Encoding", "").lower() == "gzip"
         raw = gzip.decompress(wire) if gzipped else wire
         return Response(
             payload=parser(raw),

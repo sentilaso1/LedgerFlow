@@ -7,6 +7,8 @@ This is the money booked at offices in the county, not the money of the people w
 
 ## What it is for
 
+**[Look up a county in the browser](https://sentilaso1.github.io/LedgerFlow/county/)**, or query the table.
+
 Looking up one county: which banks are there, how much rests on the largest one, how that changed. **It does not say which county is at risk.** A ranking by risk was tested and
 [missed its marks](../experiments/2026-12-31-county-exposure.md): it found 47% of the counties that were hit, and 50% was needed. So there is none, and a list of the most concentrated counties is no substitute.
 
