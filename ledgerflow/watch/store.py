@@ -277,6 +277,13 @@ def load_published_inputs(
     )
 
 
+def load_stored_scores(catalog: Any | None = None) -> pd.DataFrame:
+    """Scores and ranks as the last `run` wrote them, to replay the past without training again."""
+    cat = catalog if catalog is not None else _default_catalog()
+    fields = ("cert", "as_of_date", "score", "score_rank", "features_snapshot_id")
+    return cat.load_table(WATCH_SCORES_TABLE).scan(selected_fields=fields).to_arrow().to_pandas()
+
+
 def load_published_failures(
     *, ops_store: OpsStore | None = None, catalog: Any | None = None
 ) -> tuple[pd.DataFrame, date]:

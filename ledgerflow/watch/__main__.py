@@ -1,4 +1,4 @@
-"""CLI: python -m ledgerflow.watch {run,score,check}."""
+"""CLI: python -m ledgerflow.watch {run,score,demo,check}."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from ledgerflow.ops.store import OpsStore
-from ledgerflow.watch import backtest, model, report, scenario, seal, store, track, watchlist
+from ledgerflow.watch import backtest, demo, model, report, scenario, seal, store, track, watchlist
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,6 +33,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_score = sub.add_parser("score", help="compare every sealed watchlist with the failures that followed")
     p_score.add_argument("--lists-dir", type=Path, default=Path("reports/watch"))
     p_score.add_argument("--public-dir", type=Path, default=Path("docs/watch"))
+
+    p_demo = sub.add_parser("demo", help="write the data of the public replay page (failed banks only)")
+    p_demo.add_argument("--out-dir", type=Path, default=Path("docs/demo"))
+    p_demo.add_argument("--public-dir", type=Path, default=Path("docs/watch"), help="where backtest.json is")
 
     sub.add_parser(
         "check",
@@ -192,6 +196,28 @@ def _score_sealed(
     return 1 if problems else 0
 
 
+def _write_demo(out_dir: Path, public_dir: Path, *, ops_store: OpsStore | None, catalog: Any | None) -> int:
+    inputs = store.load_published_inputs(ops_store=ops_store, catalog=catalog)
+    failures, known_through = store.load_published_failures(ops_store=ops_store, catalog=catalog)
+    scores = store.load_stored_scores(catalog)
+    if set(scores["features_snapshot_id"]) != {inputs.features_snapshot_id}:
+        raise RuntimeError("the stored scores belong to another snapshot: run `python -m ledgerflow.watch run` first")
+    keys = ["cert", "as_of_date"]
+    scored = inputs.frame.merge(scores.drop(columns="features_snapshot_id"), on=keys, validate="one_to_one")
+    if len(scored) != len(scores):
+        raise RuntimeError(f"{len(scores) - len(scored)} stored scores have no matching input row")
+    payload = demo.build_payload(scored, failures, known_through)
+    compared = demo.check_against_backtest(
+        payload, json.loads((public_dir / "backtest.json").read_text(encoding="utf-8"))
+    )
+    path = demo.write_payload(payload, out_dir)
+    print(
+        f"[watch] wrote {path}: {len(payload['quarters'])} quarters, {len(payload['banks'])} failed banks, "
+        f"{compared} totals equal to the backtest"
+    )
+    return 0
+
+
 def main(
     argv: list[str] | None = None,
     *,
@@ -222,6 +248,9 @@ def main(
 
         if args.command == "score":
             return _score_sealed(args.lists_dir, args.public_dir, ops_store=ops_store, catalog=catalog)
+
+        if args.command == "demo":
+            return _write_demo(args.out_dir, args.public_dir, ops_store=ops_store, catalog=catalog)
 
         t0 = time.monotonic()
         status = store.check_watch_scores(ops_store=ops_store, catalog=catalog)

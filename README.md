@@ -5,7 +5,7 @@
 [![ci](https://github.com/sentilaso1/LedgerFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/sentilaso1/LedgerFlow/actions/workflows/ci.yml)
 [![docs](https://github.com/sentilaso1/LedgerFlow/actions/workflows/docs.yml/badge.svg)](https://github.com/sentilaso1/LedgerFlow/actions/workflows/docs.yml)
 
-[Bank watchlist backtest](https://sentilaso1.github.io/LedgerFlow/bank-watch/) · [Measured results](docs/RESULTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Getting started](docs/GETTING_STARTED.md) · [Data docs](https://sentilaso1.github.io/LedgerFlow/) · [Roadmap](PLAN.md)
+**[Try the replay in your browser](https://sentilaso1.github.io/LedgerFlow/demo/)** · [Bank watchlist backtest](https://sentilaso1.github.io/LedgerFlow/bank-watch/) · [Measured results](docs/RESULTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Getting started](docs/GETTING_STARTED.md) · [Data docs](https://sentilaso1.github.io/LedgerFlow/) · [Roadmap](PLAN.md)
 
 ## Why LedgerFlow
 

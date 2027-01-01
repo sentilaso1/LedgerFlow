@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23257de0' d='M1 9h3v6H1zM6 5h3v10H6z'/%3E%3Cpath fill='%23f47230' d='M11 1h3v14h-3z'/%3E%3C/svg%3E">
+<title>Could you have seen the next bank failure coming? A replay of US bank failures since 2001</title>
+<meta name="description" content="Go back to any quarter since 2001. You can review 25 of several thousand US banks. See which failures the LedgerFlow list would have put in front of you, and which it missed.">
+<meta property="og:title" content="Could you have seen the next bank failure coming?">
+<meta property="og:description" content="Pick a quarter, pick how many banks you can review, and see what the list caught and what it missed.">
+<meta property="og:image" content="https://sentilaso1.github.io/LedgerFlow/demo/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:type" content="website">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f5f6f7; --surface: #ffffff; --ink: #191919; --muted: #5d6166; --line: #dfe2e5;
+  --caught: #257de0; --later: #84b9f3; --missed: #f47230; --none: #d9dcdf; --pick: #191919; --wash: #eef4fc;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #111111; --surface: #191919; --ink: #efefef; --muted: #a3a3a3; --line: #333333;
+    --caught: #338ced; --later: #1757ac; --missed: #e76624; --none: #3d3d3d; --pick: #efefef; --wash: #1d2733;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+h1 { font-size: clamp(1.7rem, 4.5vw, 2.5rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 .6rem; text-wrap: balance; }
+h2 { font-size: 1.2rem; line-height: 1.3; margin: 0 0 .25rem; }
+p { margin: 0 0 .75rem; max-width: 68ch; }
+.muted { color: var(--muted); }
+.small { font-size: .875rem; }
+a { color: inherit; text-decoration-color: var(--caught); text-underline-offset: 3px; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.25rem; margin-top: 1rem; scroll-margin-top: 110px; }
+.controls { position: sticky; top: 0; z-index: 3; display: grid; gap: .75rem 1.5rem; grid-template-columns: minmax(0, 1fr) auto; align-items: end; padding: .75rem 1.25rem; box-shadow: 0 6px 16px -12px rgb(0 0 0 / .5); }
+.controls label, .controls legend { font-size: .875rem; color: var(--muted); padding: 0; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.slide { display: flex; align-items: center; gap: .5rem; }
+input[type=range] { flex: 1; min-width: 0; height: 32px; accent-color: var(--caught); }
+button, select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: .35rem .7rem; min-height: 36px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button[aria-pressed=true] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+:focus-visible { outline: 2px solid var(--caught); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.presets { margin-top: 1rem; }
+.presets button { font-size: .875rem; min-height: 32px; padding: .2rem .6rem; }
+.answer { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+.hero { font-size: clamp(2.6rem, 9vw, 3.8rem); font-weight: 650; line-height: 1; letter-spacing: -0.03em; margin: .5rem 0 .35rem; }
+.hero span { font-size: .45em; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.places { display: grid; grid-template-columns: repeat(auto-fill, minmax(26px, 1fr)); gap: 4px; margin: .75rem 0; }
+.places.many { grid-template-columns: repeat(auto-fill, minmax(19px, 1fr)); gap: 3px; }
+.place { aspect-ratio: 1; border-radius: 5px; background: var(--none); border: 0; padding: 0; min-height: 0; cursor: default; }
+.place.caught { background: var(--caught); cursor: pointer; }
+.place.later { background: var(--later); cursor: pointer; }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .875rem; color: var(--muted); list-style: none; padding: 0; margin: 0; }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: .4rem; }
+.bars { display: grid; grid-template-columns: auto minmax(0, 1fr) 2.5rem; gap: .5rem .75rem; align-items: center; margin-top: .75rem; }
+.bars .bar { height: 16px; border-radius: 0 4px 4px 0; background: var(--caught); min-width: 1px; }
+.bars .bar.other { background: var(--muted); opacity: .55; }
+.bars b { font-variant-numeric: tabular-nums; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--muted); font-size: 12px; }
+svg .grid { stroke: var(--line); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .9375rem; }
+th, td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 550; color: var(--muted); font-size: .875rem; white-space: nowrap; }
+.date { white-space: nowrap; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td button { border: 0; background: none; padding: 0; min-height: 0; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.tag { white-space: nowrap; }
+.tag::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: .4rem; background: var(--missed); }
+.tag.yes::before { background: var(--caught); }
+#back { position: fixed; right: 12px; bottom: 12px; z-index: 4; background: var(--ink); color: var(--surface); }
+#back[hidden] { display: none; }
+#tip { position: fixed; z-index: 9; pointer-events: none; background: var(--ink); color: var(--surface); font-size: .875rem; line-height: 1.4; padding: .4rem .6rem; border-radius: 6px; max-width: 260px; }
+#tip[hidden] { display: none; }
+.cols { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.cols > section { margin-top: 0; }
+.cols { margin-top: 1rem; }
+footer { margin-top: 1.5rem; }
+@media (max-width: 720px) {
+  main { padding-top: 1.25rem; }
+  section { padding: 1rem; }
+  .controls { position: static; grid-template-columns: 1fr; gap: .5rem; }
+  .answer { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) { th, td { padding: .4rem .35rem; font-size: .875rem; } .wide { display: none; } #record-table th { white-space: normal; } }
+@media (max-height: 560px) { .controls { position: static; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Could you have seen the next bank failure coming?</h1>
+    <p>Go back to any quarter since 2001. Thousands of US banks have just filed their reports, and you have time to read only a few. This page replays the past: which failures a ranked list would have put in front of you, and which ones it missed.</p>
+    <p class="muted small">The list ranks banks by their estimated chance of failing within a year, from 20 figures in their reports on capital, bad loans, earnings and funding. Each quarter was ranked only with what was known on that day: public FDIC data. This page makes no forecast about any bank.</p>
+  </header>
+
+  <div class="row presets" id="presets" aria-label="Moments to start from"></div>
+
+  <section class="controls" id="controls" aria-label="Choose the quarter and the length of the list">
+    <div>
+      <label for="quarter">You are on <strong id="day" style="color:var(--ink)"></strong></label>
+      <div class="slide">
+        <button id="prev" aria-label="Quarter before">&larr;</button>
+        <input id="quarter" type="range" min="0" step="1">
+        <button id="next" aria-label="Quarter after">&rarr;</button>
+      </div>
+    </div>
+    <fieldset>
+      <legend>Banks you can review</legend>
+      <div class="row" id="sizes"></div>
+    </fieldset>
+  </section>
+
+  <section aria-live="polite">
+    <div class="answer">
+      <div>
+        <h2>Failed in the next 12 months and on your list</h2>
+        <div class="hero" id="hero"></div>
+        <p id="sentence"></p>
+        <h2 style="margin-top:1.25rem">The same effort with a simple rule</h2>
+        <div class="bars" id="rules"></div>
+      </div>
+      <div>
+        <h2 id="places-title"></h2>
+        <p class="muted small" style="margin:0">Riskiest first. Select a blue place to follow that bank.</p>
+        <div class="places" id="places"></div>
+        <ul class="legend">
+          <li><i style="background:var(--caught)"></i>Failed within 12 months</li>
+          <li><i style="background:var(--later)"></i>Failed later, within 3 years</li>
+          <li><i style="background:var(--none)"></i><span id="none-text"></span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Every quarter since 2001</h2>
+    <p class="muted small" id="time-note"></p>
+    <ul class="legend"><li><i style="background:var(--caught)"></i>On the list</li><li><i style="background:var(--missed)"></i>Missed</li></ul>
+    <div id="timeline"></div>
+  </section>
+
+  <section id="follow">
+    <h2>Follow one bank to its failure</h2>
+    <div class="row" style="margin:.5rem 0">
+      <label for="bank" class="small muted">Failed bank</label>
+      <select id="bank" style="max-width:100%"></select>
+      <span class="row" id="famous"></span>
+    </div>
+    <p id="bank-text"></p>
+    <div id="bank-chart"></div>
+  </section>
+
+  <section>
+    <h2 id="table-title"></h2>
+    <p class="muted small" id="table-note"></p>
+    <div class="scroll"><table>
+      <thead><tr><th>Bank</th><th class="wide">State</th><th class="num wide">Assets</th><th>Failed</th><th class="num">Place</th><th>Result</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <button id="more" style="margin-top:.75rem" hidden></button>
+  </section>
+
+  <section>
+    <h2>Is it any good? The whole record</h2>
+    <p class="muted small" id="record-note"></p>
+    <p class="small">The simple rules need no model: read the banks with the least equity first, or those with the most overdue loans and seized property compared with equity.</p>
+    <div class="scroll"><table id="record-table">
+      <thead><tr><th>Period</th><th class="num">Failed</th><th class="num">On this list</th><th class="num">Lowest equity first</th><th class="num">Most bad assets first</th></tr></thead>
+      <tbody id="record"></tbody>
+    </table></div>
+    <p class="small" id="verdict" style="margin-top:.75rem"></p>
+  </section>
+
+  <div class="cols">
+    <section>
+      <h2>What it cannot do</h2>
+      <p class="small">This ranking did not see the bank runs of spring 2023: Silicon Valley Bank, Signature and First Republic were far down the list. In a crisis many banks fail at once and a short list cannot hold them. And it is not far ahead of simple rules: see the record above.</p>
+    </section>
+    <section>
+      <h2>Why gray places have no name</h2>
+      <p class="small">Most banks on a list of weak banks survive. Naming one that is still open could hurt it, so the page and its data file contain failed banks only.</p>
+    </section>
+    <section>
+      <h2>Does it work on the future?</h2>
+      <p class="small">Nobody knows yet. Lists for coming years are <a href="../bank-watch/track-record.html">sealed before the outcome</a> and scored a year later, by rules fixed in advance. The first was sealed in December 2026 and can be scored at the end of 2027.</p>
+    </section>
+  </div>
+
+  <footer class="muted small">
+    <p id="asof"></p>
+    <p><a href="https://github.com/sentilaso1/LedgerFlow">Code and method on GitHub</a> &middot; <a href="../bank-watch/">Full backtest</a> &middot; <a href="data.json">Data of this page</a>. A screening aid, not a rating and not investment advice.</p>
+  </footer>
+</main>
+<button id="back" hidden>&uarr; Change quarter</button>
+<div id="tip" role="status" hidden></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const nice = iso => { const [y, m, d] = iso.split("-"); return `${+d} ${MONTHS[m - 1]} ${y}`; };
+const num = n => n.toLocaleString("en-US");
+const money = m => m == null ? "" : m >= 1000 ? `$${num(Math.round(m / 1000))} bn` : `$${num(m)} m`;
+const SMALL = new Set(["of", "and", "the", "in", "for"]);
+// FDIC writes names in capitals. Abbreviations with dots or without vowels stay as they are.
+const proper = name => name.split(" ").map((w, i) => /\w\.\w/.test(w) || !/[AEIOUY]/i.test(w) ? w : i && SMALL.has(w.toLowerCase()) ? w.toLowerCase() : w.charAt(0) + w.slice(1).toLowerCase().replace(/([-&(\/])(\w)/g, (_, a, b) => a + b.toUpperCase())).join(" ");
+const plural = (n, one, many = one + "s") => `${num(n)} ${n === 1 ? one : many}`;
+function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+function svg(tag, attrs, text) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+
+const tip = $("tip");
+function showTip(text, x, y) {
+  tip.textContent = text; tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.max(8, Math.min(x + 12, innerWidth - r.width - 8)) + "px";
+  tip.style.top = (y - r.height - 12 < 8 ? y + 18 : y - r.height - 12) + "px";
+}
+function hideTip() { tip.hidden = true; }
+function hint(node, text) {
+  node.addEventListener("pointermove", e => showTip(text, e.clientX, e.clientY));
+  node.addEventListener("pointerleave", hideTip);
+  node.addEventListener("focus", () => { const r = node.getBoundingClientRect(); showTip(text, r.left, r.top); });
+  node.addEventListener("blur", hideTip);
+}
+
+// Columns of a rank row in data.json
+const QUARTER = 0, MODEL = 1, EQUITY = 2, BAD = 3, HIDDEN = 4, WITHIN = 5;
+let data, q, n = 25, bank = null, allRows = false;
+let atQuarter = [];  // per quarter: [{bank, row}] of every later-failed bank scored in it
+
+const due = i => atQuarter[i].filter(x => x.row[WITHIN]);
+const caughtBy = (list, column) => list.filter(x => x.row[column] <= n).length;
+
+function saveLink() { history.replaceState(null, "", `#${data.quarters[q].date}/${n}`); }
+
+function readLink() {
+  const [day, size] = location.hash.slice(1).split("/");
+  const i = data.quarters.findIndex(x => x.date === day);
+  if (data.list_sizes.includes(+size)) n = +size;
+  return i;
+}
+
+function worstQuarter() {
+  let best = 0;
+  data.quarters.forEach((_, i) => { if (due(i).length > due(best).length) best = i; });
+  return best;
+}
+
+function drawControls() {
+  $("quarter").max = data.quarters.length - 1;
+  $("quarter").addEventListener("input", e => go(+e.target.value));
+  $("prev").addEventListener("click", () => go(q - 1));
+  $("next").addEventListener("click", () => go(q + 1));
+  for (const size of data.list_sizes) {
+    const b = el("button", size); b.dataset.size = size;
+    b.addEventListener("click", () => { n = size; draw(); });
+    $("sizes").append(b);
+  }
+  const before = day => { let i = 0; data.quarters.forEach((x, k) => { if (x.date <= day) i = k; }); return i; };
+  const presets = [
+    ["Before the 2008 crisis", before("2007-12-31")], ["Most failures ahead", worstQuarter()],
+    ["Before Silicon Valley Bank", before("2023-03-09")], ["Latest with a known outcome", data.quarters.length - 1],
+  ];
+  for (const [text, i] of presets) {
+    const b = el("button", text); b.dataset.quarter = i; b.addEventListener("click", () => go(i)); $("presets").append(b);
+  }
+}
+
+function go(i) { q = Math.max(0, Math.min(data.quarters.length - 1, i)); allRows = false; draw(); }
+
+function drawAnswer() {
+  const quarter = data.quarters[q], list = due(q), caught = caughtBy(list, MODEL);
+  $("quarter").value = q;
+  $("quarter").setAttribute("aria-valuetext", nice(quarter.date));
+  $("day").textContent = `${nice(quarter.date)}, reading the reports of ${nice(quarter.report)}`;
+  $("prev").disabled = q === 0; $("next").disabled = q === data.quarters.length - 1;
+  for (const b of $("sizes").children) b.setAttribute("aria-pressed", +b.dataset.size === n);
+  for (const b of $("presets").children) b.setAttribute("aria-pressed", +b.dataset.quarter === q);
+
+  const hero = $("hero"); hero.replaceChildren(String(caught), el("span", ` of ${list.length}`));
+  const later = atQuarter[q].filter(x => !x.row[WITHIN] && x.row[MODEL] <= n).length;
+  const share = (100 * n / quarter.banks).toFixed(1);
+  $("sentence").textContent = list.length === 0
+    ? `None of the ${num(quarter.banks)} banks failed in the next 12 months, so there was nothing to find.`
+    : `You read ${n} of ${num(quarter.banks)} banks, ${share}%. ${plural(list.length, "bank")} failed in the next 12 months; ` +
+      (caught === list.length ? "all of them were on your list." : `${caught || "none"} ${caught === 1 ? "was" : "were"} on your list and ${list.length - caught} ${list.length - caught === 1 ? "was" : "were"} not.`) +
+      (later ? ` Another ${later} of your places failed later, within 3 years.` : "") +
+      (list.length > n ? ` With ${n} places you could not have found more than ${n}.` : "");
+
+  const rules = $("rules"); rules.replaceChildren();
+  for (const [name, column] of [["This list", MODEL], ["Lowest equity", EQUITY], ["Most bad assets", BAD]]) {
+    const value = caughtBy(list, column), track = el("div"), bar = el("div", null, column === MODEL ? "bar" : "bar other");
+    bar.style.width = (100 * value / Math.max(1, Math.min(n, list.length))) + "%";
+    track.append(bar); rules.append(el("span", name, "small"), track, el("b", value));
+  }
+}
+
+function drawPlaces() {
+  const box = $("places"), byRank = new Map(atQuarter[q].map(x => [x.row[MODEL], x]));
+  box.replaceChildren(); box.className = n > 50 ? "places many" : "places";
+  $("places-title").textContent = `Your ${n} places`;
+  const open = Date.parse(data.as_of) < Date.parse(data.quarters[q].date) + 3 * 365.25 * 864e5;
+  $("none-text").textContent = open ? "Has not failed so far" : "Did not fail within 3 years";
+  for (let place = 1; place <= n; place++) {
+    const x = byRank.get(place);
+    if (!x) { const e = el("div", null, "place"); hint(e, `Place ${place}: ${open ? "has not failed so far" : "did not fail within 3 years"}`); box.append(e); continue; }
+    const b = el("button", null, "place " + (x.row[WITHIN] ? "caught" : "later"));
+    const text = `Place ${place}: ${x.bank.name}, failed ${nice(x.bank.failed)}`;
+    b.setAttribute("aria-label", text); hint(b, text);
+    b.addEventListener("click", () => { hideTip(); follow(x.bank, true); });
+    box.append(b);
+  }
+}
+
+function drawTimeline() {
+  const W = Math.max(320, $("timeline").clientWidth), H = 200, left = 34, bottom = 32, top = 8;
+  const counts = data.quarters.map((_, i) => due(i).length), max = Math.max(...counts);
+  const step = (W - left) / counts.length, y = v => top + (H - top - bottom) * (1 - v / max);
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Failures in the following 12 months for each quarter, on the list and missed" });
+  for (const v of [0, 50, 100, 150]) if (v <= max) {
+    root.append(svg("line", { class: "grid", x1: left, x2: W, y1: y(v), y2: y(v) }), svg("text", { x: left - 6, y: y(v) + 4, "text-anchor": "end" }, v));
+  }
+  const gap = step > 5 ? 2 : 1;
+  counts.forEach((count, i) => {
+    const caught = caughtBy(due(i), MODEL), x = left + i * step, w = Math.max(1, step - gap), day = data.quarters[i].date;
+    if (i === q) root.append(svg("rect", { x: x - gap / 2, y: top, width: step, height: H - top - bottom, fill: "var(--wash)" }));
+    if (caught) root.append(svg("rect", { x, y: y(caught), width: w, height: y(0) - y(caught), fill: "var(--caught)" }));
+    if (count > caught) root.append(svg("rect", { x, y: y(count), width: w, height: Math.max(1, y(caught) - y(count) - (caught ? 1 : 0)), fill: "var(--missed)" }));
+    if (i === q) root.append(svg("path", { d: `M${x + w / 2 - 5} ${H - bottom + 9}h10l-5-7z`, fill: "var(--pick)" }));
+    const hit = svg("rect", { x, y: top, width: step, height: H - top - bottom, fill: "transparent", style: "cursor:pointer" });
+    hint(hit, `${nice(day)}: ${plural(count, "failure")} ahead, ${caught} on the list`);
+    hit.addEventListener("click", () => { hideTip(); go(i); });
+    root.append(hit);
+    const year = +day.slice(0, 4);
+    if (day.slice(5, 7) === "03" && year % (W < 560 ? 5 : 2) === (W < 560 ? 0 : 1)) root.append(svg("text", { x, y: H - 4 }, year));
+  });
+  $("timeline").replaceChildren(root);
+  $("time-note").textContent = `Banks that failed in the 12 months after each quarter, with ${n} places on the list. Select a column to go there. Selected: ${nice(data.quarters[q].date)}, ${plural(due(q).length, "failure")} ahead, ${caughtBy(due(q), MODEL)} on the list.`;
+}
+
+function follow(b, scroll) {
+  bank = b; $("bank").value = data.banks.indexOf(b); drawBank();
+  for (const c of $("famous").children) c.setAttribute("aria-pressed", data.banks[c.dataset.bank] === b);
+  if (scroll) $("follow").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+}
+
+function drawBank() {
+  const rows = bank.ranks, W = Math.max(300, $("bank-chart").clientWidth), H = 230, left = 52, right = 12, top = 12, bottom = 26;
+  const on = rows.filter(r => r[WITHIN] && r[MODEL] <= n), last = rows[rows.length - 1];
+  const where = [bank.state, money(bank.assets_musd) && `${money(bank.assets_musd)} of assets`].filter(Boolean).join(", ");
+  let text = `${bank.name} (${where}) failed on ${nice(bank.failed)}. `;
+  if (on.length) {
+    const days = Math.round((Date.parse(bank.failed) - Date.parse(data.quarters[on[0][QUARTER]].date)) / 864e5);
+    const year = rows.filter(r => r[WITHIN]).length;
+    text += `It first came onto the list of ${n} ${num(days)} days before it failed, counting its last 12 months, and was on ${on.length} of the last ${plural(year, "list")}.`;
+  } else {
+    text += `It was never among the ${n} places in its last 12 months. The last list had it at place ${num(last[MODEL])} of ${num(data.quarters[last[QUARTER]].banks)}.`;
+  }
+  if (rows.some(r => r[WITHIN] && r[HIDDEN])) text += " A second check, for hidden losses on bonds, did flag it. In 2022 that check flagged 13 banks, of which 2 had failed within 24 months. It was designed after those failures, so this is no proof that it works.";
+  $("bank-text").textContent = text;
+
+  const first = rows[0][QUARTER], span = Math.max(1, last[QUARTER] - first);
+  const x = i => left + (W - left - right) * (i - first) / span, y = v => top + (H - top - bottom) * Math.log10(v) / 4.1;
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Place of ${bank.name} on the list in each quarter` });
+  root.append(svg("rect", { x: left, y: y(1), width: W - left - right, height: y(n) - y(1), fill: "var(--wash)" }));
+  for (const v of [1, 10, 100, 1000, 10000]) root.append(svg("line", { class: "grid", x1: left, x2: W - right, y1: y(v), y2: y(v) }), svg("text", { x: left - 8, y: y(v) + 4, "text-anchor": "end" }, num(v)));
+  root.append(svg("line", { x1: left, x2: W - right, y1: y(n), y2: y(n), stroke: "var(--muted)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }), svg("text", { x: left + 6, y: y(n) - 6 }, `On the list: first ${n}`));
+  root.append(svg("text", { x: W - right - 6, y: H - bottom - 8, "text-anchor": "end" }, "Place on the list: higher is riskier"));
+  root.append(svg("polyline", { points: rows.map(r => `${x(r[QUARTER])},${y(r[MODEL])}`).join(" "), fill: "none", stroke: "var(--caught)", "stroke-width": 2, "stroke-linejoin": "round" }));
+  rows.forEach((r, i) => {
+    const day = data.quarters[r[QUARTER]].date, cx = x(r[QUARTER]), cy = y(r[MODEL]);
+    root.append(svg("circle", { cx, cy, r: 4.5, fill: "var(--caught)", stroke: "var(--surface)", "stroke-width": 2 }));
+    const hit = svg("circle", { cx, cy, r: 14, fill: "transparent", tabindex: 0, "aria-label": `${nice(day)}: place ${r[MODEL]}` });
+    hint(hit, `${nice(day)}: place ${num(r[MODEL])} of ${num(data.quarters[r[QUARTER]].banks)}`); root.append(hit);
+    if (i === 0 || i === rows.length - 1) root.append(svg("text", { x: cx, y: H - 6, "text-anchor": i === 0 && rows.length > 1 ? "start" : "end" }, nice(day)));
+  });
+  $("bank-chart").replaceChildren(root);
+}
+
+function drawTable() {
+  const list = due(q).slice().sort((a, b) => a.row[MODEL] - b.row[MODEL]), body = $("rows"), LIMIT = 10;
+  $("table-title").textContent = `Banks that failed in the 12 months after ${nice(data.quarters[q].date)}`;
+  $("table-note").textContent = list.length ? `Place out of ${num(data.quarters[q].banks)} banks. Select a name to follow the bank.` : "None.";
+  body.replaceChildren();
+  for (const { bank: b, row } of allRows ? list : list.slice(0, LIMIT)) {
+    const tr = el("tr"), name = el("td"), link = el("button", b.name), hit = row[MODEL] <= n;
+    link.addEventListener("click", () => follow(b, true)); name.append(link);
+    const result = el("td"); result.append(el("span", hit ? "On the list" : "Missed", hit ? "tag yes" : "tag"));
+    tr.append(name, el("td", b.state, "wide"), el("td", money(b.assets_musd), "num wide"), el("td", nice(b.failed), "date"), el("td", num(row[MODEL]), "num"), result);
+    body.append(tr);
+  }
+  $("more").hidden = allRows || list.length <= LIMIT; $("more").textContent = `Show all ${list.length}`;
+}
+
+// Chance of a split at least this uneven if both rankings were equally good (two-sided sign test).
+function signTest(a, b) {
+  const m = a + b; let term = Math.pow(0.5, m), sum = 0;
+  for (let i = 0; i <= Math.min(a, b); i++) { sum += term; term *= (m - i) / (i + 1); }
+  return Math.min(1, 2 * sum);
+}
+
+function drawRecord() {
+  const body = $("record"), years = data.quarters.map(x => +x.date.slice(0, 4)), end = years[years.length - 1];
+  body.replaceChildren();
+  for (const [from, to] of [[2001, 2006], [2007, 2013], [2014, end]]) {
+    const banks = data.banks.map(b => b.ranks.filter(r => r[WITHIN] && years[r[QUARTER]] >= from && years[r[QUARTER]] <= to)).filter(r => r.length);
+    const tr = el("tr"); tr.append(el("td", `${from} to ${to}`, "date"), el("td", banks.length, "num"));
+    for (const column of [MODEL, EQUITY, BAD]) tr.append(el("td", banks.filter(rows => rows.some(r => r[column] <= n)).length, "num"));
+    body.append(tr);
+  }
+  $("record-note").textContent = `Banks that were among the first ${n} in at least one quarter of their last 12 months. A bank has up to four chances, so the shares are higher than for the single quarter above.`;
+  const verdict = (from, to) => {
+    let only = 0, missed = 0;
+    for (const b of data.banks) {
+      const rows = b.ranks.filter(r => r[WITHIN] && years[r[QUARTER]] >= from && years[r[QUARTER]] <= to);
+      const list = rows.some(r => r[MODEL] <= n), rule = rows.some(r => r[EQUITY] <= n);
+      if (list && !rule) only++; if (rule && !list) missed++;
+    }
+    return `From ${from} to ${to} the list had ${only} failed banks that lowest equity missed, and missed ${missed} that lowest equity had: ${signTest(only, missed) < 0.05 ? "hard to explain by chance" : "this could be chance"}.`;
+  };
+  $("verdict").textContent = `${verdict(2007, 2013)} ${verdict(2014, end)}`;
+}
+
+function draw() { drawAnswer(); drawPlaces(); drawTimeline(); if (bank) drawBank(); drawTable(); drawRecord(); saveLink(); }
+
+function drawBankPicker() {
+  const select = $("bank"), order = data.banks.map((b, i) => [b, i]).sort((a, b) => a[0].name.localeCompare(b[0].name));
+  for (const [b, i] of order) { const o = el("option", `${b.name} (${b.failed.slice(0, 4)})`); o.value = i; select.append(o); }
+  select.addEventListener("change", () => follow(data.banks[select.value]));
+  const famous = [["Washington Mutual", "WASHINGTON MUTUAL BANK"], ["IndyMac", "INDYMAC BANK"], ["Silicon Valley Bank", "SILICON VALLEY BANK"], ["First Republic", "FIRST REPUBLIC BANK"]];
+  for (const [text, start] of famous) {
+    const i = data.banks.findIndex(b => b.name.toUpperCase().startsWith(start));
+    if (i < 0) continue;
+    const c = el("button", text); c.dataset.bank = i; c.addEventListener("click", () => follow(data.banks[i])); $("famous").append(c);
+  }
+}
+
+fetch("data.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  data = d; for (const b of data.banks) b.name = proper(b.name);
+  atQuarter = data.quarters.map(() => []);
+  for (const b of data.banks) for (const row of b.ranks) atQuarter[row[QUARTER]].push({ bank: b, row });
+  drawControls(); drawBankPicker();
+  const linked = readLink();
+  q = linked >= 0 ? linked : +$("presets").firstChild.dataset.quarter;
+  draw();
+  follow(data.banks[($("famous").firstChild || { dataset: { bank: 0 } }).dataset.bank]);
+  $("more").addEventListener("click", () => { allRows = true; drawTable(); });
+  $("asof").textContent = `Failures known through ${nice(data.as_of)}. The last quarters are left out because their 12 months are not over.`;
+  $("back").addEventListener("click", () => { $("controls").scrollIntoView({ block: "start" }); $("quarter").focus({ preventScroll: true }); });
+  new IntersectionObserver(([e]) => { $("back").hidden = e.isIntersecting || e.boundingClientRect.top > 0; }).observe($("controls"));
+  let timer; addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(() => { drawTimeline(); drawBank(); }, 120); });
+  addEventListener("hashchange", () => { const i = readLink(); if (i >= 0) go(i); });
+}).catch(() => { $("sentence").textContent = "The data could not be loaded. Please reload the page."; });
+</script>
+</body>
+</html>

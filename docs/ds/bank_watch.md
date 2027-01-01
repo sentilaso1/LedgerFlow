@@ -1,7 +1,7 @@
 # Datasheet: bank watchlist (`ds.bank_watch_scores`)
 
 A quarterly list of US banks to review first, with a backtest that shows what the list is worth.
-Code: `ledgerflow/watch/`. Public backtest: https://sentilaso1.github.io/LedgerFlow/bank-watch/
+Code: `ledgerflow/watch/`. Public backtest: https://sentilaso1.github.io/LedgerFlow/bank-watch/ Replay of any past quarter: https://sentilaso1.github.io/LedgerFlow/demo/
 
 ## Who it is for
 
@@ -120,6 +120,7 @@ The FDIC pipeline must have published first.
 pip install -e ".[watch]"
 python -m ledgerflow.watch run --seal     # reports/watch (private, not in git) and docs/watch (public)
 python -m ledgerflow.watch score         # sealed lists against the failures since then
+python -m ledgerflow.watch demo          # data of the replay page; stops unless it adds up to backtest.json
 python -m ledgerflow.watch check          # fails when the scores are older than the published data
 ```
 
