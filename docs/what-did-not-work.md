@@ -1,7 +1,7 @@
-# Twelve ideas that did not work
+# Thirteen ideas that did not work
 
 LedgerFlow has a list of US banks to look at first. Since 2014 it would have caught 44 of the 58 banks that failed. Ideas to make it better, or to answer a question next to it, came easily.
-Fourteen of them were tested against marks. Two passed. This page is about the other twelve, because they took most of the work and taught the most.
+Fifteen of them were tested against marks. Two passed. This page is about the other thirteen, because they took most of the work and taught the most.
 
 All tests were run between 2026-12-30 and 2027-01-01. Nothing here is peer reviewed.
 
@@ -10,9 +10,9 @@ All tests were run between 2026-12-30 and 2027-01-01. Nothing here is peer revie
 Before any result was computed, the method and the marks were written down and pushed to this repository. The date and the commit are public. A mark is a number that decides: "at least 10% of
 the warnings must come true". If it is missed, the idea is not added, however good the rest looks.
 
-That sounds strict. Without it, several of the twelve would be in the product today: most of them beat something.
+That sounds strict. Without it, several of the thirteen would be in the product today: most of them beat something.
 
-## The twelve
+## The thirteen
 
 | Idea | What looked good | What it failed on |
 | --- | --- | --- |
@@ -28,6 +28,7 @@ That sounds strict. Without it, several of the twelve would be in the product to
 | [Replay 2008 with a loss scenario](experiments/2027-01-01-loan-loss-replay-2008.md) | Ranked the losses on loans well | 144 of 322 failures found. Sorting by construction loans alone found 163 |
 | [Give the model the construction loans](experiments/2027-01-01-construction-loans.md) | The strongest single figure in two crises | 250 failures found with it, 250 without |
 | [A list for two and three years ahead](experiments/2027-01-01-three-year-list.md) | | 119 right places. The one-year model with the same figures had 118 |
+| [Use the recipe on credit unions](experiments/2027-01-01-credit-unions.md) | 55 failures found, the best single ratio finds 44. Even a model that had only seen banks found 48 | 61 of 122 were needed |
 
 ## What we take from it
 
@@ -44,6 +45,8 @@ We tested one version of that explanation, a longer horizon, and it found no sup
 **Shuffle the new data and try again.** House prices seemed to add two caught banks since 2014. With house prices from the wrong towns, the model gained one or two as well. That check costs a few minutes, and it settled the construction loans as well.
 
 **The last crisis misleads about the next one.** The loss scenario for 2008 was built on 1991, when home loans were safe. Four of the five large banks it missed were home lenders.
+
+**Some failures are not in the reports.** Of the failed credit unions we missed, 25 of 65 looked sound in their last report. No model can find in the figures what the figures do not say.
 
 **The same years wear out.** Four tests in two days looked at the failures of 2008 to 2010. Try often enough and one will pass by luck. So there are no more tests on those years here until new outcomes exist.
 

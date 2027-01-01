@@ -1,0 +1,50 @@
+name: new-quarter
+
+# Twice a week: has the FDIC published a quarter that has no sealed list yet? Then open one issue with the deadline, and try the whole
+# path on a fresh machine. The list itself is never made here: it names open banks, and everything a public workflow writes is public.
+on:
+  schedule:
+    - cron: "23 6 * * 1,4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Ask the FDIC
+        id: ask
+        run: |
+          python -m ledgerflow.quarter status --json | tee state.json
+          echo "state=$(jq -r .state state.json)" >> "$GITHUB_OUTPUT"
+          jq -r .text state.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Open one issue per quarter
+        if: steps.ask.outputs.state == 'ready' || steps.ask.outputs.state == 'late'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Bank reports of $(jq -r .report_date state.json) are out: seal the list before $(jq -r .list_day state.json)"
+          known=$(gh issue list --state all --limit 200 --json title --jq '.[].title')
+          if grep -qxF "$title" <<< "$known"; then echo "already open or done"; exit 0; fi
+          gh workflow run fresh-install.yml --ref main
+          {
+            jq -r .text state.json
+            echo
+            echo "1. \`python -m ledgerflow.quarter prepare\`: loads, tests, scores and writes a preview. About 15 minutes."
+            echo "2. Read \`reports/watch/preview/summary.md\` and the list next to it."
+            echo "3. \`python -m ledgerflow.quarter approve --push\`: seals the list and publishes the fingerprint. This cannot be undone."
+            echo
+            echo "The whole path is being tried on a fresh machine now: [fresh-install]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/fresh-install.yml). Details: docs/runbooks/new-bank-quarter.md"
+          } > body.md
+          gh issue create --title "$title" --body-file body.md
