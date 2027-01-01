@@ -21,3 +21,4 @@ data/stream/
 reports/runs/
 reports/watch/
 reports/companies/
+*.tfplan
