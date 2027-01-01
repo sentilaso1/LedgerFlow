@@ -37,3 +37,31 @@ Counting is as in the backtest: a bank is found when it is on the list in at lea
 In both cases the sealed list of 2026-12-29 stays as it is and is scored as it was sealed.
 
 ---
+
+## Results
+
+One run, 2 minutes 45 seconds. `python scripts/experiments/unreported_capital_ratios.py`
+
+| Mark | Needed | Measured | |
+| --- | --- | --- | --- |
+| 1. Since 2014, list of 25 | at least 43 of 58 | 44, as now (one bank gained, one lost) | holds |
+| 2. Failures from 2011, quarters to 2013, list of 25 | at most 5 fewer of 185 | 118 instead of 117 | holds |
+| 3. Before 2007, list of 25 | at most one fewer | 11 of 24, as now | holds |
+| 4. Since 2014, average precision | at least 90% of 0.277 | 0.283 | holds |
+
+| Failed banks found, in use and corrected | List of 10 | 25 | 50 | 100 |
+| --- | ---: | ---: | ---: | ---: |
+| 2001 to 2006, of 24 | 8, 6 | 11, 11 | 13, 14 | 15, 15 |
+| Failures from 2011, quarters to 2013, of 185 | 64, 65 | 117, 118 | 149, 152 | 170, 167 |
+| Since 2014, of 58 | 34, 36 | 44, 44 | 47, 47 | 47, 48 |
+
+Average precision fell a little in the two older periods, from 0.051 to 0.044 and from 0.434 to 0.424. Each of the five samples alone finds
+43 to 45 since 2014.
+
+**What this says.** The list does not get worse, and it does not get better either: all differences are as small as chance makes them. The
+trees had learned to treat a zero as its own case. The reason for the correction is that the number was wrong, not that more failures
+are found.
+
+**What would change.** In the newest quarter 21 of 25 and 91 of 100 places are the same banks. Expected failures go from 3.85 to 3.77.
+
+**Decision.** By the rule above the correction goes into the model for the next list. The list sealed on 2026-12-29 stays as it is.

@@ -448,3 +448,8 @@ Athena bills at least 10 MB per query, so each of these costs about $0.00005: 1,
 What went wrong: PyIceberg refused one table to which columns had been added, because source and copy number their columns differently; columns are now
 matched by name. The first destroy failed, since deleting a Glue database also needs a right on the functions in it. After the second, a
 search by name and by tag found no LedgerFlow resource left.
+
+## Capital ratios that were not reported (measured 2027-01-01)
+
+The FDIC writes 0 for a ratio a bank did not report. Read as empty instead, a list of 25 finds the same 44 of 58 failed banks since 2014, and 21 of its 25 newest places stay the same.
+Not worse, not better; [all four marks hold](experiments/2027-01-01-unreported-capital-ratios.md), so the next list uses the correction.
