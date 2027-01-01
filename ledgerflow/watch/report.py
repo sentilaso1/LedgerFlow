@@ -948,7 +948,7 @@ def render(result: WatchResult, public: bool = True) -> str:
         f"<li>{_esc(_crisis_text(bt))}</li>"
         f"<li>{_esc(_simple_rule_text(bt))}</li>"
         "<li>Bank figures include corrections made after the scoring day. Weak banks correct more often, mostly downwards, so real "
-        "results can be worse. Tested in December 2026: when the last report before each failure is ignored, 33 of 58 "
+        "results can be worse. Tested in January 2027: when the last report before each failure is ignored, 34 of 58 "
         "failures since 2014 are still caught. In seven quarters of 2003 to 2006 with early copies, 22 of the top 25 "
         "stayed the same on average.</li>"
         "<li>The hidden-loss check was designed after the 2023 regional bank failures and rests on few "

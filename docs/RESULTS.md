@@ -329,7 +329,7 @@ the pipelines write. `python scripts/verify_roles.py` ran 81 real statements as 
 | Cross-check | Total securities equal the sum of their parts and the value in the main call report table, for every bank with equity of its own |
 | Gate | The first Airflow run was refused: 17 rows from 4 US branches of foreign banks and one row whose filing is in quarantine broke the new check. The check was scoped to banks with equity, not loosened; the second run published in 3 min 55 s |
 | Scores | 724,432 bank-quarters, 104 quarters, 3.5 min on a laptop |
-| Decision value | Since 2014, 25 reviews per quarter catch 44 of 58 failures; the better single ratio catches 39. Without the last report before each failure: 33 against 28 |
+| Decision value | Since 2014, 25 reviews per quarter catch 44 of 58 failures; the better single ratio catches 39. Without the last report before each failure: 34 against 28 (measured again 2027-01-01) |
 
 Method, full table and limits: [ds/bank_watch.md](ds/bank_watch.md).
 
@@ -452,4 +452,5 @@ search by name and by tag found no LedgerFlow resource left.
 ## Capital ratios that were not reported (measured 2027-01-01)
 
 The FDIC writes 0 for a ratio a bank did not report. Read as empty instead, a list of 25 finds the same 44 of 58 failed banks since 2014, and 21 of its 25 newest places stay the same.
-Not worse, not better; [all four marks hold](experiments/2027-01-01-unreported-capital-ratios.md), so the next list uses the correction.
+Not worse, not better; [all four marks hold](experiments/2027-01-01-unreported-capital-ratios.md), so the model uses the correction since 2027-01-01.
+From 2007 to 2013 a list of 25 now finds 248 of 509 instead of 250, as many as the better single ratio. The list sealed on 2026-12-29 is unchanged.

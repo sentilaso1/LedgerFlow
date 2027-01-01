@@ -65,3 +65,9 @@ are found.
 **What would change.** In the newest quarter 21 of 25 and 91 of 100 places are the same banks. Expected failures go from 3.85 to 3.77.
 
 **Decision.** By the rule above the correction goes into the model for the next list. The list sealed on 2026-12-29 stays as it is.
+
+## Adopted on 2027-01-01
+
+The public backtest was made again, as the rule says. It counts all years, also those the marks left out: from 2007 to 2013 a list of 25
+finds 248 of 509 failed banks instead of 250, and a list of 100 finds 428 instead of 432. That is no reason to go back. The marks were fixed before, and the
+correction stands because the number was wrong.

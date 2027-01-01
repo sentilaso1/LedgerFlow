@@ -70,6 +70,10 @@ be made. Measured: 3,729 of 1,687,022 `fct_bank_quarter` rows (0.22%), leaving 1
 
 ## Known limitations
 
+- `rbc1aaj` and `rbcrwaj` are 0 where the bank did not report them (64,262 and 453,401 rows with positive equity). Read those as missing. The
+  watchlist model and the [open dataset](https://huggingface.co/datasets/senti12/us-bank-failures-early-warning) do; the baseline below was
+  measured before.
+
 - 1990-91 failures: 18 resolution-era savings institutions kept filing reports after their failure date under
   conservatorship (ADR 0003). The no-exited-banks filter removes those later reports, so those banks only appear before failing.
 - ASSISTANCE transactions are not counted as failures, although they signal distress.

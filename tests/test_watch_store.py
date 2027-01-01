@@ -144,6 +144,12 @@ def test_join_features_and_solvency_validates_one_to_one_and_float32() -> None:
     assert len(joined) == 1
     assert all(joined[col].dtype == np.float32 for col in model.FEATURES)
 
+    # a ratio of 0 was not reported, unless the bank really has no equity
+    for equity, missing in ((1.25, True), (-0.5, False)):
+        zero = feat_df.assign(rbc1aaj=0.0, rbcrwaj=0.0, equity_to_assets_pct=equity)
+        ratios = store.join_features_and_solvency(zero, solv_ok)[["rbc1aaj", "rbcrwaj"]]
+        assert bool(ratios.isna().all(axis=None)) is missing
+
     solv_dup = pd.concat([solv_ok, solv_ok], ignore_index=True)
     with pytest.raises(pd.errors.MergeError):
         store.join_features_and_solvency(feat_df, solv_dup)

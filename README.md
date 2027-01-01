@@ -20,10 +20,10 @@ Bank answers are tested on every quarter since 2001, the last row on annual repo
 
 | Question | Answer from the data |
 | --- | --- |
-| How many banks should we review each quarter? | About 25 in calm years: that list held 44 of the 58 banks that failed since 2014. Going to 100 costs 3,600 more reviews and finds 3 more. Some of those catches rest on the last report before the failure: [without it, 33 of 58](docs/experiments/2026-12-30-first-filed-values.md) |
-| Is a model better than one ratio? | In calm years yes: 44 against 39. In the 2007 to 2013 crisis hardly: 250 against 248 of 509 |
-| How early is the warning? | Median 282 days before the failure (2014 on, 25 banks) |
-| What does the model miss? | Deposit runs. It ranked Silicon Valley Bank 3,371 of 4,813, safer than most, 71 days before it failed |
+| How many banks should we review each quarter? | About 25 in calm years: that list held 44 of the 58 banks that failed since 2014. Going to 100 costs 3,600 more reviews and finds 4 more. Some of those catches rest on the last report before the failure: [without it, 34 of 58](docs/experiments/2026-12-30-first-filed-values.md) |
+| Is a model better than one ratio? | In calm years yes: 44 against 39. In the 2007 to 2013 crisis no: 248 against 248 of 509 |
+| How early is the warning? | Median 285 days before the failure (2014 on, 25 banks) |
+| What does the model miss? | Deposit runs. It ranked Silicon Valley Bank 3,889 of 4,813, safer than most, 71 days before it failed |
 | Can that be covered? | Partly. A second check takes bond losses that are disclosed but not booked out of equity. It flagged Silicon Valley Bank 163 days ahead, and missed Signature and First Republic. Adding estimated loan losses [was tested and rejected](docs/experiments/2026-12-30-hidden-loan-losses.md): one more catch, about 100 more false alarms |
 | What if rates rise or depositors leave? | A calculator answers for one bank. With 40% of uninsured deposits leaving it explains all three failures of spring 2023, but [152 to 294 other banks per quarter look the same, and nearly all were fine](docs/experiments/2026-12-30-rate-and-run-scenarios.md), so it is not used as a warning |
 | Can sound banks that are about to weaken be found a year ahead? | Not well enough. Two attempts beat every single ratio, the better one with 113 banks against 60, but [only 8.6% of its warnings came true](docs/experiments/2026-12-30-early-weakening-second-try.md) and 10% was the mark, so neither was added |
@@ -31,7 +31,7 @@ Bank answers are tested on every quarter since 2001, the last row on annual repo
 | When a bank fails, can the counties it hits be named beforehand? | Not well enough. The scores found 47.3% of them, better than equity alone (38.6%), but [the mark was 50%](docs/experiments/2026-12-31-county-exposure.md). Hit counties lost 4.4 points more of their branches than similar ones in three years; the mark was 5. So there is a lookup table and no ranking |
 | Do local house prices and unemployment show a crisis earlier? | No. With them the model found 41 of 170 hit counties at the start of the 2008 crisis, against 40 without, and [figures of the wrong places did just as well](docs/experiments/2026-12-31-local-economy.md) |
 | If borrowers stop paying as in the crisis before, does that show who failed from 2008 on? | Partly. The scenario found 144 of 322 failures from the end of 2007; construction loans compared with equity [found 163 without any scenario](docs/experiments/2027-01-01-loan-loss-replay-2008.md) |
-| Does the model get better when it sees construction loans? | No. It caught 250 of 509 failed banks of 2007 to 2013 with them and without. [The figure is strong on its own in two crises](docs/experiments/2027-01-01-construction-loans.md), but not inside the model |
+| Does the model get better when it sees construction loans? | No. In the test it caught 250 of 509 failed banks of 2007 to 2013 with them and without. [The figure is strong on its own in two crises](docs/experiments/2027-01-01-construction-loans.md), but not inside the model |
 | Can a second list see failures two and three years ahead? | No. Of 2,200 places 119 were right, against 120 for the present list and 220 needed. [Tests on the 2008 crisis stop here](docs/experiments/2027-01-01-three-year-list.md) until new outcomes exist |
 | Can each bank be tied to the company behind it at the SEC? | Not reliably enough. By tax number, 26 of 30 random links were right in the annual reports, and 28 were needed. [No table was published](docs/experiments/2026-12-31-bank-sec-parents.md) |
 

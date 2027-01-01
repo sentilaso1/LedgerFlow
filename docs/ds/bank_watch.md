@@ -23,17 +23,20 @@ researcher. It decides the order of reading. It does not decide the outcome of a
 | `monitor` | rank 26 to 100 | watch for a rising rank |
 | `none` | the rest | no action from this list |
 
-## Backtest (measured 2026-12-30, 100 quarters, 707,075 bank-quarters)
+## Backtest (measured 2027-01-01, 100 quarters, 707,075 bank-quarters)
 
 Caught = the bank was on the list in at least one quarter of its last 12 months.
 
 | Period | Failed | Model, 25 banks | Lowest equity | Highest bad assets / equity | Model, 100 banks |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2001 to 2006 | 24 | 11 | 6 | 9 | 15 |
-| 2007 to 2013 | 509 | 250 | 243 | 248 | 432 |
-| 2014 to 2025 | 58 | 44 | 35 | 39 | 47 |
+| 2007 to 2013 | 509 | 248 | 243 | 248 | 428 |
+| 2014 to 2025 | 58 | 44 | 35 | 39 | 48 |
 
-- One model at a time catches 43 to 46 of the 58, so differences of two or three banks are noise.
+- One model at a time catches 43 to 45 of the 58, so differences of two or three banks are noise.
+- Since 2027-01-01 a capital ratio that a bank did not report counts as missing. The FDIC writes it as 0, and the model had read that as
+  a bank without capital. The list did not get better or worse ([test](../experiments/2027-01-01-unreported-capital-ratios.md)). The list
+  sealed on 2026-12-29 was made before the correction and is scored as it was sealed.
 - Adding the bond losses to the score as an extra feature did not help, so they are a separate check.
 
 ## The table
@@ -60,7 +63,7 @@ where tier = 'review' and as_of_date = (select max(as_of_date) from iceberg.ds.b
 ```
 
 For an expected number, add up `score`, not a past rate: the rate of a tier changes a lot over time. The sum is rough. From 2014 to 2025 the `review` scores
-added up to 156 bank-quarters followed by a failure and there were 121; for 2021 to 2025, 22 against 21. In a crisis it is far too low (see Limits).
+added up to 160 bank-quarters followed by a failure and there were 122; for 2021 to 2025, 22 against 20. In a crisis it is far too low (see Limits).
 
 How often did each tier fail within 12 months since 2014?
 
@@ -75,8 +78,8 @@ where s.as_of_date between date '2014-01-01' and date '2025-12-29'
 group by s.tier order by pct desc
 ```
 
-On 2026-12-31 it gives 9.71% for `review` (121 of 1,246), 0.84% for `monitor` (30 of 3,588) and 0.02% for `none` (40 of 256,065). These count bank-quarters: one failed bank
-counts once for each quarter of its last year, so they are not numbers of banks, and 9.71% of today's list is not a forecast. The hidden-loss check was designed after the failures of 2023, which helps `review` a little.
+On 2027-01-01 it gives 9.79% for `review` (122 of 1,246), 0.78% for `monitor` (28 of 3,584) and 0.02% for `none` (41 of 256,069). These count bank-quarters: one failed bank
+counts once for each quarter of its last year, so they are not numbers of banks, and 9.79% of today's list is not a forecast. The hidden-loss check was designed after the failures of 2023, which helps `review` a little.
 
 ## Limits
 
@@ -92,7 +95,7 @@ counts once for each quarter of its last year, so they are not numbers of banks,
 - **Not visible in ratios:** fraud, losses on loans that are not marked to market, depositors from one industry.
 - Small banks do not report uninsured deposits, so the second check cannot assess them.
 - Filings are used as amended today, not as first filed. Weak banks correct more often, mostly downwards. In seven quarters of 2003 to 2006
-  with early copies, the top 25 kept 22.3 banks on average. Since 2014, 33 of 58 failures are still caught when the last report before
+  with early copies, the top 25 kept 22.3 banks on average. Since 2014, 34 of 58 failures are still caught when the last report before
   each failure is ignored ([experiment](../experiments/2026-12-30-first-filed-values.md)).
 - `standout` lists where a bank is among the worst 5% of its size group. It does not explain the score.
 - This is a screening aid. It is not a rating and not investment advice.

@@ -15,6 +15,8 @@ if TYPE_CHECKING:
     import pandas as pd
     import pyarrow as pa
 
+CAPITAL_RATIOS = ("rbc1aaj", "rbcrwaj")
+
 FEATURES_TABLE = "ds.bank_failure_features"
 SOLVENCY_TABLE = "marts.fct_bank_solvency"
 FAILURES_TABLE = "marts.fct_bank_failure"
@@ -158,6 +160,11 @@ def join_features_and_solvency(
     for col in FEATURES:
         if col in feat.columns:
             feat[col] = pd.to_numeric(feat[col], errors="coerce").astype(np.float32)
+    # The FDIC writes 0 for a capital ratio the bank did not report; a bank with equity has no ratio of zero.
+    # Tested before it was adopted: docs/experiments/2027-01-01-unreported-capital-ratios.md
+    for col in CAPITAL_RATIOS:
+        if col in feat.columns and "equity_to_assets_pct" in feat.columns:
+            feat.loc[(feat[col] == 0) & (feat["equity_to_assets_pct"] > 0), col] = np.nan
 
     if not solv.empty:
         solv["cert"] = pd.to_numeric(solv["cert"], errors="raise").astype(np.int64)

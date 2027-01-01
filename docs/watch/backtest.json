@@ -2,19 +2,19 @@
   "as_of_date": "2026-12-29",
   "scored_rows": 724432,
   "scored_quarters": 104,
-  "features_snapshot_id": 4204945597901093245,
-  "solvency_snapshot_id": 7161052308631984996,
-  "failures_snapshot_id": 6506186280186272275,
-  "scored_at": "2026-12-30T17:04:10.165705+00:00",
+  "features_snapshot_id": 4669453859167629,
+  "solvency_snapshot_id": 2339893502377790842,
+  "failures_snapshot_id": 3555252922012418324,
+  "scored_at": "2027-01-01T04:43:12.730351+00:00",
   "backtest": {
-    "label_cutoff_date": "2026-12-30",
+    "label_cutoff_date": "2026-12-31",
     "complete_quarters": 100,
     "complete_rows": 707075,
     "headline_caught_since_2014": 44,
     "headline_failed_since_2014": 58,
     "headline_member_range": [
       43,
-      46
+      45
     ],
     "era_top_n": [
       {
@@ -24,11 +24,11 @@
         "n": 10,
         "quarters": 24,
         "failed_banks": 24,
-        "caught": 8,
-        "caught_pct": 33.333333333333336,
-        "distinct_banks_flagged": 108,
+        "caught": 6,
+        "caught_pct": 25.0,
+        "distinct_banks_flagged": 99,
         "reviews": 240,
-        "median_lead_days": 149.5,
+        "median_lead_days": 205.5,
         "low_equity_caught": 6,
         "low_equity_caught_pct": 25.0,
         "high_noncurrent_to_equity_caught": 4,
@@ -44,14 +44,14 @@
         "failed_banks": 24,
         "caught": 11,
         "caught_pct": 45.833333333333336,
-        "distinct_banks_flagged": 245,
+        "distinct_banks_flagged": 238,
         "reviews": 600,
         "median_lead_days": 132.0,
         "low_equity_caught": 6,
         "low_equity_caught_pct": 25.0,
         "high_noncurrent_to_equity_caught": 9,
         "high_noncurrent_to_equity_caught_pct": 37.5,
-        "extra_reviews_per_extra_bank": 120.0
+        "extra_reviews_per_extra_bank": 72.0
       },
       {
         "era": "2001-2006",
@@ -60,16 +60,16 @@
         "n": 50,
         "quarters": 24,
         "failed_banks": 24,
-        "caught": 13,
-        "caught_pct": 54.166666666666664,
-        "distinct_banks_flagged": 439,
+        "caught": 14,
+        "caught_pct": 58.333333333333336,
+        "distinct_banks_flagged": 432,
         "reviews": 1200,
-        "median_lead_days": 179.0,
+        "median_lead_days": 155.5,
         "low_equity_caught": 6,
         "low_equity_caught_pct": 25.0,
         "high_noncurrent_to_equity_caught": 10,
         "high_noncurrent_to_equity_caught_pct": 41.666666666666664,
-        "extra_reviews_per_extra_bank": 300.0
+        "extra_reviews_per_extra_bank": 200.0
       },
       {
         "era": "2001-2006",
@@ -80,14 +80,14 @@
         "failed_banks": 24,
         "caught": 15,
         "caught_pct": 62.5,
-        "distinct_banks_flagged": 753,
+        "distinct_banks_flagged": 755,
         "reviews": 2400,
-        "median_lead_days": 271.0,
+        "median_lead_days": 222.0,
         "low_equity_caught": 7,
         "low_equity_caught_pct": 29.166666666666668,
         "high_noncurrent_to_equity_caught": 11,
         "high_noncurrent_to_equity_caught_pct": 45.833333333333336,
-        "extra_reviews_per_extra_bank": 600.0
+        "extra_reviews_per_extra_bank": 1200.0
       },
       {
         "era": "2001-2006",
@@ -98,7 +98,7 @@
         "failed_banks": 24,
         "caught": 16,
         "caught_pct": 66.66666666666667,
-        "distinct_banks_flagged": 1381,
+        "distinct_banks_flagged": 1377,
         "reviews": 4800,
         "median_lead_days": 303.0,
         "low_equity_caught": 9,
@@ -114,11 +114,11 @@
         "n": 10,
         "quarters": 28,
         "failed_banks": 509,
-        "caught": 133,
-        "caught_pct": 26.12966601178782,
-        "distinct_banks_flagged": 188,
+        "caught": 134,
+        "caught_pct": 26.326129666011788,
+        "distinct_banks_flagged": 190,
         "reviews": 280,
-        "median_lead_days": 54.0,
+        "median_lead_days": 45.0,
         "low_equity_caught": 116,
         "low_equity_caught_pct": 22.789783889980352,
         "high_noncurrent_to_equity_caught": 125,
@@ -132,16 +132,16 @@
         "n": 25,
         "quarters": 28,
         "failed_banks": 509,
-        "caught": 250,
-        "caught_pct": 49.115913555992144,
+        "caught": 248,
+        "caught_pct": 48.722986247544206,
         "distinct_banks_flagged": 369,
         "reviews": 700,
-        "median_lead_days": 80.5,
+        "median_lead_days": 76.5,
         "low_equity_caught": 243,
         "low_equity_caught_pct": 47.74066797642436,
         "high_noncurrent_to_equity_caught": 248,
         "high_noncurrent_to_equity_caught_pct": 48.722986247544206,
-        "extra_reviews_per_extra_bank": 3.58974358974359
+        "extra_reviews_per_extra_bank": 3.6842105263157894
       },
       {
         "era": "2007-2013",
@@ -150,16 +150,16 @@
         "n": 50,
         "quarters": 28,
         "failed_banks": 509,
-        "caught": 345,
-        "caught_pct": 67.77996070726915,
-        "distinct_banks_flagged": 563,
+        "caught": 347,
+        "caught_pct": 68.17288801571709,
+        "distinct_banks_flagged": 582,
         "reviews": 1400,
-        "median_lead_days": 122.0,
+        "median_lead_days": 115.0,
         "low_equity_caught": 337,
         "low_equity_caught_pct": 66.2082514734774,
         "high_noncurrent_to_equity_caught": 336,
         "high_noncurrent_to_equity_caught_pct": 66.01178781925344,
-        "extra_reviews_per_extra_bank": 7.368421052631579
+        "extra_reviews_per_extra_bank": 7.070707070707071
       },
       {
         "era": "2007-2013",
@@ -168,16 +168,16 @@
         "n": 100,
         "quarters": 28,
         "failed_banks": 509,
-        "caught": 432,
-        "caught_pct": 84.87229862475442,
-        "distinct_banks_flagged": 869,
+        "caught": 428,
+        "caught_pct": 84.08644400785855,
+        "distinct_banks_flagged": 864,
         "reviews": 2800,
-        "median_lead_days": 204.5,
+        "median_lead_days": 200.0,
         "low_equity_caught": 410,
         "low_equity_caught_pct": 80.5500982318271,
         "high_noncurrent_to_equity_caught": 408,
         "high_noncurrent_to_equity_caught_pct": 80.15717092337917,
-        "extra_reviews_per_extra_bank": 16.091954022988507
+        "extra_reviews_per_extra_bank": 17.28395061728395
       },
       {
         "era": "2007-2013",
@@ -186,16 +186,16 @@
         "n": 200,
         "quarters": 28,
         "failed_banks": 509,
-        "caught": 480,
-        "caught_pct": 94.30255402750491,
-        "distinct_banks_flagged": 1334,
+        "caught": 477,
+        "caught_pct": 93.71316306483301,
+        "distinct_banks_flagged": 1331,
         "reviews": 5600,
         "median_lead_days": 290.0,
         "low_equity_caught": 448,
         "low_equity_caught_pct": 88.01571709233792,
         "high_noncurrent_to_equity_caught": 454,
         "high_noncurrent_to_equity_caught_pct": 89.19449901768174,
-        "extra_reviews_per_extra_bank": 58.333333333333336
+        "extra_reviews_per_extra_bank": 57.142857142857146
       },
       {
         "era": "2014-2025",
@@ -204,11 +204,11 @@
         "n": 10,
         "quarters": 48,
         "failed_banks": 58,
-        "caught": 34,
-        "caught_pct": 58.62068965517241,
-        "distinct_banks_flagged": 136,
+        "caught": 36,
+        "caught_pct": 62.06896551724138,
+        "distinct_banks_flagged": 135,
         "reviews": 480,
-        "median_lead_days": 226.0,
+        "median_lead_days": 209.5,
         "low_equity_caught": 25,
         "low_equity_caught_pct": 43.10344827586207,
         "high_noncurrent_to_equity_caught": 28,
@@ -224,14 +224,14 @@
         "failed_banks": 58,
         "caught": 44,
         "caught_pct": 75.86206896551724,
-        "distinct_banks_flagged": 297,
+        "distinct_banks_flagged": 285,
         "reviews": 1200,
-        "median_lead_days": 282.0,
+        "median_lead_days": 285.0,
         "low_equity_caught": 35,
         "low_equity_caught_pct": 60.3448275862069,
         "high_noncurrent_to_equity_caught": 39,
         "high_noncurrent_to_equity_caught_pct": 67.24137931034483,
-        "extra_reviews_per_extra_bank": 72.0
+        "extra_reviews_per_extra_bank": 90.0
       },
       {
         "era": "2014-2025",
@@ -242,9 +242,9 @@
         "failed_banks": 58,
         "caught": 47,
         "caught_pct": 81.03448275862068,
-        "distinct_banks_flagged": 532,
+        "distinct_banks_flagged": 509,
         "reviews": 2400,
-        "median_lead_days": 291.0,
+        "median_lead_days": 289.0,
         "low_equity_caught": 39,
         "low_equity_caught_pct": 67.24137931034483,
         "high_noncurrent_to_equity_caught": 42,
@@ -258,16 +258,16 @@
         "n": 100,
         "quarters": 48,
         "failed_banks": 58,
-        "caught": 47,
-        "caught_pct": 81.03448275862068,
-        "distinct_banks_flagged": 1002,
+        "caught": 48,
+        "caught_pct": 82.75862068965517,
+        "distinct_banks_flagged": 986,
         "reviews": 4800,
-        "median_lead_days": 298.0,
+        "median_lead_days": 292.0,
         "low_equity_caught": 43,
         "low_equity_caught_pct": 74.13793103448276,
         "high_noncurrent_to_equity_caught": 45,
         "high_noncurrent_to_equity_caught_pct": 77.58620689655173,
-        "extra_reviews_per_extra_bank": null
+        "extra_reviews_per_extra_bank": 2400.0
       },
       {
         "era": "2014-2025",
@@ -278,14 +278,14 @@
         "failed_banks": 58,
         "caught": 48,
         "caught_pct": 82.75862068965517,
-        "distinct_banks_flagged": 1790,
+        "distinct_banks_flagged": 1774,
         "reviews": 9600,
         "median_lead_days": 298.5,
         "low_equity_caught": 47,
         "low_equity_caught_pct": 81.03448275862068,
         "high_noncurrent_to_equity_caught": 47,
         "high_noncurrent_to_equity_caught_pct": 81.03448275862068,
-        "extra_reviews_per_extra_bank": 4800.0
+        "extra_reviews_per_extra_bank": null
       }
     ],
     "score_bands": [
@@ -293,64 +293,64 @@
         "low": 0.0,
         "high": 0.0005,
         "include_high": false,
-        "n": 587050,
-        "failures": 110,
-        "mean_score": 0.00018610916570075051,
-        "observed_rate": 0.00018737756579507707
+        "n": 587396,
+        "failures": 113,
+        "mean_score": 0.0001852454917652695,
+        "observed_rate": 0.00019237447990793263
       },
       {
         "low": 0.0005,
         "high": 0.002,
         "include_high": false,
-        "n": 85268,
-        "failures": 119,
-        "mean_score": 0.0008904340692619775,
-        "observed_rate": 0.0013955997560632359
+        "n": 84946,
+        "failures": 130,
+        "mean_score": 0.000893750765759039,
+        "observed_rate": 0.001530384008664328
       },
       {
         "low": 0.002,
         "high": 0.01,
         "include_high": false,
-        "n": 20605,
-        "failures": 156,
-        "mean_score": 0.0041726702479433836,
-        "observed_rate": 0.007570977917981073
+        "n": 20716,
+        "failures": 148,
+        "mean_score": 0.0041592415010727616,
+        "observed_rate": 0.007144236339061595
       },
       {
         "low": 0.01,
         "high": 0.05,
         "include_high": false,
-        "n": 7351,
-        "failures": 295,
-        "mean_score": 0.022733318351805653,
-        "observed_rate": 0.040130594476941915
+        "n": 7244,
+        "failures": 293,
+        "mean_score": 0.022679453740662547,
+        "observed_rate": 0.04044726670347874
       },
       {
         "low": 0.05,
         "high": 0.2,
         "include_high": false,
-        "n": 3609,
-        "failures": 485,
-        "mean_score": 0.1061808715209797,
-        "observed_rate": 0.1343862565807703
+        "n": 3506,
+        "failures": 452,
+        "mean_score": 0.10641605067370602,
+        "observed_rate": 0.1289218482601255
       },
       {
         "low": 0.2,
         "high": 0.5,
         "include_high": false,
-        "n": 2138,
-        "failures": 545,
-        "mean_score": 0.3260917042568805,
-        "observed_rate": 0.254911131898971
+        "n": 2257,
+        "failures": 618,
+        "mean_score": 0.3266241069945927,
+        "observed_rate": 0.2738147984049623
       },
       {
         "low": 0.5,
         "high": 1.0,
         "include_high": true,
-        "n": 1054,
-        "failures": 574,
-        "mean_score": 0.6713943322249852,
-        "observed_rate": 0.5445920303605313
+        "n": 1010,
+        "failures": 530,
+        "mean_score": 0.6608133956537849,
+        "observed_rate": 0.5247524752475248
       }
     ],
     "yearly_expected_actual": [
@@ -358,175 +358,175 @@
         "year": 2001,
         "as_of_date": "2001-12-29",
         "banks": 9818,
-        "expected_failures": 7.5915276932847355,
+        "expected_failures": 7.424521660343494,
         "actual_failures": 11
       },
       {
         "year": 2002,
         "as_of_date": "2002-12-29",
         "banks": 9525,
-        "expected_failures": 7.634873318931177,
+        "expected_failures": 8.00278015829063,
         "actual_failures": 3
       },
       {
         "year": 2003,
         "as_of_date": "2003-12-29",
         "banks": 9347,
-        "expected_failures": 7.1542257129608995,
+        "expected_failures": 7.45734763668149,
         "actual_failures": 4
       },
       {
         "year": 2004,
         "as_of_date": "2004-12-29",
         "banks": 9134,
-        "expected_failures": 5.504190771663106,
+        "expected_failures": 5.301690869452553,
         "actual_failures": 0
       },
       {
         "year": 2005,
         "as_of_date": "2005-12-29",
         "banks": 8964,
-        "expected_failures": 4.002153103502399,
+        "expected_failures": 3.8907436586569517,
         "actual_failures": 0
       },
       {
         "year": 2006,
         "as_of_date": "2006-12-29",
         "banks": 8848,
-        "expected_failures": 3.5568524633761402,
+        "expected_failures": 3.598759780961779,
         "actual_failures": 3
       },
       {
         "year": 2007,
         "as_of_date": "2007-12-29",
         "banks": 8658,
-        "expected_failures": 5.335654693818735,
+        "expected_failures": 4.991242415429525,
         "actual_failures": 25
       },
       {
         "year": 2008,
         "as_of_date": "2008-12-29",
         "banks": 8465,
-        "expected_failures": 17.32896015288877,
+        "expected_failures": 17.440980132459693,
         "actual_failures": 140
       },
       {
         "year": 2009,
         "as_of_date": "2009-12-29",
         "banks": 8145,
-        "expected_failures": 71.86167832058051,
+        "expected_failures": 75.67753064599208,
         "actual_failures": 157
       },
       {
         "year": 2010,
         "as_of_date": "2010-12-29",
         "banks": 7822,
-        "expected_failures": 122.35338379962698,
+        "expected_failures": 119.58717218591931,
         "actual_failures": 92
       },
       {
         "year": 2011,
         "as_of_date": "2011-12-29",
         "banks": 7505,
-        "expected_failures": 107.16530969104114,
+        "expected_failures": 104.83123918316409,
         "actual_failures": 51
       },
       {
         "year": 2012,
         "as_of_date": "2012-12-29",
         "banks": 7258,
-        "expected_failures": 50.587462097934996,
+        "expected_failures": 46.70999903505632,
         "actual_failures": 24
       },
       {
         "year": 2013,
         "as_of_date": "2013-12-29",
         "banks": 6970,
-        "expected_failures": 26.23008854572275,
+        "expected_failures": 26.586360661452005,
         "actual_failures": 18
       },
       {
         "year": 2014,
         "as_of_date": "2014-12-29",
         "banks": 6664,
-        "expected_failures": 14.574958494604816,
+        "expected_failures": 14.947807359911206,
         "actual_failures": 8
       },
       {
         "year": 2015,
         "as_of_date": "2015-12-29",
         "banks": 6343,
-        "expected_failures": 9.026778381291333,
+        "expected_failures": 9.067111843589625,
         "actual_failures": 5
       },
       {
         "year": 2016,
         "as_of_date": "2016-12-29",
         "banks": 6051,
-        "expected_failures": 6.183254903778831,
+        "expected_failures": 6.17594158143753,
         "actual_failures": 8
       },
       {
         "year": 2017,
         "as_of_date": "2017-12-29",
         "banks": 5804,
-        "expected_failures": 4.472905040345521,
+        "expected_failures": 4.505012025061774,
         "actual_failures": 0
       },
       {
         "year": 2018,
         "as_of_date": "2018-12-29",
         "banks": 5544,
-        "expected_failures": 3.407409745877403,
+        "expected_failures": 3.4136490371148906,
         "actual_failures": 4
       },
       {
         "year": 2019,
         "as_of_date": "2019-12-29",
         "banks": 5322,
-        "expected_failures": 3.242706208651328,
+        "expected_failures": 3.303917998205845,
         "actual_failures": 4
       },
       {
         "year": 2020,
         "as_of_date": "2020-12-29",
         "banks": 5096,
-        "expected_failures": 3.1213552744531734,
+        "expected_failures": 3.113661932825763,
         "actual_failures": 0
       },
       {
         "year": 2021,
         "as_of_date": "2021-12-29",
         "banks": 4979,
-        "expected_failures": 1.895197338604969,
+        "expected_failures": 1.8652792602020303,
         "actual_failures": 0
       },
       {
         "year": 2022,
         "as_of_date": "2022-12-29",
         "banks": 4813,
-        "expected_failures": 2.7566665271395467,
+        "expected_failures": 3.018282606742086,
         "actual_failures": 5
       },
       {
         "year": 2023,
         "as_of_date": "2023-12-29",
         "banks": 4685,
-        "expected_failures": 3.3625768788421198,
+        "expected_failures": 3.623619275038474,
         "actual_failures": 2
       },
       {
         "year": 2024,
         "as_of_date": "2024-12-29",
         "banks": 4588,
-        "expected_failures": 3.0798162713490074,
+        "expected_failures": 3.1905318550366006,
         "actual_failures": 2
       },
       {
         "year": 2025,
         "as_of_date": "2025-12-29",
         "banks": 4452,
-        "expected_failures": 3.8267951906708424,
+        "expected_failures": 3.3845771644163727,
         "actual_failures": 7
       }
     ],
@@ -713,7 +713,7 @@
         "name": "SILICON VALLEY BANK",
         "as_of_date": "2022-12-29",
         "label_faildate": "2023-03-10",
-        "score_rank": 3371,
+        "score_rank": 3889,
         "banks_scored": 4813,
         "equity_to_assets_pct": 7.195924758911133,
         "adjusted_equity_to_assets_pct": -0.3786077129430566,
@@ -727,7 +727,7 @@
         "name": "SIGNATURE BANK",
         "as_of_date": "2022-12-29",
         "label_faildate": "2023-03-12",
-        "score_rank": 2604,
+        "score_rank": 2794,
         "banks_scored": 4813,
         "equity_to_assets_pct": 6.718448638916016,
         "adjusted_equity_to_assets_pct": 6.045916673185185,
@@ -741,7 +741,7 @@
         "name": "FIRST REPUBLIC BANK",
         "as_of_date": "2023-03-31",
         "label_faildate": "2023-05-01",
-        "score_rank": 3473,
+        "score_rank": 3321,
         "banks_scored": 4771,
         "equity_to_assets_pct": 8.204485893249512,
         "adjusted_equity_to_assets_pct": 5.960586077601089,
@@ -755,7 +755,7 @@
         "name": "REPUBLIC BANK",
         "as_of_date": "2024-03-30",
         "label_faildate": "2024-04-26",
-        "score_rank": 5,
+        "score_rank": 6,
         "banks_scored": 4658,
         "equity_to_assets_pct": 1.7827584743499756,
         "adjusted_equity_to_assets_pct": -2.687502450483193,
@@ -772,8 +772,8 @@
         "stalp": "SC",
         "as_of_date": "2014-03-31",
         "label_faildate": "2014-04-25",
-        "score_rank": 49,
-        "best_score_rank": 49,
+        "score_rank": 42,
+        "best_score_rank": 42,
         "equity_to_assets_pct": 0.7773178815841675,
         "noncurrent_assets_to_assets_pct": 2.0579490661621094,
         "roa": -5.307487964630127
@@ -784,8 +784,8 @@
         "stalp": "OK",
         "as_of_date": "2014-03-31",
         "label_faildate": "2014-06-27",
-        "score_rank": 1426,
-        "best_score_rank": 1426,
+        "score_rank": 1322,
+        "best_score_rank": 1322,
         "equity_to_assets_pct": 8.72892951965332,
         "noncurrent_assets_to_assets_pct": 1.8451025485992432,
         "roa": 0.4006232023239136
@@ -796,23 +796,11 @@
         "stalp": "CA",
         "as_of_date": "2014-09-28",
         "label_faildate": "2014-11-07",
-        "score_rank": 30,
-        "best_score_rank": 30,
+        "score_rank": 28,
+        "best_score_rank": 28,
         "equity_to_assets_pct": 1.7427655458450317,
         "noncurrent_assets_to_assets_pct": 4.37717866897583,
         "roa": -6.141007423400879
-      },
-      {
-        "cert": 35156,
-        "name": "HOMETOWN NATIONAL BANK",
-        "stalp": "WA",
-        "as_of_date": "2015-09-28",
-        "label_faildate": "2015-10-02",
-        "score_rank": 26,
-        "best_score_rank": 26,
-        "equity_to_assets_pct": 1.9687436819076538,
-        "noncurrent_assets_to_assets_pct": 0.4465191662311554,
-        "roa": -13.685847282409668
       },
       {
         "cert": 30570,
@@ -820,8 +808,8 @@
         "stalp": "IL",
         "as_of_date": "2017-09-28",
         "label_faildate": "2017-12-15",
-        "score_rank": 1654,
-        "best_score_rank": 1654,
+        "score_rank": 1970,
+        "best_score_rank": 1404,
         "equity_to_assets_pct": 12.554192543029785,
         "noncurrent_assets_to_assets_pct": 0.0,
         "roa": 1.4125125408172607
@@ -832,8 +820,8 @@
         "stalp": "TX",
         "as_of_date": "2019-03-31",
         "label_faildate": "2019-05-31",
-        "score_rank": 152,
-        "best_score_rank": 152,
+        "score_rank": 91,
+        "best_score_rank": 91,
         "equity_to_assets_pct": 8.828285217285156,
         "noncurrent_assets_to_assets_pct": 0.0,
         "roa": 1.2146737575531006
@@ -844,8 +832,8 @@
         "stalp": "NY",
         "as_of_date": "2022-12-29",
         "label_faildate": "2023-03-12",
-        "score_rank": 2604,
-        "best_score_rank": 968,
+        "score_rank": 2794,
+        "best_score_rank": 1429,
         "equity_to_assets_pct": 6.718448638916016,
         "noncurrent_assets_to_assets_pct": 0.16187737882137299,
         "roa": 1.1739846467971802
@@ -856,8 +844,8 @@
         "stalp": "CA",
         "as_of_date": "2023-03-31",
         "label_faildate": "2023-05-01",
-        "score_rank": 3473,
-        "best_score_rank": 3473,
+        "score_rank": 3321,
+        "best_score_rank": 3321,
         "equity_to_assets_pct": 8.204485893249512,
         "noncurrent_assets_to_assets_pct": 0.05115151405334473,
         "roa": 0.8464721441268921
@@ -868,8 +856,8 @@
         "stalp": "KS",
         "as_of_date": "2023-06-29",
         "label_faildate": "2023-07-28",
-        "score_rank": 3556,
-        "best_score_rank": 1817,
+        "score_rank": 3711,
+        "best_score_rank": 1844,
         "equity_to_assets_pct": 5.947822093963623,
         "noncurrent_assets_to_assets_pct": 0.11043701320886612,
         "roa": 0.8613109588623047
@@ -880,8 +868,8 @@
         "stalp": "OK",
         "as_of_date": "2024-09-28",
         "label_faildate": "2024-10-18",
-        "score_rank": 370,
-        "best_score_rank": 370,
+        "score_rank": 416,
+        "best_score_rank": 389,
         "equity_to_assets_pct": 9.253592491149902,
         "noncurrent_assets_to_assets_pct": 1.0737135410308838,
         "roa": 1.2869354486465454
@@ -892,8 +880,8 @@
         "stalp": "IL",
         "as_of_date": "2024-12-29",
         "label_faildate": "2025-01-17",
-        "score_rank": 359,
-        "best_score_rank": 359,
+        "score_rank": 469,
+        "best_score_rank": 469,
         "equity_to_assets_pct": 10.162535667419434,
         "noncurrent_assets_to_assets_pct": 0.0,
         "roa": -0.5877041816711426
@@ -904,11 +892,23 @@
         "stalp": "TX",
         "as_of_date": "2025-03-31",
         "label_faildate": "2025-06-27",
-        "score_rank": 1035,
-        "best_score_rank": 1035,
+        "score_rank": 883,
+        "best_score_rank": 883,
         "equity_to_assets_pct": 5.9679765701293945,
         "noncurrent_assets_to_assets_pct": 0.25936219096183777,
         "roa": 1.5463250875473022
+      },
+      {
+        "cert": 25744,
+        "name": "SMALL BUSINESS BANK",
+        "stalp": "KS",
+        "as_of_date": "2025-12-29",
+        "label_faildate": "2026-07-17",
+        "score_rank": 28,
+        "best_score_rank": 28,
+        "equity_to_assets_pct": 9.348631858825684,
+        "noncurrent_assets_to_assets_pct": 2.8478081226348877,
+        "roa": -6.758919715881348
       },
       {
         "cert": 29566,
@@ -916,8 +916,8 @@
         "stalp": "IN",
         "as_of_date": "2025-12-29",
         "label_faildate": "2026-11-27",
-        "score_rank": 423,
-        "best_score_rank": 423,
+        "score_rank": 575,
+        "best_score_rank": 575,
         "equity_to_assets_pct": 9.89453411102295,
         "noncurrent_assets_to_assets_pct": 0.32338157296180725,
         "roa": -0.19033043086528778
