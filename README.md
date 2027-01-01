@@ -129,3 +129,7 @@ make lint
 make test
 python -m ledgerflow.contracts --check
 ```
+
+## License
+
+Code: [MIT](LICENSE). The two open datasets: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The public records of the FDIC, SEC, NCUA and other sources keep their own terms.

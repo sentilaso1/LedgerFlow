@@ -51,3 +51,5 @@ Files are downloaded once to `~/.cache/ledgerflow-data` (change it with the envi
 
 What each column means: [companies](https://huggingface.co/datasets/senti12/us-company-fundamentals-as-known), [banks](https://huggingface.co/datasets/senti12/us-bank-failures-early-warning),
 [counties](../../docs/ds/county_bank_deposits.md), [credit unions](../../docs/ds/credit_union_failures.md). Sources: SEC EDGAR, FDIC, NCUA. They did not make or check this package. Not investment advice.
+
+The code is under the [MIT license](LICENSE). The company and bank datasets are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): name the source when you use them.
